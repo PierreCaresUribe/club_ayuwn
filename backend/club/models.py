@@ -1,0 +1,105 @@
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+
+class TrainingGroup(models.Model):
+    name = models.CharField(max_length=120)
+
+
+class Student(models.Model):
+    display_name = models.CharField(max_length=150)
+    current_group = models.ForeignKey(
+        TrainingGroup,
+        on_delete=models.PROTECT,
+        related_name="current_students",
+        null=True,
+        blank=True,
+    )
+
+
+class GuardianshipKind(models.TextChoices):
+    PRIMARY = "primary", "Apoderado principal"
+    SECONDARY = "secondary", "Segundo adulto autorizado"
+
+
+class Guardianship(models.Model):
+    guardian = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="guardianships"
+    )
+    student = models.ForeignKey(
+        Student, on_delete=models.PROTECT, related_name="guardianships"
+    )
+    kind = models.CharField(max_length=9, choices=GuardianshipKind.choices)
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    can_view = models.BooleanField(default=False)
+    can_justify_absence = models.BooleanField(default=False)
+    can_pay = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=GuardianshipKind.values),
+                name="club_guardianship_valid_kind",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ends_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="club_guardianship_valid_period",
+            ),
+        ]
+
+
+class TeachingAssignment(models.Model):
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="teaching_assignments",
+    )
+    group = models.ForeignKey(
+        TrainingGroup, on_delete=models.PROTECT, related_name="teaching_assignments"
+    )
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    is_substitution = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="club_assignment_valid_period",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_substitution=False)
+                | models.Q(ends_at__isnull=False),
+                name="club_substitution_requires_end",
+            ),
+        ]
+
+
+class GuardianshipChange(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "created", "Creación"
+        UPDATED = "updated", "Cambio de facultades"
+        REVOKED = "revoked", "Revocación"
+
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    guardianship = models.ForeignKey(Guardianship, on_delete=models.PROTECT)
+    action = models.CharField(max_length=7, choices=Action.choices)
+    changes = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class TeachingAssignmentChange(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "created", "Creación"
+        REVOKED = "revoked", "Revocación"
+
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    assignment = models.ForeignKey(TeachingAssignment, on_delete=models.PROTECT)
+    action = models.CharField(max_length=7, choices=Action.choices)
+    created_at = models.DateTimeField(auto_now_add=True)

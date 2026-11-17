@@ -5,8 +5,28 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class UserRole(models.TextChoices):
+    SUPER_ADMIN = "super_admin", "Súper Administrador"
+    TEACHER = "teacher", "Docente"
+    GUARDIAN = "guardian", "Apoderado"
+
+
 class User(AbstractUser):
-    pass
+    role = models.CharField(
+        max_length=11,
+        choices=UserRole.choices,
+        blank=True,
+        default="",
+        editable=False,
+    )
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(role__in=["", *UserRole.values]),
+                name="accounts_user_valid_role",
+            ),
+        ]
 
 
 class AuthSession(models.Model):
@@ -15,3 +35,19 @@ class AuthSession(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
+
+
+class RoleChange(models.Model):
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="role_changes_made",
+    )
+    target = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="role_changes_received",
+    )
+    previous_role = models.CharField(max_length=11, choices=UserRole.choices, blank=True)
+    new_role = models.CharField(max_length=11, choices=UserRole.choices)
+    created_at = models.DateTimeField(auto_now_add=True)

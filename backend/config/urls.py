@@ -16,10 +16,45 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from accounts.views import LoginView, LogoutView
+from accounts.views import LoginView, LogoutView, RoleAssignmentView
+
+from club.guardianship_views import (
+    CreateGuardianshipView,
+    RevokeGuardianshipView,
+    UpdateGuardianshipView,
+)
+from club.teaching_assignment_views import (
+    CreateTeachingAssignmentView,
+    RevokeTeachingAssignmentView,
+)
+from club.views import StudentDetailView, StudentListView
 
 urlpatterns = [
+    path(
+        "api/asignaciones-docentes/",
+        CreateTeachingAssignmentView.as_view(),
+        name="api-teaching-assignment-create",
+    ),
+    path(
+        "api/asignaciones-docentes/<int:assignment_id>/revocar/",
+        RevokeTeachingAssignmentView.as_view(),
+        name="api-teaching-assignment-revoke",
+    ),
+    path("api/tutelas/", CreateGuardianshipView.as_view(), name="api-guardianship-create"),
+    path(
+        "api/tutelas/<int:guardianship_id>/",
+        UpdateGuardianshipView.as_view(),
+        name="api-guardianship-update",
+    ),
+    path(
+        "api/tutelas/<int:guardianship_id>/revocar/",
+        RevokeGuardianshipView.as_view(),
+        name="api-guardianship-revoke",
+    ),
+    path("api/alumnas/", StudentListView.as_view(), name="api-student-list"),
+    path("api/alumnas/<int:student_id>/", StudentDetailView.as_view(), name="api-student-detail"),
     path('admin/', admin.site.urls),
     path("api/auth/login/", LoginView.as_view(), name="api-login"),
     path("api/auth/logout/", LogoutView.as_view(), name="api-logout"),
+    path("api/accounts/<int:user_id>/role/", RoleAssignmentView.as_view(), name="api-account-role"),
 ]

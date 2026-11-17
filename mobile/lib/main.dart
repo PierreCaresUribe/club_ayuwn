@@ -16,8 +16,20 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Club Ayüwn',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF225A50)),
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
       ),
       home: const LoginPage(),
     );
@@ -39,6 +51,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String? _error;
   String? _accessToken;
+  List<String>? _students;
 
   @override
   void dispose() {
@@ -81,6 +94,8 @@ class _LoginPageState extends State<LoginPage> {
         } else {
           error = 'El servidor no devolvió un token de acceso.';
         }
+      } else if (response.statusCode == 429) {
+        error = 'Demasiados intentos. Espera 15 minutos y vuelve a intentar.';
       } else if (response.statusCode == 401) {
         error = 'Usuario o contraseña incorrectos.';
       } else {
@@ -98,6 +113,66 @@ class _LoginPageState extends State<LoginPage> {
     if (token != null) _password.clear();
     setState(() {
       _accessToken = token;
+      _students = null;
+      _error = error;
+      _loading = false;
+    });
+  }
+
+  Future<void> _loadStudents() async {
+    final token = _accessToken;
+    if (_loading || token == null) return;
+
+    setState(() {
+      _loading = true;
+      _students = null;
+      _error = null;
+    });
+
+    List<String>? students;
+    String? error;
+    var sessionInvalid = false;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('http://10.0.2.2:8000/api/alumnas/'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      switch (response.statusCode) {
+        case 200:
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body is! List) {
+            throw const FormatException('Lista de alumnas inválida.');
+          }
+          students = [
+            for (final entry in body)
+              switch (entry) {
+                {'display_name': final String name} => name,
+                _ => throw const FormatException('Alumna inválida.'),
+              },
+          ];
+        case 401:
+          sessionInvalid = true;
+          error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
+        case 403:
+          error = 'Tu cuenta no tiene permiso para consultar alumnas.';
+        default:
+          error = 'No se pudo consultar la lista. Intenta de nuevo.';
+      }
+    } on TimeoutException {
+      error = 'El servidor tardó demasiado en responder.';
+    } on http.ClientException {
+      error = 'No se pudo conectar a Django.';
+    } on FormatException {
+      error = 'La respuesta del servidor no es válida.';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      if (sessionInvalid) _accessToken = null;
+      _students = students;
       _error = error;
       _loading = false;
     });
@@ -131,6 +206,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       if (closed) {
         _accessToken = null;
+        _students = null;
       } else {
         _error = 'No se pudo cerrar la sesión. Intenta de nuevo.';
       }
@@ -140,87 +216,224 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final signedIn = _accessToken != null;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Club Ayüwn')),
+      backgroundColor: colors.surfaceContainerLow,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: _accessToken != null
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text('Sesión iniciada.'),
-                        if (_error != null) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: _loading ? null : _logout,
-                          child: Text(_loading ? 'Cerrando…' : 'Cerrar sesión'),
-                        ),
-                      ],
-                    )
-                  : Form(
-                      key: _form,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Row(
                         children: [
-                          TextFormField(
-                            controller: _username,
-                            enabled: !_loading,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario',
-                            ),
-                            textInputAction: TextInputAction.next,
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                ? 'Escribe tu usuario.'
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _password,
-                            enabled: !_loading,
-                            decoration: const InputDecoration(
-                              labelText: 'Contraseña',
-                            ),
-                            obscureText: true,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            onFieldSubmitted: (_) => _login(),
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'Escribe tu contraseña.'
-                                : null,
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                          ExcludeSemantics(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Icon(
+                                  Icons.roller_skating_outlined,
+                                  color: colors.onPrimaryContainer,
+                                ),
                               ),
                             ),
-                          ],
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            onPressed: _loading ? null : _login,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
                             child: Text(
-                              _loading ? 'Iniciando…' : 'Iniciar sesión',
+                              'Club Ayüwn',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: colors.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card.outlined(
+                    margin: EdgeInsets.zero,
+                    color: colors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      side: BorderSide(color: colors.outlineVariant),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: signedIn
+                          ? _buildStudentList(context)
+                          : _buildLoginForm(context),
+                    ),
+                  ),
+                  if (signedIn) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.center,
+                      child: TextButton.icon(
+                        onPressed: _loading ? null : _logout,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Cerrar sesión'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoginForm(BuildContext context) {
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _username,
+            enabled: !_loading,
+            decoration: const InputDecoration(
+              labelText: 'Usuario',
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+            textInputAction: TextInputAction.next,
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Escribe tu usuario.'
+                : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _password,
+            enabled: !_loading,
+            decoration: const InputDecoration(
+              labelText: 'Contraseña',
+              prefixIcon: Icon(Icons.lock_outline),
+            ),
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            onFieldSubmitted: (_) => _login(),
+            validator: (value) => value == null || value.isEmpty
+                ? 'Escribe tu contraseña.'
+                : null,
+          ),
+          if (_error case final message?) ...[
+            const SizedBox(height: 16),
+            _ErrorNotice(message),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _loading ? null : _login,
+            child: Text(_loading ? 'Iniciando…' : 'Iniciar sesión'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStudentList(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Alumnas',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.tonalIcon(
+          onPressed: _loading ? null : _loadStudents,
+          icon: const Icon(Icons.groups_outlined),
+          label: const Text('Consultar alumnas'),
+        ),
+        if (_loading) ...[
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(semanticsLabel: 'Procesando solicitud'),
+        ],
+        if (_students case final students?) ...[
+          const SizedBox(height: 16),
+          if (students.isEmpty)
+            Text(
+              'No tienes alumnas autorizadas.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          else
+            for (final student in students)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  tileColor: colors.surfaceContainerLow,
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(student),
+                ),
+              ),
+        ],
+        if (_error case final message?) ...[
+          const SizedBox(height: 16),
+          _ErrorNotice(message),
+        ],
+      ],
+    );
+  }
+}
+
+class _ErrorNotice extends StatelessWidget {
+  const _ErrorNotice(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.error_outline, color: colors.onErrorContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+              ),
+            ],
           ),
         ),
       ),
