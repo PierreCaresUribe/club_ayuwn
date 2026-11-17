@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'guardianship_page.dart';
 import 'student_edit_page.dart';
+import 'student_history_page.dart';
 import 'student_registration_page.dart';
 
 typedef _Student = ({int id, String name, String? groupName});
@@ -257,6 +258,23 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload(page: _page);
   }
 
+  Future<void> _showHistory(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => StudentHistoryPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (expired == true) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    _reload(page: _page);
+  }
+
   Future<void> _manageGuardian(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -391,6 +409,8 @@ class _StudentsPageState extends State<StudentsPage> {
                                       _editStudent(student);
                                     } else if (action == 'guardian') {
                                       _manageGuardian(student);
+                                    } else if (action == 'history') {
+                                      _showHistory(student);
                                     }
                                   },
                                   itemBuilder: (context) => const [
@@ -409,6 +429,14 @@ class _StudentsPageState extends State<StudentsPage> {
                                           Icons.manage_accounts_outlined,
                                         ),
                                         title: Text('Gestionar tutela'),
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'history',
+                                      child: ListTile(
+                                        leading: Icon(Icons.history),
+                                        title: Text('Historial de cambios'),
                                         contentPadding: EdgeInsets.zero,
                                       ),
                                     ),

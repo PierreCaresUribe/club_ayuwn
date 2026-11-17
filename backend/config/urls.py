@@ -29,9 +29,11 @@ from club.teaching_assignment_views import (
     RevokeTeachingAssignmentView,
 )
 from club.student_registration_views import StudentRegistrationView
+from club.student_history_views import StudentHistoryView
 from club.views import StudentDetailView, StudentListView
 
 urlpatterns = [
+    path("api/alumnas/<int:student_id>/historial/", StudentHistoryView.as_view(), name="api-student-history"),
     path("api/alumnas/registro/", StudentRegistrationView.as_view(), name="api-student-registration"),
     path("api/accounts/<int:user_id>/access/", AccountAccessView.as_view(), name="api-account-access"),
     path("api/accounts/", UserListView.as_view(), name="api-accounts"),
