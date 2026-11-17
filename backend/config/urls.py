@@ -20,6 +20,7 @@ from accounts.views import LoginView, LogoutView, RoleAssignmentView
 
 from club.guardianship_views import (
     CreateGuardianshipView,
+    PrimaryGuardianshipView,
     RevokeGuardianshipView,
     UpdateGuardianshipView,
 )
@@ -30,6 +31,11 @@ from club.teaching_assignment_views import (
 from club.views import StudentDetailView, StudentListView
 
 urlpatterns = [
+    path(
+        "api/alumnas/<int:student_id>/tutela-principal/",
+        PrimaryGuardianshipView.as_view(),
+        name="api-primary-guardianship",
+    ),
     path(
         "api/asignaciones-docentes/",
         CreateTeachingAssignmentView.as_view(),

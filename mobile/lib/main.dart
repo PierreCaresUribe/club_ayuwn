@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'guardianship_page.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -51,7 +53,8 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String? _error;
   String? _accessToken;
-  List<String>? _students;
+  List<({int id, String name})>? _students;
+  bool _canManageGuardianships = false;
 
   @override
   void dispose() {
@@ -74,6 +77,7 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     String? token;
+    var canManageGuardianships = false;
     String? error;
     try {
       final response = await http
@@ -91,6 +95,7 @@ class _LoginPageState extends State<LoginPage> {
         final body = jsonDecode(response.body);
         if (body case {'access': final String access} when access.isNotEmpty) {
           token = access;
+          canManageGuardianships = body['role'] == 'super_admin';
         } else {
           error = 'El servidor no devolvió un token de acceso.';
         }
@@ -113,6 +118,7 @@ class _LoginPageState extends State<LoginPage> {
     if (token != null) _password.clear();
     setState(() {
       _accessToken = token;
+      _canManageGuardianships = canManageGuardianships;
       _students = null;
       _error = error;
       _loading = false;
@@ -129,7 +135,7 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
 
-    List<String>? students;
+    List<({int id, String name})>? students;
     String? error;
     var sessionInvalid = false;
     try {
@@ -149,7 +155,10 @@ class _LoginPageState extends State<LoginPage> {
           students = [
             for (final entry in body)
               switch (entry) {
-                {'display_name': final String name} => name,
+                {'id': final int id, 'display_name': final String name} => (
+                  id: id,
+                  name: name,
+                ),
                 _ => throw const FormatException('Alumna inválida.'),
               },
           ];
@@ -171,10 +180,34 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
     setState(() {
-      if (sessionInvalid) _accessToken = null;
+      if (sessionInvalid) {
+        _accessToken = null;
+        _canManageGuardianships = false;
+      }
       _students = students;
       _error = error;
       _loading = false;
+    });
+  }
+
+  Future<void> _openGuardianship(int studentId, String studentName) async {
+    final token = _accessToken;
+    if (token == null) return;
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => GuardianshipPage(
+          studentId: studentId,
+          studentName: studentName,
+          accessToken: token,
+        ),
+      ),
+    );
+    if (!mounted || expired != true) return;
+    setState(() {
+      _accessToken = null;
+      _canManageGuardianships = false;
+      _students = null;
+      _error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
     });
   }
 
@@ -206,6 +239,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       if (closed) {
         _accessToken = null;
+        _canManageGuardianships = false;
         _students = null;
       } else {
         _error = 'No se pudo cerrar la sesión. Intenta de nuevo.';
@@ -393,7 +427,17 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   tileColor: colors.surfaceContainerLow,
                   leading: const Icon(Icons.person_outline),
-                  title: Text(student),
+                  title: Text(student.name),
+                  trailing: _canManageGuardianships
+                      ? IconButton(
+                          tooltip: 'Gestionar tutela',
+                          icon: const Icon(Icons.manage_accounts_outlined),
+                          onPressed: _loading
+                              ? null
+                              : () =>
+                                    _openGuardianship(student.id, student.name),
+                        )
+                      : null,
                 ),
               ),
         ],

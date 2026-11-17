@@ -1,14 +1,17 @@
 from django.contrib.auth import authenticate
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.parsers import JSONParser
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from club.models import GuardianshipKind
 
 from .models import AuthSession, RoleChange, User, UserRole
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
@@ -43,7 +46,7 @@ class LoginView(APIView):
         )
 
         return Response(
-            {"access": issue_access_token(session)},
+            {"access": issue_access_token(session), "role": user.role},
             headers={"Cache-Control": "no-store"},
         )
 
@@ -84,6 +87,19 @@ class RoleAssignmentView(APIView):
         target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
         if target.role == UserRole.SUPER_ADMIN:
             raise PermissionDenied("No tienes permiso para cambiar este rol.")
+
+        if (
+            target.role == UserRole.GUARDIAN
+            and new_role != UserRole.GUARDIAN
+            and target.guardianships.filter(
+                Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now()),
+                kind=GuardianshipKind.PRIMARY,
+                revoked_at__isnull=True,
+            ).exists()
+        ):
+            raise ValidationError(
+                {"role": "Reemplaza primero las tutelas principales de esta cuenta."}
+            )
 
         if target.role != new_role:
             previous_role = target.role
