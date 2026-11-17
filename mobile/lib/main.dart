@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import 'guardianship_page.dart';
+import 'students_page.dart';
 import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
 
@@ -55,7 +55,6 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String? _error;
   String? _accessToken;
-  List<({int id, String name})>? _students;
   bool _canManageGuardianships = false;
 
   @override
@@ -121,78 +120,12 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _accessToken = token;
       _canManageGuardianships = canManageGuardianships;
-      _students = null;
       _error = error;
       _loading = false;
     });
   }
 
-  Future<void> _loadStudents() async {
-    final token = _accessToken;
-    if (_loading || token == null) return;
-
-    setState(() {
-      _loading = true;
-      _students = null;
-      _error = null;
-    });
-
-    List<({int id, String name})>? students;
-    String? error;
-    var sessionInvalid = false;
-    try {
-      final response = await http
-          .get(
-            Uri.parse('http://10.0.2.2:8000/api/alumnas/'),
-            headers: {'Authorization': 'Bearer $token'},
-          )
-          .timeout(const Duration(seconds: 10));
-
-      switch (response.statusCode) {
-        case 200:
-          final body = jsonDecode(utf8.decode(response.bodyBytes));
-          if (body is! List) {
-            throw const FormatException('Lista de alumnas inválida.');
-          }
-          students = [
-            for (final entry in body)
-              switch (entry) {
-                {'id': final int id, 'display_name': final String name} => (
-                  id: id,
-                  name: name,
-                ),
-                _ => throw const FormatException('Alumna inválida.'),
-              },
-          ];
-        case 401:
-          sessionInvalid = true;
-          error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
-        case 403:
-          error = 'Tu cuenta no tiene permiso para consultar alumnas.';
-        default:
-          error = 'No se pudo consultar la lista. Intenta de nuevo.';
-      }
-    } on TimeoutException {
-      error = 'El servidor tardó demasiado en responder.';
-    } on http.ClientException {
-      error = 'No se pudo conectar a Django.';
-    } on FormatException {
-      error = 'La respuesta del servidor no es válida.';
-    }
-
-    if (!mounted) return;
-    setState(() {
-      if (sessionInvalid) {
-        _accessToken = null;
-        _canManageGuardianships = false;
-      }
-      _students = students;
-      _error = error;
-      _loading = false;
-    });
-  }
-
-  Future<void> _openAdministration(Widget Function(String) buildPage) async {
+  Future<void> _openPage(Widget Function(String) buildPage) async {
     final token = _accessToken;
     if (token == null) return;
     final expired = await Navigator.of(context)
@@ -201,7 +134,6 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _accessToken = null;
       _canManageGuardianships = false;
-      _students = null;
       _error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
     });
   }
@@ -235,7 +167,6 @@ class _LoginPageState extends State<LoginPage> {
       if (closed) {
         _accessToken = null;
         _canManageGuardianships = false;
-        _students = null;
       } else {
         _error = 'No se pudo cerrar la sesión. Intenta de nuevo.';
       }
@@ -309,7 +240,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: signedIn
-                          ? _buildStudentList(context)
+                          ? _buildHome(context)
                           : _buildLoginForm(context),
                     ),
                   ),
@@ -381,21 +312,19 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildStudentList(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+  Widget _buildHome(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Alumnas',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 16),
         FilledButton.tonalIcon(
-          onPressed: _loading ? null : _loadStudents,
+          onPressed: _loading
+              ? null
+              : () => _openPage(
+                  (token) => StudentsPage(
+                    accessToken: token,
+                    canManageGuardianships: _canManageGuardianships,
+                  ),
+                ),
           icon: const Icon(Icons.groups_outlined),
           label: const Text('Consultar alumnas'),
         ),
@@ -404,7 +333,7 @@ class _LoginPageState extends State<LoginPage> {
           OutlinedButton.icon(
             onPressed: _loading
                 ? null
-                : () => _openAdministration(
+                : () => _openPage(
                     (token) => TeachingAssignmentsPage(accessToken: token),
                   ),
             icon: const Icon(Icons.event_available_outlined),
@@ -414,54 +343,10 @@ class _LoginPageState extends State<LoginPage> {
           OutlinedButton.icon(
             onPressed: _loading
                 ? null
-                : () => _openAdministration(
-                    (token) => AccountsPage(accessToken: token),
-                  ),
+                : () => _openPage((token) => AccountsPage(accessToken: token)),
             icon: const Icon(Icons.admin_panel_settings_outlined),
             label: const Text('Cuentas y acceso'),
           ),
-        ],
-        if (_loading) ...[
-          const SizedBox(height: 16),
-          const LinearProgressIndicator(semanticsLabel: 'Procesando solicitud'),
-        ],
-        if (_students case final students?) ...[
-          const SizedBox(height: 16),
-          if (students.isEmpty)
-            Text(
-              'No tienes alumnas autorizadas.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            )
-          else
-            for (final student in students)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  tileColor: colors.surfaceContainerLow,
-                  leading: const Icon(Icons.person_outline),
-                  title: Text(student.name),
-                  trailing: _canManageGuardianships
-                      ? IconButton(
-                          tooltip: 'Gestionar tutela',
-                          icon: const Icon(Icons.manage_accounts_outlined),
-                          onPressed: _loading
-                              ? null
-                              : () => _openAdministration(
-                                  (token) => GuardianshipPage(
-                                    studentId: student.id,
-                                    studentName: student.name,
-                                    accessToken: token,
-                                  ),
-                                ),
-                        )
-                      : null,
-                ),
-              ),
         ],
         if (_error case final message?) ...[
           const SizedBox(height: 16),
