@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class UserRole(models.TextChoices):
@@ -22,6 +23,9 @@ class User(AbstractUser):
 
     class Meta(AbstractUser.Meta):
         constraints = [
+            models.UniqueConstraint(
+                Lower("username"), name="accounts_user_username_ci_unique",
+            ),
             models.CheckConstraint(
                 condition=models.Q(role__in=["", *UserRole.values]),
                 name="accounts_user_valid_role",
@@ -65,3 +69,25 @@ class AccountAccessChange(models.Model):
     previous_active = models.BooleanField()
     new_active = models.BooleanField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountRegistration(models.Model):
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="account_registrations_made",
+    )
+    target = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="account_registration",
+    )
+    request_id = models.UUIDField()
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "request_id"],
+                name="accounts_unique_registration_request",
+            ),
+        ]

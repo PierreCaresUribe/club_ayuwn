@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'account_registration_page.dart';
+
 typedef _Account = ({
   int id,
   String name,
@@ -215,6 +217,33 @@ class _AccountsPageState extends State<AccountsPage> {
     });
   }
 
+  Future<void> _registerAccount() async {
+    final role = _role;
+    _searchDebounce?.cancel();
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => AccountRegistrationPage(
+          accessToken: widget.accessToken,
+          role: role,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == 'expired') {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (result == 'created') {
+      _search.clear();
+      setState(() => _role = role);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Cuenta creada.')));
+      _reload();
+      return;
+    }
+    _reload(page: _page);
+  }
+
   Future<void> _setAccess(_Account account) async {
     final enabled = !account.active;
     final confirmed = await showDialog<bool>(
@@ -294,6 +323,14 @@ class _AccountsPageState extends State<AccountsPage> {
                       setState(() => _role = selection.first);
                       _reload();
                     },
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _busy || !_loaded ? null : _registerAccount,
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: Text(
+                      _role == 'guardian' ? 'Crear apoderado' : 'Crear docente',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   TextField(

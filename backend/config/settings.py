@@ -102,18 +102,25 @@ DATABASES = {
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
+PASSWORD_MAX_LENGTH = 72
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 15},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        'NAME': 'accounts.password_validators.PasswordStrengthValidator',
+        'OPTIONS': {'max_length': PASSWORD_MAX_LENGTH},
     },
 ]
 
@@ -132,6 +139,8 @@ PASSWORD_HASHERS = [
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'
+CLUB_TIME_ZONE = 'America/Santiago'
+CLUB_TIME_ZONE_LABEL = 'Santiago de Chile'
 
 USE_I18N = True
 

@@ -6,6 +6,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.views import APIView
 
 from accounts.views import IsClubSuperAdmin
+from config.time_display import format_club_datetime, time_context
 
 from .models import Student, StudentChange
 
@@ -55,6 +56,7 @@ class StudentHistoryView(APIView):
             {
                 "id": event.pk,
                 "created_at": event.created_at.isoformat(),
+                "created_at_display": format_club_datetime(event.created_at),
                 "actor_name": event.actor.get_full_name() or event.actor.username,
                 "actor_username": event.actor.username,
                 "changes": describe_changes(event),
@@ -62,5 +64,6 @@ class StudentHistoryView(APIView):
             for event in page
         ])
         response.data["student"] = {"id": student.pk, "display_name": student.display_name}
+        response.data.update(time_context())
         response["Cache-Control"] = "no-store"
         return response

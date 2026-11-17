@@ -6,6 +6,13 @@ import 'package:http/http.dart' as http;
 
 typedef _Choice = ({int id, String name});
 
+const _assignmentStatuses = {
+  'scheduled': 'Programada',
+  'active': 'Vigente',
+  'finished': 'Finalizada',
+  'revoked': 'Revocada',
+};
+
 class _Assignment {
   const _Assignment({
     required this.id,
@@ -14,6 +21,8 @@ class _Assignment {
     required this.end,
     required this.substitution,
     required this.revokedAt,
+    required this.statusCode,
+    required this.canRevoke,
   });
 
   factory _Assignment.fromJson(dynamic json) {
@@ -21,22 +30,25 @@ class _Assignment {
         case {
           'id': final int id,
           'teacher_name': final String teacher,
-          'starts_at': final String start,
-          'ends_at': final Object? end,
+          'starts_at_display': final String start,
+          'ends_at_display': final Object? end,
           'is_substitution': final bool substitution,
-          'revoked_at': final Object? revoked,
+          'revoked_at_display': final Object? revoked,
+          'status': final String statusCode,
+          'can_revoke': final bool canRevoke,
         }
         when (end == null || end is String) &&
-            (revoked == null || revoked is String)) {
+            (revoked == null || revoked is String) &&
+            _assignmentStatuses.containsKey(statusCode)) {
       return _Assignment(
         id: id,
         teacher: teacher,
-        start: DateTime.parse(start).toLocal(),
-        end: end == null ? null : DateTime.parse(end as String).toLocal(),
+        start: start,
+        end: end as String?,
         substitution: substitution,
-        revokedAt: revoked == null
-            ? null
-            : DateTime.parse(revoked as String).toLocal(),
+        revokedAt: revoked as String?,
+        statusCode: statusCode,
+        canRevoke: canRevoke,
       );
     }
     throw const FormatException();
@@ -44,26 +56,20 @@ class _Assignment {
 
   final int id;
   final String teacher;
-  final DateTime start;
-  final DateTime? end;
+  final String start;
+  final String? end;
   final bool substitution;
-  final DateTime? revokedAt;
+  final String? revokedAt;
+  final String statusCode;
+  final bool canRevoke;
 
-  bool get revoked => revokedAt != null;
-
-  bool get finished => end != null && !DateTime.now().isBefore(end!);
-
-  String get status {
-    if (revoked) return 'Revocada';
-    if (finished) return 'Finalizada';
-    if (DateTime.now().isBefore(start)) return 'Programada';
-    return 'Vigente';
-  }
+  String get status => _assignmentStatuses[statusCode]!;
 }
 
 class _RequestFailed implements Exception {
-  const _RequestFailed(this.status);
+  const _RequestFailed(this.status, [this.detail]);
   final int status;
+  final String? detail;
 }
 
 class TeachingAssignmentsPage extends StatefulWidget {
@@ -84,6 +90,8 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
   int? _teacher;
   DateTime? _start;
   DateTime? _end;
+  DateTime? _clubNow;
+  String? _timeZoneLabel;
   bool _substitution = false;
   List<_Choice> _groups = [];
   List<_Choice> _teachers = [];
@@ -118,7 +126,25 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw _RequestFailed(response.statusCode);
+      String? detail;
+      if (response.statusCode == 400) {
+        final errors = jsonDecode(utf8.decode(response.bodyBytes));
+        if (errors is Map<String, dynamic>) {
+          for (final field in [
+            'starts_at',
+            'ends_at',
+            'teacher_id',
+            'non_field_errors',
+          ]) {
+            if (errors[field] case final List messages
+                when messages.isNotEmpty && messages.first is String) {
+              detail = messages.first as String;
+              break;
+            }
+          }
+        }
+      }
+      throw _RequestFailed(response.statusCode, detail);
     }
     return response;
   }
@@ -141,7 +167,9 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
         if (failure.status == 403) _loaded = false;
         _error = switch (failure.status) {
           403 => 'Tu cuenta no tiene permiso para gestionar asignaciones.',
-          400 => 'Revisa la docente y las fechas de la asignación.',
+          400 =>
+            failure.detail ??
+                'Revisa la docente y las fechas de la asignación.',
           409 => 'La asignación ya fue revocada. Actualiza la información.',
           _ => 'No se pudo completar la solicitud.',
         };
@@ -175,15 +203,21 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
       'groups': final List groups,
       'teachers': final List teachers,
       'assignments': final List assignments,
+      'server_time_local': final String serverTimeLocal,
+      'time_zone_label': final String timeZoneLabel,
     }) {
       final groupChoices = _choices(groups);
       final teacherChoices = _choices(teachers);
       final assignmentList = assignments.map(_Assignment.fromJson).toList();
+      // UTC carries calendar components here; Django applies the club time zone.
+      final clubNow = DateTime.parse('${serverTimeLocal}Z');
       if (!mounted) return;
       setState(() {
         _groups = groupChoices;
         _teachers = teacherChoices;
         _assignments = assignmentList;
+        _clubNow = clubNow;
+        _timeZoneLabel = timeZoneLabel;
         if (!_teachers.any((teacher) => teacher.id == _teacher))
           _teacher = null;
         _loaded = true;
@@ -198,12 +232,14 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
       '${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate({required bool end}) async {
-    final initial = (end ? _end : _start) ?? DateTime.now();
+    final initial = (end ? _end : _start) ?? _clubNow;
+    if (initial == null) return;
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(initial.year - 5),
-      lastDate: DateTime(initial.year + 5),
+      currentDate: _clubNow,
+      firstDate: DateTime.utc(initial.year - 5),
+      lastDate: DateTime.utc(initial.year + 5),
       helpText: end ? 'Fecha de término' : 'Fecha de inicio',
       cancelText: 'Cancelar',
       confirmText: 'Continuar',
@@ -217,7 +253,7 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
       confirmText: 'Aceptar',
     );
     if (!mounted || time == null) return;
-    final chosen = DateTime(
+    final chosen = DateTime.utc(
       date.year,
       date.month,
       date.day,
@@ -257,8 +293,9 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
         body: {
           'teacher_id': teacher,
           'group_id': group,
-          'starts_at': start.toUtc().toIso8601String(),
-          'ends_at': end?.toUtc().toIso8601String(),
+          // These are club calendar values, not timestamps from the device clock.
+          'starts_at': start.toIso8601String().replaceFirst(RegExp(r'Z$'), ''),
+          'ends_at': end?.toIso8601String().replaceFirst(RegExp(r'Z$'), ''),
           'is_substitution': _substitution,
         },
       );
@@ -345,6 +382,8 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
                     ),
                   ),
                   if (_loaded) ...[
+                    Text('Horario del club: $_timeZoneLabel'),
+                    const SizedBox(height: 12),
                     if (_groups.isEmpty)
                       const Text('No hay grupos registrados.')
                     else
@@ -483,19 +522,15 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
                                 Text(
                                   '${assignment.status}${assignment.substitution ? ' · Sustitución' : ''}',
                                 ),
-                                Text(
-                                  'Inicio: ${_formatDate(assignment.start)}',
-                                ),
+                                Text('Inicio: ${assignment.start}'),
                                 if (assignment.revokedAt case final revokedAt?)
-                                  Text(
-                                    'Revocada el: ${_formatDate(revokedAt)}',
-                                  ),
+                                  Text('Revocada el: $revokedAt'),
                                 Text(
                                   assignment.end == null
                                       ? 'Sin término programado'
-                                      : 'Término programado: ${_formatDate(assignment.end!)}',
+                                      : 'Término programado: ${assignment.end!}',
                                 ),
-                                if (!assignment.revoked && !assignment.finished)
+                                if (assignment.canRevoke)
                                   TextButton(
                                     onPressed: _busy
                                         ? null

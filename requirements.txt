@@ -14,3 +14,4 @@ python-dotenv==1.2.4
 python-ipware==4.1.1
 sqlparse==0.6.1
 tzdata==2026.6
+zxcvbn==4.5.0

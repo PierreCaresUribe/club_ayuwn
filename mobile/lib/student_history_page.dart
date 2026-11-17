@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 typedef _Change = ({String field, String? before, String? after});
 typedef _Event = ({
   int id,
-  DateTime createdAt,
+  String createdAtDisplay,
   String actorName,
   String actorUsername,
   List<_Change> changes,
@@ -36,6 +36,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
   final _client = http.Client();
   List<_Event> _events = [];
   String? _studentName;
+  String? _timeZoneLabel;
   String? _error;
   int _page = 1;
   int _total = 0;
@@ -75,6 +76,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
     if (value case {
       'id': final int id,
       'created_at': final String createdAt,
+      'created_at_display': final String createdAtDisplay,
       'actor_name': final String actorName,
       'actor_username': final String actorUsername,
       'changes': final List changes,
@@ -83,7 +85,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
       if (date == null) throw const FormatException();
       return (
         id: id,
-        createdAt: date.toLocal(),
+        createdAtDisplay: createdAtDisplay,
         actorName: actorName,
         actorUsername: actorUsername,
         changes: _changes(changes),
@@ -122,6 +124,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
             'count': final int count,
             'next': final Object? next,
             'results': final List results,
+            'time_zone_label': final String timeZoneLabel,
           }
           when id == widget.studentId &&
               count >= 0 &&
@@ -130,6 +133,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
         if (!mounted) return;
         setState(() {
           _studentName = name;
+          _timeZoneLabel = timeZoneLabel;
           _events = events;
           _total = count;
           _page = page;
@@ -174,12 +178,6 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
     }
   }
 
-  String _date(DateTime value) {
-    String pad(int number) => number.toString().padLeft(2, '0');
-    return '${pad(value.day)}/${pad(value.month)}/${value.year} '
-        '${pad(value.hour)}:${pad(value.minute)}:${pad(value.second)}';
-  }
-
   String _value(_Change change, String? value) =>
       value ?? (change.field == 'group' ? 'Sin grupo' : 'Sin dato');
 
@@ -206,6 +204,10 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                   const Text(
                     'Cambios de nombre y grupo, del más reciente al más antiguo.',
                   ),
+                  if (_loaded && _timeZoneLabel != null) ...[
+                    const SizedBox(height: 8),
+                    Text('Horario del club: $_timeZoneLabel'),
+                  ],
                   const SizedBox(height: 16),
                   if (_busy)
                     const LinearProgressIndicator(
@@ -249,7 +251,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                _date(event.createdAt),
+                                event.createdAtDisplay,
                                 style: theme.textTheme.titleSmall,
                               ),
                               const SizedBox(height: 6),
