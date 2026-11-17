@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
@@ -13,7 +14,7 @@ from rest_framework.views import APIView
 
 from club.models import GuardianshipKind
 
-from .models import AuthSession, RoleChange, User, UserRole
+from .models import AccountAccessChange, AuthSession, RoleChange, User, UserRole
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
 
 
@@ -66,6 +67,57 @@ class IsClubSuperAdmin(BasePermission):
         return request.user.role == UserRole.SUPER_ADMIN
 
 
+
+
+class AccountListQuerySerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=UserRole.choices, required=False)
+    search = serializers.CharField(required=False, default="", allow_blank=True, max_length=150)
+    page = serializers.IntegerField(required=False, min_value=1)
+
+
+class AccountListPagination(PageNumberPagination):
+    page_size = 20
+
+
+class UserListView(APIView):
+    permission_classes = [IsAuthenticated, IsClubSuperAdmin]
+    renderer_classes = [JSONRenderer]
+
+    def get(self, request):
+        query = AccountListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        filters = query.validated_data
+        users = User.objects.order_by("first_name", "last_name", "pk")
+        if "role" in filters:
+            users = users.filter(role=filters["role"])
+        for term in filters["search"].split():
+            users = users.filter(
+                Q(first_name__icontains=term)
+                | Q(last_name__icontains=term)
+                | Q(username__icontains=term)
+            )
+
+        paginator = AccountListPagination()
+        paginated = "page" in filters
+        page = paginator.paginate_queryset(users, request, view=self) if paginated else users
+        data = [
+            {
+                "id": user.pk,
+                "username": user.username,
+                "name": user.get_full_name() or user.username,
+                "role": user.role,
+                "is_active": user.is_active,
+                "can_manage_access": (
+                    user.pk != request.user.pk
+                    and user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                ),
+            }
+            for user in page
+        ]
+        response = paginator.get_paginated_response(data) if paginated else Response(data)
+        response["Cache-Control"] = "no-store"
+        return response
+
 class RoleAssignmentSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=UserRole.choices)
 
@@ -88,19 +140,10 @@ class RoleAssignmentView(APIView):
         if target.role == UserRole.SUPER_ADMIN:
             raise PermissionDenied("No tienes permiso para cambiar este rol.")
 
-        if (
-            target.role == UserRole.GUARDIAN
-            and new_role != UserRole.GUARDIAN
-            and target.guardianships.filter(
-                Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now()),
-                kind=GuardianshipKind.PRIMARY,
-                revoked_at__isnull=True,
-            ).exists()
-        ):
+        if target.role and target.role != new_role:
             raise ValidationError(
-                {"role": "Reemplaza primero las tutelas principales de esta cuenta."}
+                {"role": "Cada cuenta conserva su función. Utiliza una cuenta separada para el otro rol."}
             )
-
         if target.role != new_role:
             previous_role = target.role
             target.role = new_role
@@ -112,4 +155,54 @@ class RoleAssignmentView(APIView):
                 new_role=new_role,
             )
 
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccountAccessSerializer(serializers.Serializer):
+    is_active = serializers.BooleanField()
+
+
+class AccountAccessView(APIView):
+    permission_classes = [IsAuthenticated, IsClubSuperAdmin]
+    parser_classes = [JSONParser]
+    renderer_classes = [JSONRenderer]
+
+    @transaction.atomic
+    def patch(self, request, user_id):
+        serializer = AccountAccessSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enabled = serializer.validated_data["is_active"]
+        if user_id == request.user.pk:
+            raise PermissionDenied("No puedes modificar tu propio acceso.")
+
+        target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
+        if target.role not in (UserRole.TEACHER, UserRole.GUARDIAN):
+            raise PermissionDenied("Esta cuenta requiere otra gestión administrativa.")
+        if (
+            target.is_active
+            and not enabled
+            and target.guardianships.filter(
+                Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now()),
+                kind=GuardianshipKind.PRIMARY,
+                revoked_at__isnull=True,
+            ).exists()
+        ):
+            raise ValidationError(
+                {"is_active": "Reemplaza primero las tutelas principales de esta cuenta."}
+            )
+
+        if target.is_active != enabled:
+            previous = target.is_active
+            target.is_active = enabled
+            target.save(update_fields=["is_active"])
+            AccountAccessChange.objects.create(
+                actor=request.user,
+                target=target,
+                previous_active=previous,
+                new_active=enabled,
+            )
+        if not enabled:
+            AuthSession.objects.filter(user=target, revoked_at__isnull=True).update(
+                revoked_at=timezone.now()
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)

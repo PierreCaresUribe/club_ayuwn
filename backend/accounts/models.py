@@ -51,3 +51,17 @@ class RoleChange(models.Model):
     previous_role = models.CharField(max_length=11, choices=UserRole.choices, blank=True)
     new_role = models.CharField(max_length=11, choices=UserRole.choices)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountAccessChange(models.Model):
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="account_access_changes_made",
+    )
+    target = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="account_access_changes_received",
+    )
+    previous_active = models.BooleanField()
+    new_active = models.BooleanField()
+    created_at = models.DateTimeField(auto_now_add=True)

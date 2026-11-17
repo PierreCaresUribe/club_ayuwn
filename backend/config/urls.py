@@ -16,7 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from accounts.views import LoginView, LogoutView, RoleAssignmentView
+from accounts.views import LoginView, LogoutView, RoleAssignmentView, UserListView, AccountAccessView
 
 from club.guardianship_views import (
     CreateGuardianshipView,
@@ -31,6 +31,8 @@ from club.teaching_assignment_views import (
 from club.views import StudentDetailView, StudentListView
 
 urlpatterns = [
+    path("api/accounts/<int:user_id>/access/", AccountAccessView.as_view(), name="api-account-access"),
+    path("api/accounts/", UserListView.as_view(), name="api-accounts"),
     path(
         "api/alumnas/<int:student_id>/tutela-principal/",
         PrimaryGuardianshipView.as_view(),

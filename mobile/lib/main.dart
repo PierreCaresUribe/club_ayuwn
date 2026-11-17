@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import 'guardianship_page.dart';
 import 'teaching_assignments_page.dart';
+import 'accounts_page.dart';
 
 void main() {
   runApp(const MyApp());
@@ -408,6 +409,16 @@ class _LoginPageState extends State<LoginPage> {
                   ),
             icon: const Icon(Icons.event_available_outlined),
             label: const Text('Asignaciones docentes'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _loading
+                ? null
+                : () => _openAdministration(
+                    (token) => AccountsPage(accessToken: token),
+                  ),
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            label: const Text('Cuentas y acceso'),
           ),
         ],
         if (_loading) ...[
