@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'guardianship_page.dart';
+import 'student_registration_page.dart';
 
 typedef _Student = ({int id, String name, String? groupName});
 
@@ -204,6 +205,32 @@ class _StudentsPageState extends State<StudentsPage> {
     });
   }
 
+  Future<void> _registerStudent() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => StudentRegistrationPage(
+          accessToken: widget.accessToken,
+          initialGroupId: _group,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == 'expired') {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (result == 'created') {
+      _search.clear();
+      setState(() => _group = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Alumna y apoderado principal registrados.'),
+        ),
+      );
+    }
+    _reload();
+  }
+
   Future<void> _manageGuardian(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -238,6 +265,14 @@ class _StudentsPageState extends State<StudentsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.canManageGuardianships) ...[
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _registerStudent,
+                      icon: const Icon(Icons.person_add_outlined),
+                      label: const Text('Registrar alumna'),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   TextField(
                     controller: _search,
                     maxLength: 150,

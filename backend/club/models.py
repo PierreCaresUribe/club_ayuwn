@@ -103,3 +103,19 @@ class TeachingAssignmentChange(models.Model):
     assignment = models.ForeignKey(TeachingAssignment, on_delete=models.PROTECT)
     action = models.CharField(max_length=7, choices=Action.choices)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StudentRegistration(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    student = models.OneToOneField(Student, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "request_id"],
+                name="club_unique_student_registration_request",
+            ),
+        ]
