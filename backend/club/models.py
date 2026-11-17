@@ -8,6 +8,7 @@ class TrainingGroup(models.Model):
 
 
 class Student(models.Model):
+    revision = models.PositiveIntegerField(default=0, editable=False)
     display_name = models.CharField(max_length=150)
     current_group = models.ForeignKey(
         TrainingGroup,
@@ -119,3 +120,10 @@ class StudentRegistration(models.Model):
                 name="club_unique_student_registration_request",
             ),
         ]
+
+
+class StudentChange(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT)
+    changes = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)

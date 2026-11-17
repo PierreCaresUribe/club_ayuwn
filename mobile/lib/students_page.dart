@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'guardianship_page.dart';
+import 'student_edit_page.dart';
 import 'student_registration_page.dart';
 
 typedef _Student = ({int id, String name, String? groupName});
@@ -231,6 +232,31 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload();
   }
 
+  Future<void> _editStudent(_Student student) async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => StudentEditPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == 'expired') {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (result == 'updated') {
+      _search.clear();
+      setState(() => _group = null);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Ficha actualizada.')));
+      _reload();
+      return;
+    }
+    _reload(page: _page);
+  }
+
   Future<void> _manageGuardian(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -357,14 +383,36 @@ class _StudentsPageState extends State<StudentsPage> {
                               ? null
                               : Text(student.groupName!),
                           trailing: widget.canManageGuardianships
-                              ? IconButton(
-                                  tooltip: 'Gestionar tutela',
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _manageGuardian(student),
-                                  icon: const Icon(
-                                    Icons.manage_accounts_outlined,
-                                  ),
+                              ? PopupMenuButton<String>(
+                                  tooltip: 'Opciones de alumna',
+                                  enabled: !_busy,
+                                  onSelected: (action) {
+                                    if (action == 'edit') {
+                                      _editStudent(student);
+                                    } else if (action == 'guardian') {
+                                      _manageGuardian(student);
+                                    }
+                                  },
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: ListTile(
+                                        leading: Icon(Icons.edit_outlined),
+                                        title: Text('Editar ficha'),
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'guardian',
+                                      child: ListTile(
+                                        leading: Icon(
+                                          Icons.manage_accounts_outlined,
+                                        ),
+                                        title: Text('Gestionar tutela'),
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                  ],
                                 )
                               : null,
                         ),

@@ -1,14 +1,18 @@
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import UserRole
+from accounts.views import IsClubSuperAdmin
 
-from .models import Guardianship, Student, TeachingAssignment, TrainingGroup
+from .models import Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
 
 
 def readable_students(user):
@@ -81,14 +85,78 @@ class StudentListView(APIView):
         response["Cache-Control"] = "no-store"
         return response
 
+
+class StudentEditSerializer(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0)
+    display_name = serializers.CharField(max_length=150, required=False)
+    group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+
+
+class StudentEditConflict(APIException):
+    status_code = 409
+
+
 class StudentDetailView(APIView):
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsAuthenticated(), IsClubSuperAdmin()]
+        return super().get_permissions()
+
     def get(self, request, student_id):
         student = (
-            readable_students(request.user)
-            .filter(pk=student_id)
-            .values("id", "display_name")
-            .first()
+            readable_students(request.user).select_related("current_group")
+            .filter(pk=student_id).first()
         )
         if student is None:
             raise PermissionDenied("No tienes permiso para acceder a este recurso.")
-        return Response(student)
+        data = {
+            "id": student.pk,
+            "display_name": student.display_name,
+            "group_id": student.current_group_id,
+            "group_name": student.current_group.name if student.current_group else None,
+            "revision": student.revision,
+        }
+        if request.user.role == UserRole.SUPER_ADMIN:
+            data["groups"] = list(TrainingGroup.objects.order_by("name", "pk").values("id", "name"))
+        return Response(data, headers={"Cache-Control": "no-store"})
+
+    @transaction.atomic
+    def patch(self, request, student_id):
+        serializer = StudentEditSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        student = get_object_or_404(
+            Student.objects.select_related("current_group").select_for_update(of=("self",)),
+            pk=student_id,
+        )
+        if data["revision"] != student.revision:
+            raise StudentEditConflict("La ficha cambió desde que la abriste. Actualiza antes de guardar.")
+
+        name = data.get("display_name", student.display_name)
+        group = (
+            get_object_or_404(TrainingGroup, pk=data["group_id"])
+            if "group_id" in data else student.current_group
+        )
+        changes = {}
+        if name != student.display_name:
+            changes["display_name"] = {"before": student.display_name, "after": name}
+        if group != student.current_group:
+            changes["group"] = {
+                "before": (
+                    {"id": student.current_group_id, "name": student.current_group.name}
+                    if student.current_group else None
+                ),
+                "after": {"id": group.pk, "name": group.name},
+            }
+        if changes:
+            student.display_name = name
+            student.current_group = group
+            student.revision += 1
+            student.save(update_fields=["display_name", "current_group", "revision"])
+            StudentChange.objects.create(
+                actor=request.user, student=student, changes=changes
+            )
+        return Response(
+            {"id": student.pk, "revision": student.revision},
+            headers={"Cache-Control": "no-store"},
+        )
