@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'guardianship_page.dart';
+import 'teaching_assignments_page.dart';
 
 void main() {
   runApp(const MyApp());
@@ -190,18 +191,11 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  Future<void> _openGuardianship(int studentId, String studentName) async {
+  Future<void> _openAdministration(Widget Function(String) buildPage) async {
     final token = _accessToken;
     if (token == null) return;
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (context) => GuardianshipPage(
-          studentId: studentId,
-          studentName: studentName,
-          accessToken: token,
-        ),
-      ),
-    );
+    final expired = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (context) => buildPage(token)));
     if (!mounted || expired != true) return;
     setState(() {
       _accessToken = null;
@@ -404,6 +398,18 @@ class _LoginPageState extends State<LoginPage> {
           icon: const Icon(Icons.groups_outlined),
           label: const Text('Consultar alumnas'),
         ),
+        if (_canManageGuardianships) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _loading
+                ? null
+                : () => _openAdministration(
+                    (token) => TeachingAssignmentsPage(accessToken: token),
+                  ),
+            icon: const Icon(Icons.event_available_outlined),
+            label: const Text('Asignaciones docentes'),
+          ),
+        ],
         if (_loading) ...[
           const SizedBox(height: 16),
           const LinearProgressIndicator(semanticsLabel: 'Procesando solicitud'),
@@ -434,8 +440,13 @@ class _LoginPageState extends State<LoginPage> {
                           icon: const Icon(Icons.manage_accounts_outlined),
                           onPressed: _loading
                               ? null
-                              : () =>
-                                    _openGuardianship(student.id, student.name),
+                              : () => _openAdministration(
+                                  (token) => GuardianshipPage(
+                                    studentId: student.id,
+                                    studentName: student.name,
+                                    accessToken: token,
+                                  ),
+                                ),
                         )
                       : null,
                 ),

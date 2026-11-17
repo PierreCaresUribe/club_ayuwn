@@ -6,7 +6,7 @@ from django.db import connection, models, transaction
 from django.utils import timezone
 
 from accounts.models import User, UserRole
-from club.models import Guardianship, GuardianshipChange, GuardianshipKind, Student
+from club.models import Guardianship, GuardianshipChange, GuardianshipKind, Student, TrainingGroup
 
 
 DEMO_FAMILIES = [
@@ -25,8 +25,24 @@ DEMO_FAMILIES = [
 ]
 
 
+
+DEMO_TEACHERS = [
+    ("valentina.munoz", "Valentina", "Muñoz Díaz"),
+    ("francisca.herrera", "Francisca", "Herrera Lagos"),
+]
+
+DEMO_GROUPS = {
+    "Escuela formativa": [
+        "Martina Rojas Soto", "Antonia Rojas Soto",
+        "Emilia Rojas Soto", "Catalina Pérez Morales",
+    ],
+    "Patinaje intermedio": [
+        "Javiera Fuentes Reyes", "Isidora Fuentes Reyes",
+        "Florencia Fuentes Reyes", "Trinidad Pérez Morales",
+    ],
+}
 class Command(BaseCommand):
-    help = "Carga tres apoderadas y ocho alumnas ficticias para la demostración local."
+    help = "Carga las familias, docentes y grupos ficticios para la demostración local."
 
     def handle(self, *args, **options):
         connection.ensure_connection()
@@ -82,7 +98,7 @@ class Command(BaseCommand):
                     if links.exists():
                         if (
                             links.count() != 1
-                            or not links.filter(guardian=guardian, starts_at__lte=now).exists()
+                            or not links.filter(guardian__role=UserRole.GUARDIAN, guardian__is_active=True, starts_at__lte=now).exists()
                         ):
                             raise CommandError(f"La tutela de {name} requiere revisión.")
                         continue
@@ -104,7 +120,35 @@ class Command(BaseCommand):
                         },
                     )
 
-        self.stdout.write("Datos de demostración listos: 3 apoderadas y 8 alumnas con tutor principal.")
+
+            for username, first_name, last_name in DEMO_TEACHERS:
+                teacher, created = User.objects.get_or_create(
+                    username=username,
+                    defaults={
+                        "first_name": first_name, "last_name": last_name,
+                        "role": UserRole.TEACHER,
+                    },
+                )
+                if created:
+                    password = token_urlsafe(18)
+                    teacher.set_password(password)
+                    teacher.save(update_fields=["password"])
+                    credentials.append((username, password))
+                if (
+                    teacher.role != UserRole.TEACHER
+                    or not teacher.is_active or teacher.is_staff or teacher.is_superuser
+                    or teacher.first_name != first_name or teacher.last_name != last_name
+                ):
+                    raise CommandError(f"La cuenta {username} ya existe con otros datos.")
+
+            for group_name, names in DEMO_GROUPS.items():
+                if TrainingGroup.objects.filter(name=group_name).count() > 1:
+                    raise CommandError(f"Hay grupos duplicados para {group_name}.")
+                group, _ = TrainingGroup.objects.get_or_create(name=group_name)
+                Student.objects.filter(
+                    display_name__in=names, current_group__isnull=True
+                ).update(current_group=group)
+        self.stdout.write("Demostración lista: 3 apoderadas, 8 alumnas, 2 docentes y 2 grupos.")
         for username, password in credentials:
             self.stdout.write(f"Cuenta nueva: {username} | Contraseña: {password}")
         if not credentials:

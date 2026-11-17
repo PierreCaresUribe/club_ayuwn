@@ -31,6 +31,9 @@ class TeachingAssignmentSerializer(serializers.Serializer):
         return attrs
 
 
+class AssignmentQuerySerializer(serializers.Serializer):
+    group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+
 class TeachingAssignmentAdminView(APIView):
     permission_classes = [IsAuthenticated, IsClubSuperAdmin]
     parser_classes = [JSONParser]
@@ -38,6 +41,42 @@ class TeachingAssignmentAdminView(APIView):
 
 
 class CreateTeachingAssignmentView(TeachingAssignmentAdminView):
+
+    def get(self, request):
+        query = AssignmentQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        group_id = query.validated_data.get("group_id")
+        assignments = TeachingAssignment.objects.none()
+        if group_id is not None:
+            get_object_or_404(TrainingGroup, pk=group_id)
+            assignments = TeachingAssignment.objects.select_related("teacher").filter(
+                group_id=group_id
+            ).order_by("-starts_at", "-pk")
+
+        return Response(
+            {
+                "groups": list(TrainingGroup.objects.order_by("name", "pk").values("id", "name")),
+                "teachers": [
+                    {"id": user.pk, "name": user.get_full_name() or user.username}
+                    for user in User.objects.filter(
+                        role=UserRole.TEACHER, is_active=True
+                    ).order_by("first_name", "last_name", "pk")
+                ],
+                "assignments": [
+                    {
+                        "id": assignment.pk,
+                        "teacher_name": assignment.teacher.get_full_name() or assignment.teacher.username,
+                        "starts_at": assignment.starts_at,
+                        "ends_at": assignment.ends_at,
+                        "is_substitution": assignment.is_substitution,
+                        "revoked_at": assignment.revoked_at,
+                    }
+                    for assignment in assignments
+                ],
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @transaction.atomic
     def post(self, request):
         serializer = TeachingAssignmentSerializer(data=request.data)
