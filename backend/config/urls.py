@@ -19,6 +19,7 @@ from django.urls import path
 from accounts.views import LoginView, LogoutView, RoleAssignmentView, UserListView, AccountAccessView
 from accounts.pending_registration_views import ActivationCodeReissueView, PendingAccountRegistrationView
 from accounts.activation_views import AccountActivationView
+from accounts.activation_page import activation_page
 
 from club.guardianship_views import (
     CreateGuardianshipView,
@@ -35,6 +36,7 @@ from club.student_history_views import StudentHistoryView
 from club.views import StudentDetailView, StudentListView
 
 urlpatterns = [
+    path("activar/", activation_page, name="account-activation-page"),
     path("api/auth/activate/", AccountActivationView.as_view(), name="api-account-activate"),
     path("api/accounts/registro-pendiente/", PendingAccountRegistrationView.as_view(), name="api-pending-account-registration"),
     path("api/accounts/registro/", PendingAccountRegistrationView.as_view(), name="api-account-registration"),

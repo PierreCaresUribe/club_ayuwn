@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Activa tu cuenta · Club Ayüwn</title>
+  <style nonce="{{ nonce }}">
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #183b35; background: #edf5f1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 18px; min-height: 100dvh; display: grid; place-items: center; }
+    main { width: min(100%, 460px); background: white; border: 1px solid #d1e1da; border-radius: 24px; padding: clamp(24px, 6vw, 38px); box-shadow: 0 12px 40px #123e3510; }
+    .brand { color: #00695c; font-weight: 750; letter-spacing: .02em; margin: 0 0 24px; }
+    h1 { font-size: clamp(26px, 6vw, 32px); line-height: 1.2; margin: 0 0 12px; }
+    p { line-height: 1.55; margin: 0 0 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 8px; }
+    input { width: 100%; border: 1px solid #8ea79e; border-radius: 12px; padding: 14px; font: inherit; margin-bottom: 20px; color: #183b35; background: white; }
+    input:read-only { background: #f1f6f3; }
+    input:focus-visible, button:focus-visible { outline: 3px solid #69b6a4; outline-offset: 3px; }
+    .help { font-size: 14px; color: #4c675f; }
+    button { width: 100%; padding: 15px 18px; font: inherit; font-weight: 650; border: 0; border-radius: 12px; color: white; background: #00695c; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    #message { padding: 14px; background: #fff0ef; color: #862b25; border-radius: 12px; white-space: pre-line; }
+    #success { border-left: 4px solid #00806a; padding-left: 18px; }
+    [hidden] { display: none !important; }
+    footer { margin-top: 24px; font-size: 13px; color: #587269; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="brand">Club Ayüwn</p>
+  <h1>Activa tu cuenta</h1>
+  <p id="intro">Elige tu propia contraseña para comenzar. Abrir esta invitación no activa tu cuenta.</p>
+  <noscript><p>Activa JavaScript para utilizar esta invitación o usa el código desde la app del club.</p></noscript>
+  <p id="message" role="alert" hidden></p>
+  <form id="activation" hidden>
+    <label for="username">Tu usuario de acceso</label>
+    <input id="username" type="text" readonly autocomplete="off">
+    <p class="help" id="password-help">Usa una frase difícil de adivinar de 15 a {{ password_max_length }} caracteres. Evita tu nombre y contraseñas comunes.</p>
+    <label for="password">Nueva contraseña</label>
+    <input id="password" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" aria-describedby="password-help" required>
+    <label for="confirmation">Repetir nueva contraseña</label>
+    <input id="confirmation" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" required>
+    <button id="submit" type="submit">Activar mi cuenta</button>
+  </form>
+  <section id="success" role="status" hidden>
+    <h2>Tu cuenta está activada</h2>
+    <p>Vuelve a la app Club Ayüwn e inicia sesión con tu usuario y la contraseña que acabas de elegir.</p>
+  </section>
+  <footer>La invitación es personal, tiene caducidad y sirve una sola vez.</footer>
+</main>
+<script nonce="{{ nonce }}">
+(() => {
+  'use strict';
+  const form = document.getElementById('activation');
+  const message = document.getElementById('message');
+  const password = document.getElementById('password');
+  const confirmation = document.getElementById('confirmation');
+  const submit = document.getElementById('submit');
+  let invitation = null;
+  let busy = false;
+  function showError(text) { message.textContent = text; message.hidden = false; }
+  function clearSecrets() { invitation = null; password.value = ''; confirmation.value = ''; }
+  try {
+    const fragment = location.hash.slice(1);
+    // Remove the bearer secret from the address/history before other actions.
+    history.replaceState(null, '', location.pathname);
+    const params = new URLSearchParams(fragment);
+    const keys = [...params.keys()];
+    const username = params.get('u');
+    const code = params.get('c');
+    if (fragment.length > 2048 || keys.length !== 3 || new Set(keys).size !== 3 ||
+        !keys.every(key => ['v', 'u', 'c'].includes(key)) || params.get('v') !== '1' ||
+        !username || username.length > 150 || !/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(code || '')) {
+      throw new Error('Invalid invitation');
+    }
+    invitation = { username, code };
+    document.getElementById('username').value = username;
+    form.hidden = false;
+  } catch (_) {
+    showError('Esta invitación no es válida o está incompleta. Abre el enlace original o solicita uno nuevo al club.');
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || !invitation || !form.reportValidity()) return;
+    if (password.value !== confirmation.value) {
+      showError('Las contraseñas no coinciden.');
+      confirmation.focus();
+      return;
+    }
+    busy = true;
+    submit.disabled = true;
+    submit.textContent = 'Activando…';
+    message.hidden = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch('/api/auth/activate/', {
+        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+        referrerPolicy: 'no-referrer', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...invitation, new_password: password.value }),
+      });
+      const data = await response.json();
+      if (response.status === 200) {
+        clearSecrets();
+        form.hidden = true;
+        document.getElementById('intro').hidden = true;
+        document.getElementById('success').hidden = false;
+      } else if (response.status === 429) {
+        showError('Demasiadas solicitudes. Espera 15 minutos antes de volver a intentar.');
+      } else if (response.status === 400 && Array.isArray(data.new_password) && data.new_password.every(item => typeof item === 'string')) {
+        showError(data.new_password.join('\n'));
+      } else {
+        showError('No se pudo activar la cuenta. La invitación puede haber caducado o haberse utilizado. Solicita una nueva al club.');
+      }
+    } catch (_) {
+      showError('No se pudo confirmar la activación. Intenta iniciar sesión en la app; si no puedes, abre de nuevo la invitación.');
+    } finally {
+      clearTimeout(timeout);
+      busy = false;
+      submit.disabled = false;
+      submit.textContent = 'Activar mi cuenta';
+    }
+  });
+  addEventListener('pagehide', clearSecrets);
+  // A second link may differ only by its fragment. Browsers can navigate
+  // within this document; reload so the new invitation gets a fresh form.
+  addEventListener('hashchange', () => { if (location.hash) location.reload(); });
+  addEventListener('pageshow', event => {
+    if (event.persisted) {
+      form.hidden = true;
+      showError('Abre de nuevo el enlace original para utilizar la invitación.');
+    }
+  });
+})();
+</script>
+</body>
+</html>

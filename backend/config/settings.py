@@ -109,6 +109,9 @@ ACCOUNT_ACTIVATION_CODE_TTL = timedelta(hours=24)
 ACCOUNT_ACTIVATION_MAX_ATTEMPTS = 5
 ACCOUNT_ACTIVATION_REQUEST_LIMIT = 10
 ACCOUNT_ACTIVATION_REQUEST_WINDOW = timedelta(minutes=15)
+# Enlace de demostración para el emulador. Antes de entregar invitaciones fuera
+# del PC se debe configurar una URL pública HTTPS; no se deriva de HTTP Host.
+ACCOUNT_ACTIVATION_URL = os.environ.get("ACCOUNT_ACTIVATION_URL", "http://10.0.2.2:8000/activar/")
 
 AUTH_PASSWORD_VALIDATORS = [
     {

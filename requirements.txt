@@ -2,6 +2,7 @@ argon2-cffi==25.1.0
 argon2-cffi-bindings==26.1.0
 asgiref==3.13.0
 cffi==2.1.1
+colorama==0.4.6
 Django==5.2.19
 django-axes==9.0.0
 django-ipware==8.0.0
@@ -9,9 +10,11 @@ djangorestframework==3.18.3
 psycopg==3.3.8
 psycopg-binary==3.3.8
 pycparser==3.12
+pypng==0.20220715.0
 PyJWT==2.15.1
 python-dotenv==1.2.4
 python-ipware==4.1.1
+qrcode==8.2
 sqlparse==0.6.1
 tzdata==2026.6
 zxcvbn==4.5.0

@@ -1,10 +1,22 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class ActivationCodeData {
-  const ActivationCodeData(this.code, this.expiresAtDisplay);
+  const ActivationCodeData(
+    this.code,
+    this.expiresAtDisplay, {
+    this.invitationUrl,
+    this.qrPng,
+    this.localOnly = false,
+  });
   final String code;
   final String expiresAtDisplay;
+  final String? invitationUrl;
+  final Uint8List? qrPng;
+  final bool localOnly;
 
   static ActivationCodeData? read(Object? value) {
     if (value == null) return null;
@@ -19,6 +31,48 @@ class ActivationCodeData {
           validCode.hasMatch(code) &&
           DateTime.tryParse(expiresAt) != null &&
           display.isNotEmpty) {
+        if (value['invitation'] case {
+          'version': 1,
+          'url': final String url,
+          'qr_png': final String png,
+          'local_only': final bool localOnly,
+        }) {
+          final uri = Uri.tryParse(url);
+          if (uri == null ||
+              uri.host.isEmpty ||
+              uri.userInfo.isNotEmpty ||
+              uri.path != '/activar/' ||
+              uri.hasQuery ||
+              !uri.hasFragment ||
+              url.length > 2048 ||
+              png.length > 131072 ||
+              !(uri.scheme == 'https' ||
+                  (localOnly &&
+                      uri.scheme == 'http' &&
+                      [
+                        '10.0.2.2',
+                        '127.0.0.1',
+                        'localhost',
+                      ].contains(uri.host)))) {
+            throw const FormatException('Invitación inválida.');
+          }
+          final bytes = base64Decode(png);
+          if (bytes.length < 24 ||
+              ![137, 80, 78, 71, 13, 10, 26, 10].asMap().entries.every(
+                (entry) => bytes[entry.key] == entry.value,
+              )) {
+            throw const FormatException('QR inválido.');
+          }
+          return ActivationCodeData(
+            code,
+            display,
+            invitationUrl: url,
+            qrPng: bytes,
+            localOnly: localOnly,
+          );
+        }
+        if (value['invitation'] != null)
+          throw const FormatException('Invitación inválida.');
         return ActivationCodeData(code, display);
       }
     }
@@ -36,7 +90,7 @@ Future<void> showActivationCodeDialog(
   builder: (dialogContext) => PopScope(
     canPop: false,
     child: AlertDialog(
-      title: const Text('Código de activación'),
+      title: const Text('Invitación de activación'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -48,6 +102,49 @@ Future<void> showActivationCodeDialog(
               username,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (activation.qrPng case final png?) ...[
+              const SizedBox(height: 16),
+              Image.memory(
+                png,
+                width: 220,
+                height: 220,
+                fit: BoxFit.contain,
+                semanticLabel: 'QR personal de activación',
+                filterQuality: FilterQuality.none,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Escanea el QR o abre el enlace para elegir tu contraseña. Ambos usan la misma invitación.',
+              ),
+              if (activation.localOnly) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Invitación de prueba: disponible solo en este emulador.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: activation.invitationUrl!),
+                  );
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Enlace copiado. Compártelo solo con la persona titular.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.link_outlined),
+                label: const Text('Copiar enlace de activación'),
+              ),
+              const SizedBox(height: 12),
+              const Text('También puedes usar este código desde la app:'),
+            ],
             const SizedBox(height: 20),
             DecoratedBox(
               decoration: BoxDecoration(

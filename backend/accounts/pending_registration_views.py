@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.time_display import format_club_datetime
+from .activation_invitation import build_activation_invitation
 from .activation_service import IN_PERSON_ACTIVATION_MODE, issue_activation_code
 from .models import AccountActivation, AccountRegistration, RoleChange, User, UserRole
 from .registration_views import AccountRegistrationConflict, create_named_account
@@ -105,6 +106,7 @@ class PendingAccountRegistrationView(APIView):
                 "id": str(activation.id), "code": activation.code,
                 "expires_at": activation.expires_at.isoformat(),
                 "expires_at_display": format_club_datetime(activation.expires_at),
+                "invitation": build_activation_invitation(user.username, activation.code),
             },
         }, status=response_status)
 

@@ -3,7 +3,7 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from django.utils import timezone
-from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from rest_framework.test import APIClient, APIRequestFactory
 
 from .activation_service import ActivationStatus, activate_account
@@ -16,6 +16,7 @@ from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
 from . import tests_activation_service as concurrency_checks
 
 
+@override_settings(ACCOUNT_ACTIVATION_URL="https://club.example/activar/")
 class PendingRegistrationTests(TestCase):
     url = "/api/accounts/registro-pendiente/"
 
@@ -231,6 +232,7 @@ class PendingRegistrationTests(TestCase):
 
 
 @skipUnlessDBFeature("has_select_for_update")
+@override_settings(ACCOUNT_ACTIVATION_URL="https://club.example/activar/")
 class PendingRegistrationConcurrencyTests(TransactionTestCase):
     observed_races = 0
 
@@ -268,6 +270,7 @@ class PendingRegistrationConcurrencyTests(TransactionTestCase):
         ).status, ActivationStatus.ACTIVATED)
 
 
+@override_settings(ACCOUNT_ACTIVATION_URL="https://club.example/activar/")
 class ActivationReissueTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(username="elena.vega", role=UserRole.SUPER_ADMIN)
@@ -393,6 +396,7 @@ class ActivationReissueTests(TestCase):
 
 
 @skipUnlessDBFeature("has_select_for_update")
+@override_settings(ACCOUNT_ACTIVATION_URL="https://club.example/activar/")
 class ReissueConcurrencyTests(TransactionTestCase):
     observed_races = 0
 
