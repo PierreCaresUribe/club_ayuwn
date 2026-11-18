@@ -44,7 +44,7 @@ class AuthSession(models.Model):
 
 
 class AccountActivation(models.Model):
-    """Estado privado del código; emisión y consumo transaccionales se integran después.
+    """Estado privado del código; cambios operativos mediante activation_service.
 
     «Sin cerrar» significa no consumido ni revocado, aunque haya caducado o
     agotado intentos. Al reemitir, el servicio debe revocar el anterior primero.
