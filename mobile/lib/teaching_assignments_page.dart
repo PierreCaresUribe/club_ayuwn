@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 typedef _Choice = ({int id, String name});
 
 const _assignmentStatuses = {
@@ -114,7 +116,7 @@ class _TeachingAssignmentsPageState extends State<TeachingAssignmentsPage> {
     String path, {
     Map<String, Object?>? body,
   }) async {
-    final request = http.Request(method, Uri.parse('http://10.0.2.2:8000$path'))
+    final request = http.Request(method, apiUri('$path'))
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     if (body != null) {

@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 typedef _Choice = ({int id, String name});
 
 class _RequestFailed implements Exception {
@@ -80,13 +82,9 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
     String method, {
     Map<String, Object>? body,
   }) async {
-    final request =
-        http.Request(
-            method,
-            Uri.parse('http://10.0.2.2:8000/api/alumnas/registro/'),
-          )
-          ..followRedirects = false
-          ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
+    final request = http.Request(method, apiUri('/api/alumnas/registro/'))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=UTF-8';
       request.body = jsonEncode(body);

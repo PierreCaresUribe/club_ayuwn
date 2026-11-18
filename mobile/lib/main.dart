@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -9,9 +8,31 @@ import 'students_page.dart';
 import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
 import 'account_activation_page.dart';
+import 'api_config.dart';
 
 void main() {
-  runApp(const MyApp());
+  try {
+    apiUri('/healthz/');
+    runApp(const MyApp());
+  } on FormatException {
+    runApp(
+      const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Esta versión necesita configurar su conexión. Solicita al club una versión actualizada.',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -68,11 +89,6 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _login() async {
     if (_loading || !_form.currentState!.validate()) return;
 
-    if (!kDebugMode) {
-      setState(() => _error = 'La API local está disponible en desarrollo.');
-      return;
-    }
-
     setState(() {
       _loading = true;
       _error = null;
@@ -81,16 +97,18 @@ class _LoginPageState extends State<LoginPage> {
     String? token;
     var canManageGuardianships = false;
     String? error;
+    final client = http.Client();
     try {
-      final response = await http
-          .post(
-            Uri.parse('http://10.0.2.2:8000/api/auth/login/'),
-            headers: {'Content-Type': 'application/json; charset=UTF-8'},
-            body: jsonEncode({
-              'username': _username.text.trim(),
-              'password': _password.text,
-            }),
-          )
+      final request = http.Request('POST', apiUri('/api/auth/login/'))
+        ..followRedirects = false
+        ..headers['Content-Type'] = 'application/json; charset=UTF-8'
+        ..body = jsonEncode({
+          'username': _username.text.trim(),
+          'password': _password.text,
+        });
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -111,9 +129,11 @@ class _LoginPageState extends State<LoginPage> {
     } on TimeoutException {
       error = 'El servidor tardó demasiado en responder.';
     } on http.ClientException {
-      error = 'No se pudo conectar a Django.';
+      error = 'No se pudo conectar al servidor.';
     } on FormatException {
       error = 'La respuesta del servidor no es válida.';
+    } finally {
+      client.close();
     }
 
     if (!mounted) return;
@@ -166,18 +186,22 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     var closed = false;
+    final client = http.Client();
     try {
-      final response = await http
-          .post(
-            Uri.parse('http://10.0.2.2:8000/api/auth/logout/'),
-            headers: {'Authorization': 'Bearer $token'},
-          )
+      final request = http.Request('POST', apiUri('/api/auth/logout/'))
+        ..followRedirects = false
+        ..headers['Authorization'] = 'Bearer $token';
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 10));
       closed = response.statusCode == 204 || response.statusCode == 401;
     } on TimeoutException {
       closed = false;
     } on http.ClientException {
       closed = false;
+    } finally {
+      client.close();
     }
 
     if (!mounted) return;

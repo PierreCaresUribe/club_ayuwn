@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 typedef _Change = ({String field, String? before, String? after});
 typedef _Event = ({
   int id,
@@ -104,9 +106,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
       final request =
           http.Request(
               'GET',
-              Uri.parse(
-                'http://10.0.2.2:8000/api/alumnas/${widget.studentId}/historial/?page=$page',
-              ),
+              apiUri('/api/alumnas/${widget.studentId}/historial/?page=$page'),
             )
             ..followRedirects = false
             ..headers['Authorization'] = 'Bearer ${widget.accessToken}';

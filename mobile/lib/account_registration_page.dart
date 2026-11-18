@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'activation_code_dialog.dart';
 import 'request_id.dart';
+import 'api_config.dart';
 
 class _RequestFailed implements Exception {
   const _RequestFailed(this.status, this.errors);
@@ -51,10 +52,7 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
 
   Future<http.Response> _request() async {
     final request =
-        http.Request(
-            'POST',
-            Uri.parse('http://10.0.2.2:8000/api/accounts/registro-pendiente/'),
-          )
+        http.Request('POST', apiUri('/api/accounts/registro-pendiente/'))
           ..followRedirects = false
           ..headers['Authorization'] = 'Bearer ${widget.accessToken}'
           ..headers['Content-Type'] = 'application/json; charset=UTF-8'

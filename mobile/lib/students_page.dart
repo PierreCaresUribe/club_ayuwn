@@ -8,6 +8,7 @@ import 'guardianship_page.dart';
 import 'student_edit_page.dart';
 import 'student_history_page.dart';
 import 'student_registration_page.dart';
+import 'api_config.dart';
 
 typedef _Student = ({int id, String name, String? groupName});
 
@@ -83,7 +84,7 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   Future<http.Response> _request(String path) async {
-    final request = http.Request('GET', Uri.parse('http://10.0.2.2:8000$path'))
+    final request = http.Request('GET', apiUri('$path'))
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     final response = await _client

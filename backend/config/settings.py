@@ -15,10 +15,15 @@ from pathlib import Path
 import os
 
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR.parent / ".env", interpolate=False)
+IS_RENDER_PROFILE = os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings_render"
+if os.environ.get("RENDER") == "true" and not IS_RENDER_PROFILE:
+    raise ImproperlyConfigured("Render requiere config.settings_render; no uses el perfil local.")
+if not IS_RENDER_PROFILE:
+    load_dotenv(BASE_DIR.parent / ".env", interpolate=False)
 
 
 # Quick-start development settings - unsuitable for production
@@ -91,7 +96,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "club_ayuwn",
         "USER": "club_ayuwn_app",
-        "PASSWORD": os.environ["DB_PASSWORD"],
+        "PASSWORD": "" if IS_RENDER_PROFILE else os.environ["DB_PASSWORD"],
         "HOST": "127.0.0.1",
         "PORT": "5432",
     }

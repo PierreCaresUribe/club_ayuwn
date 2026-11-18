@@ -1,0 +1,27 @@
+# Select backend/render.yaml as Blueprint path. Creating this file publishes nothing.
+services:
+  - type: web
+    name: club-ayuwn-demo
+    runtime: python
+    plan: free
+    region: ohio
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r backend/requirements-render.txt && python backend/manage.py collectstatic --noinput
+    startCommand: python -B backend/start_render.py
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings_render
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: JWT_SIGNING_KEY
+        generateValue: true
+      - key: CLUB_INITIAL_ADMIN_USERNAME
+        value: admin_demo
+      - key: CLUB_INITIAL_ADMIN_PASSWORD
+        sync: false
+# PostgreSQL is created separately on Neon's Free plan. No paid Render database.

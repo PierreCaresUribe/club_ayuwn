@@ -1,0 +1,3 @@
+-r ../requirements.txt
+gunicorn==27.0.1; sys_platform != "win32"
+whitenoise==6.12.0

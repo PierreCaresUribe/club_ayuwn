@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 class GuardianshipPage extends StatefulWidget {
   const GuardianshipPage({
     super.key,
@@ -59,7 +61,7 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
     String path, {
     Map<String, Object>? body,
   }) async {
-    final request = http.Request(method, Uri.parse('http://10.0.2.2:8000$path'))
+    final request = http.Request(method, apiUri('$path'))
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     if (body != null) {

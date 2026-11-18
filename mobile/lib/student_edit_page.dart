@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 typedef _Group = ({int id, String name});
 
 class _RequestFailed implements Exception {
@@ -58,10 +60,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
     Map<String, Object>? body,
   }) async {
     final request =
-        http.Request(
-            method,
-            Uri.parse('http://10.0.2.2:8000/api/alumnas/${widget.studentId}/'),
-          )
+        http.Request(method, apiUri('/api/alumnas/${widget.studentId}/'))
           ..followRedirects = false
           ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     if (body != null) {
