@@ -283,7 +283,7 @@ class ActivationConcurrencyTests(ActivationFixtures, TransactionTestCase):
     def setUp(self):
         self.create_people()
 
-    def race(self, operations):
+    def race(self, operations, *, lock_user_id=None):
         """Ambos backends deben esperar un bloqueo real antes de competir."""
         barrier = Barrier(3)
         backends = Queue()
@@ -305,7 +305,8 @@ class ActivationConcurrencyTests(ActivationFixtures, TransactionTestCase):
         pool = ThreadPoolExecutor(max_workers=2)
         try:
             with transaction.atomic():
-                User.objects.select_for_update().get(pk=self.recipient.pk)
+                locked_id = self.recipient.pk if lock_user_id is None else lock_user_id
+                User.objects.select_for_update().get(pk=locked_id)
                 futures = [pool.submit(worker, operation) for operation in operations]
                 backend_ids = [backends.get(timeout=5), backends.get(timeout=5)]
                 self.assertEqual(len(set(backend_ids)), 2)

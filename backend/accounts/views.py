@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from club.models import GuardianshipKind
 
-from .models import AccountAccessChange, AuthSession, RoleChange, User, UserRole
+from .models import AccountAccessChange, AccountActivation, AuthSession, RoleChange, User, UserRole
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
 
 
@@ -107,9 +107,14 @@ class UserListView(APIView):
                 "name": user.get_full_name() or user.username,
                 "role": user.role,
                 "is_active": user.is_active,
+                "requires_activation": (
+                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    and not user.has_usable_password()
+                ),
                 "can_manage_access": (
                     user.pk != request.user.pk
                     and user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    and user.has_usable_password()
                 ),
             }
             for user in page
@@ -178,6 +183,10 @@ class AccountAccessView(APIView):
         target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
         if target.role not in (UserRole.TEACHER, UserRole.GUARDIAN):
             raise PermissionDenied("Esta cuenta requiere otra gestión administrativa.")
+        if enabled and not target.has_usable_password():
+            raise ValidationError({
+                "is_active": "La persona debe activar su cuenta con el código y elegir su contraseña.",
+            })
         if (
             target.is_active
             and not enabled
@@ -202,7 +211,13 @@ class AccountAccessView(APIView):
                 new_active=enabled,
             )
         if not enabled:
+            now = timezone.now()
             AuthSession.objects.filter(user=target, revoked_at__isnull=True).update(
-                revoked_at=timezone.now()
+                revoked_at=now,
+            )
+            AccountActivation.objects.filter(
+                user=target, consumed_at__isnull=True, revoked_at__isnull=True,
+            ).update(
+                revoked_at=now,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)

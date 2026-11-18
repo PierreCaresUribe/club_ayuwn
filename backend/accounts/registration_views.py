@@ -31,7 +31,7 @@ def username_base(first_name, last_name):
 
 
 @sensitive_variables()
-def create_named_account(data, password):
+def create_named_account(data, password, *, is_active=True):
     base = username_base(data["first_name"], data["last_name"])
     sequence = 1
     while True:
@@ -42,7 +42,7 @@ def create_named_account(data, password):
                 with transaction.atomic():
                     return User.objects.create_user(
                         **data, username=username, password=password,
-                        is_staff=False, is_superuser=False, is_active=True,
+                        is_staff=False, is_superuser=False, is_active=is_active,
                     )
             except IntegrityError:
                 # Otra alta pudo ocupar el mismo nombre entre la consulta y el INSERT.
