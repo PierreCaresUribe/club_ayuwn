@@ -83,6 +83,23 @@ Future<void> showActivationCodeDialog(
               'El código se muestra una sola vez. La persona elegirá su contraseña al activar la cuenta.',
             ),
             const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: activation.code));
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Código copiado. Pégalo en Activar cuenta; no lo compartas con otras personas.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_outlined),
+              label: const Text('Copiar código'),
+            ),
+            const SizedBox(height: 12),
             const Text(
               'Si necesitas otro código, podrás generarlo desde Cuentas y acceso. El anterior dejará de servir.',
             ),

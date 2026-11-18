@@ -111,6 +111,14 @@ class AccountActivation(models.Model):
         ]
 
 
+class ActivationRequestLimit(models.Model):
+    """Contador compartido entre procesos; IP seudonimizada con HMAC."""
+
+    key = models.CharField(max_length=64, primary_key=True, editable=False)
+    window_start = models.DateTimeField(db_index=True)
+    requests = models.PositiveIntegerField(default=0)
+
+
 class RoleChange(models.Model):
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

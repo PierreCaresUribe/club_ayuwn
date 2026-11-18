@@ -1,4 +1,4 @@
-"""Primera activación: emisión por API privada y consumo interno por ahora.
+"""Primera activación: emisión privada y consumo por la API pública limitada.
 
 El actor de emisión debe proceder de la sesión autenticada, nunca del cuerpo
 enviado por el cliente. Se vuelve a comprobar su estado en la base de datos.
@@ -15,6 +15,7 @@ from enum import Enum
 from uuid import UUID
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -23,13 +24,16 @@ from django.views.decorators.debug import sensitive_variables
 
 from .activation_codes import (
     activation_attempt_limit, activation_expires_at, generate_activation_code,
-    hash_activation_code, verify_activation_code,
+    hash_activation_code, normalize_activation_code, verify_activation_code,
 )
 from .models import AccountAccessChange, AccountActivation, AuthSession, User, UserRole
 
 
 REGULAR_ROLES = (UserRole.GUARDIAN, UserRole.TEACHER)
 IN_PERSON_ACTIVATION_MODE = "in_person_code_v1"
+# Comparable hash work for unknown, unavailable or expired accounts. This does
+# not promise identical network timings or remove the need for request limits.
+_DUMMY_CODE_HASH = make_password("activation-unavailable")
 
 
 class ActivationStatus(str, Enum):
@@ -49,6 +53,12 @@ class IssuedActivation:
 class ActivationResult:
     status: ActivationStatus
     password_errors: tuple[str, ...] = ()
+
+
+@sensitive_variables()
+def _unavailable(code):
+    check_password(normalize_activation_code(code) or "invalid", _DUMMY_CODE_HASH)
+    return ActivationResult(ActivationStatus.INVALID)
 
 
 def _pending_accounts():
@@ -109,29 +119,31 @@ def activate_account(*, username, code, new_password):
 
     INVALID no identifica si falló el usuario, código, vigencia o estado. No
     crea sesión ni JWT: después corresponde iniciar sesión por el flujo normal.
-    La API futura debe limitar solicitudes también por IP antes de llamar aquí.
+    La vista limita solicitudes por IP antes de llamar aquí.
     """
     invalid = ActivationResult(ActivationStatus.INVALID)
     if not isinstance(username, str) or not 1 <= len(username.strip()) <= 150:
-        return invalid
+        return _unavailable(code)
     user = _pending_accounts().select_for_update().filter(username__iexact=username.strip()).first()
     if not _first_activation_allowed(user):
-        return invalid
+        return _unavailable(code)
     activation = AccountActivation.objects.select_for_update().filter(
         user=user, consumed_at__isnull=True, revoked_at__isnull=True,
     ).first()
     if activation is None:
-        return invalid
+        return _unavailable(code)
     now = timezone.now()
     if activation.expires_at <= now or activation.failed_attempts >= activation.max_attempts:
         _revoke(activation, now)
-        return invalid
+        return _unavailable(code)
 
     if not verify_activation_code(
         code, activation.code_hash, expires_at=activation.expires_at,
         failed_attempts=activation.failed_attempts, max_attempts=activation.max_attempts,
         consumed_at=activation.consumed_at, revoked_at=activation.revoked_at,
     ):
+        if normalize_activation_code(code) is None:
+            check_password("invalid", _DUMMY_CODE_HASH)
         # La caducidad puede alcanzarse durante la comprobación del hash.
         now = timezone.now()
         if activation.expires_at <= now:
