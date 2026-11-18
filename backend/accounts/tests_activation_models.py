@@ -59,6 +59,20 @@ class AccountActivationModelTests(TestCase):
             lambda: self.create_code(code_hash=self.code),
         )
 
+    def test_policy_change_does_not_extend_existing_invitation(self):
+        earlier = self.create_code()
+        original_expiry = earlier.expires_at
+        before = timezone.now()
+        with override_settings(ACCOUNT_ACTIVATION_CODE_TTL=timedelta(hours=24)):
+            earlier.refresh_from_db()
+            self.assertEqual(earlier.expires_at, original_expiry)
+            newer = self.create_code(user=self.other_recipient)
+        after = timezone.now()
+        newer.refresh_from_db()
+        self.assertTrue(before + timedelta(hours=24) <= newer.expires_at <= after + timedelta(hours=24))
+        earlier.refresh_from_db()
+        self.assertEqual(earlier.expires_at, original_expiry)
+
     def test_second_unclosed_code_is_rejected_even_without_model_validation(self):
         self.create_code()
         self.assert_constraint("accounts_activation_one_unclosed", self.create_code)

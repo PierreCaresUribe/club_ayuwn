@@ -113,6 +113,15 @@ class ActivationCodeTests(SimpleTestCase):
         with override_settings(ACCOUNT_ACTIVATION_CODE_TTL=timedelta(minutes=10)):
             self.assertEqual(activation_expires_at(), self.now + timedelta(minutes=10))
 
+    def test_day_long_invitation_accepts_before_boundary_and_rejects_at_expiry(self):
+        with override_settings(ACCOUNT_ACTIVATION_CODE_TTL=timedelta(hours=24)):
+            expiry = activation_expires_at()
+        self.assertEqual(expiry, self.now + timedelta(hours=24))
+        with patch("accounts.activation_codes.timezone.now", return_value=expiry - timedelta(seconds=1)):
+            self.assertTrue(self.verify(expires_at=expiry))
+        with patch("accounts.activation_codes.timezone.now", return_value=expiry):
+            self.assertFalse(self.verify(expires_at=expiry))
+
     def test_invalid_policy_configuration_is_rejected(self):
         with override_settings(ACCOUNT_ACTIVATION_CODE_TTL=timedelta(0)):
             with self.assertRaises(ImproperlyConfigured):
