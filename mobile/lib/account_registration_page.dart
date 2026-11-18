@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+
+import 'activation_code_dialog.dart';
+import 'request_id.dart';
 
 class _RequestFailed implements Exception {
   const _RequestFailed(this.status, this.errors);
@@ -18,7 +19,6 @@ class AccountRegistrationPage extends StatefulWidget {
     required this.accessToken,
     required this.role,
   }) : assert(role == 'guardian' || role == 'teacher');
-
   final String accessToken;
   final String role;
 
@@ -31,38 +31,20 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
   final _form = GlobalKey<FormState>();
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
-  final _password = TextEditingController();
-  final _confirmation = TextEditingController();
   final _client = http.Client();
-  late final String _requestId;
+  final _requestId = newRequestId();
   bool _busy = false;
   bool _forbidden = false;
   bool _needsReview = false;
-  bool _showPassword = false;
-  bool _showConfirmation = false;
   String? _error;
   Map<String, String> _fieldErrors = {};
 
   bool get _isGuardian => widget.role == 'guardian';
 
   @override
-  void initState() {
-    super.initState();
-    final random = Random.secure();
-    final bytes = List.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    _requestId = bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
-  }
-
-  @override
   void dispose() {
     _firstName.dispose();
     _lastName.dispose();
-    _password.dispose();
-    _confirmation.dispose();
     _client.close();
     super.dispose();
   }
@@ -71,7 +53,7 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
     final request =
         http.Request(
             'POST',
-            Uri.parse('http://10.0.2.2:8000/api/accounts/registro/'),
+            Uri.parse('http://10.0.2.2:8000/api/accounts/registro-pendiente/'),
           )
           ..followRedirects = false
           ..headers['Authorization'] = 'Bearer ${widget.accessToken}'
@@ -81,8 +63,6 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
             'role': widget.role,
             'first_name': _firstName.text.trim(),
             'last_name': _lastName.text.trim(),
-            'password': _password.text,
-            'password_confirm': _confirmation.text,
           });
     final response = await _client
         .send(request)
@@ -127,51 +107,52 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
             'id': final int id,
             'username': final String username,
             'role': final String role,
+            'is_active': final bool active,
+            'account_state': final String state,
           }
-          when id > 0 && username.isNotEmpty && role == widget.role) {
-        _password.clear();
-        _confirmation.clear();
+          when id > 0 &&
+              username.isNotEmpty &&
+              role == widget.role &&
+              const {
+                'pending_activation',
+                'active',
+                'inactive',
+              }.contains(state)) {
+        final activation = ActivationCodeData.read(body['activation']);
+        if (response.statusCode == 201 &&
+            (activation == null || active || state != 'pending_activation')) {
+          throw const FormatException();
+        }
+        if (response.statusCode == 200 && activation != null)
+          throw const FormatException();
         if (!mounted) return;
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Cuenta creada'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${_firstName.text.trim()} ${_lastName.text.trim()}'),
-                const SizedBox(height: 16),
-                const Text('Usuario de acceso asignado'),
-                const SizedBox(height: 6),
-                SelectableText(
-                  username,
-                  style: Theme.of(dialogContext).textTheme.titleMedium,
+        if (activation != null) {
+          await showActivationCodeDialog(
+            context,
+            username: username,
+            activation: activation,
+          );
+        } else {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('La cuenta ya estaba registrada'),
+              content: Text(
+                state == 'pending_activation'
+                    ? 'Usuario: $username\n\nEl código se mostró al crear la cuenta. Si aún debes entregarlo, genera uno nuevo desde Cuentas y acceso.'
+                    : 'Usuario: $username\n\nPuedes consultar el estado de la cuenta en Cuentas y acceso.',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Volver a la lista'),
                 ),
               ],
             ),
-            actions: [
-              TextButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: username));
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Usuario copiado.')),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.copy_outlined),
-                label: const Text('Copiar usuario'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Continuar'),
-              ),
-            ],
-          ),
-        );
-        if (mounted) Navigator.of(context).pop('created');
+          );
+        }
+        if (mounted) Navigator.of(context).pop('created:$username');
       } else {
         throw const FormatException();
       }
@@ -195,25 +176,22 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
         if (failure.status == 409) _needsReview = true;
       });
     } on TimeoutException {
-      if (mounted) {
+      if (mounted)
         setState(
-          () => _error =
-              'El servidor tardó demasiado. Puedes reintentar este envío.',
+          () => _error = 'El servidor tardó demasiado. Puedes reintentar este mismo envío.',
         );
-      }
     } on http.ClientException {
-      if (mounted) {
+      if (mounted)
         setState(
           () => _error =
-              'No se pudo conectar al servidor. Puedes reintentar este envío.',
+              'No se pudo conectar. Puedes reintentar este mismo envío.',
         );
-      }
     } on FormatException {
-      if (mounted) {
-        setState(
-          () => _error = 'La respuesta del servidor es inválida. Revisa la lista antes de repetir el registro.',
-        );
-      }
+      if (mounted)
+        setState(() {
+          _needsReview = true;
+          _error = 'No se pudo confirmar el resultado. Revisa la lista antes de crear otra cuenta.';
+        });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -229,169 +207,101 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = !_busy && !_forbidden && !_needsReview;
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(
-        title: Text(_isGuardian ? 'Crear apoderado' : 'Crear docente'),
-      ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card.outlined(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _form,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_busy)
-                          const LinearProgressIndicator(
-                            semanticsLabel: 'Creando cuenta',
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.surfaceContainerLow,
+        appBar: AppBar(
+          title: Text(_isGuardian ? 'Crear apoderado' : 'Crear docente'),
+        ),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Card.outlined(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Form(
+                      key: _form,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Cuenta pendiente de activación',
+                            style: theme.textTheme.titleLarge,
                           ),
-                        if (_error case final message?) ...[
-                          const SizedBox(height: 16),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              style: TextStyle(color: theme.colorScheme.error),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Verifica la identidad antes de crear la cuenta. Se generará un usuario y un código temporal para entregar presencialmente.',
+                          ),
+                          const SizedBox(height: 20),
+                          if (_busy)
+                            const LinearProgressIndicator(
+                              semanticsLabel: 'Creando cuenta',
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _firstName,
-                          enabled: enabled,
-                          maxLength: 150,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          decoration: _decoration('Nombres', 'first_name'),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Escribe los nombres.'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _lastName,
-                          enabled: enabled,
-                          maxLength: 150,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          decoration: _decoration('Apellidos', 'last_name'),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Escribe los apellidos.'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'El usuario de acceso se generará automáticamente con el nombre y apellido.',
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _password,
-                          enabled: enabled,
-                          obscureText: !_showPassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          keyboardType: TextInputType.visiblePassword,
-                          textInputAction: TextInputAction.next,
-                          decoration:
-                              _decoration(
-                                'Contraseña inicial',
-                                'password',
-                              ).copyWith(
-                                suffixIcon: IconButton(
-                                  tooltip: _showPassword
-                                      ? 'Ocultar contraseña'
-                                      : 'Mostrar contraseña',
-                                  onPressed: _busy
-                                      ? null
-                                      : () => setState(
-                                          () => _showPassword = !_showPassword,
-                                        ),
-                                  icon: Icon(
-                                    _showPassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
+                          if (_error case final message?)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  message,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
                                   ),
                                 ),
                               ),
-                          validator: (value) {
-                            if (value == null || value.runes.length < 15)
-                              return 'Usa al menos 15 caracteres.';
-                            if (value.runes.length > 72)
-                              return 'Usa como máximo 72 caracteres.';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Usa entre 15 y 72 caracteres. Evita contraseñas comunes, '
-                          'repeticiones, secuencias y combinaciones predecibles con '
-                          'el nombre, apellidos o usuario.',
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _confirmation,
-                          enabled: enabled,
-                          obscureText: !_showConfirmation,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          keyboardType: TextInputType.visiblePassword,
-                          textInputAction: TextInputAction.done,
-                          decoration:
-                              _decoration(
-                                'Repetir contraseña',
-                                'password_confirm',
-                              ).copyWith(
-                                suffixIcon: IconButton(
-                                  tooltip: _showConfirmation
-                                      ? 'Ocultar contraseña'
-                                      : 'Mostrar contraseña',
-                                  onPressed: _busy
-                                      ? null
-                                      : () => setState(
-                                          () => _showConfirmation =
-                                              !_showConfirmation,
-                                        ),
-                                  icon: Icon(
-                                    _showConfirmation
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                  ),
-                                ),
-                              ),
-                          validator: (value) => value != _password.text
-                              ? 'Las contraseñas no coinciden.'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _isGuardian
-                              ? 'Después podrás vincular esta cuenta a sus alumnas desde la gestión de tutelas.'
-                              : 'Después podrás asignar esta cuenta a sus grupos desde Asignaciones docentes.',
-                        ),
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: enabled ? _save : null,
-                          child: const Text('Crear cuenta'),
-                        ),
-                        if (_needsReview) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Volver a la lista'),
+                            ),
+                          TextFormField(
+                            controller: _firstName,
+                            enabled: enabled,
+                            maxLength: 150,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            decoration: _decoration('Nombres', 'first_name'),
+                            validator: (value) =>
+                                value == null || value.trim().isEmpty
+                                ? 'Escribe los nombres.'
+                                : null,
                           ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _lastName,
+                            enabled: enabled,
+                            maxLength: 150,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _save(),
+                            decoration: _decoration('Apellidos', 'last_name'),
+                            validator: (value) =>
+                                value == null || value.trim().isEmpty
+                                ? 'Escribe los apellidos.'
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'La persona elegirá su propia contraseña al activar la cuenta.',
+                          ),
+                          const SizedBox(height: 20),
+                          FilledButton.icon(
+                            onPressed: enabled ? _save : null,
+                            icon: const Icon(Icons.person_add_outlined),
+                            label: const Text('Crear cuenta y código'),
+                          ),
+                          if (_needsReview)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text('Volver a la lista'),
+                              ),
+                            ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

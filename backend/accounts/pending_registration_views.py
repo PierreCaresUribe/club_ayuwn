@@ -1,7 +1,7 @@
-"""Alta pendiente de primera activación; transición del formulario aún en curso."""
+"""Alta pendiente y reemisión privada para entrega presencial del código."""
 from collections.abc import Mapping
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import serializers, status
@@ -13,23 +13,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.time_display import format_club_datetime
-from .activation_service import issue_activation_code
-from .models import AccountRegistration, RoleChange, User, UserRole
+from .activation_service import IN_PERSON_ACTIVATION_MODE, issue_activation_code
+from .models import AccountActivation, AccountRegistration, RoleChange, User, UserRole
 from .registration_views import AccountRegistrationConflict, create_named_account
 from .views import IsClubSuperAdmin
 
 
-ACTIVATION_MODE = "in_person_code_v1"
+ACTIVATION_MODE = IN_PERSON_ACTIVATION_MODE
 
 
-class PendingAccountRegistrationSerializer(serializers.Serializer):
-    request_id = serializers.UUIDField()
-    first_name = serializers.CharField(max_length=150)
-    last_name = serializers.CharField(max_length=150)
-    role = serializers.ChoiceField(choices=[
-        (UserRole.GUARDIAN, "Apoderado"), (UserRole.TEACHER, "Docente"),
-    ])
-
+class StrictInputSerializer(serializers.Serializer):
     @sensitive_variables()
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -37,6 +30,19 @@ class PendingAccountRegistrationSerializer(serializers.Serializer):
             if unexpected:
                 raise serializers.ValidationError({key: "Campo no permitido." for key in sorted(unexpected)})
         return super().to_internal_value(data)
+
+
+class PendingAccountRegistrationSerializer(StrictInputSerializer):
+    request_id = serializers.UUIDField()
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    role = serializers.ChoiceField(choices=[
+        (UserRole.GUARDIAN, "Apoderado"), (UserRole.TEACHER, "Docente"),
+    ])
+
+
+class ActivationReissueSerializer(StrictInputSerializer):
+    request_id = serializers.UUIDField()
 
 
 @method_decorator(sensitive_post_parameters(), name="dispatch")
@@ -101,3 +107,47 @@ class PendingAccountRegistrationView(APIView):
                 "expires_at_display": format_club_datetime(activation.expires_at),
             },
         }, status=response_status)
+
+
+class ActivationCodeReissueView(PendingAccountRegistrationView):
+    """Reemisión explícita, ligada al actor, cuenta e identificador de envío.
+
+    La UUID del envío identifica la emisión, no autoriza nada. El único secreto
+    sigue siendo el código. Un reintento devuelve metadatos sin recuperar ese
+    secreto; hace falta otro envío explícito para emitir un código diferente.
+    """
+
+    @sensitive_variables()
+    @transaction.atomic
+    def post(self, request, user_id):
+        serializer = ActivationReissueSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        actor = User.objects.select_for_update().filter(
+            pk=request.user.pk, is_active=True, role=UserRole.SUPER_ADMIN,
+        ).first()
+        if actor is None:
+            raise PermissionDenied("No tienes permiso para emitir códigos de activación.")
+        user = User.objects.select_for_update().filter(
+            pk=user_id, role__in=(UserRole.GUARDIAN, UserRole.TEACHER),
+        ).first()
+        if user is None or not AccountRegistration.objects.filter(
+            target=user, payload__activation_mode=ACTIVATION_MODE,
+        ).exists():
+            raise PermissionDenied("Esta cuenta requiere otra gestión de acceso.")
+        identifier = serializer.validated_data["request_id"]
+        previous = AccountActivation.objects.filter(pk=identifier).first()
+        if previous is not None:
+            if previous.user_id != user.pk or previous.issued_by_id != actor.pk:
+                raise AccountRegistrationConflict("Este envío pertenece a otra emisión. Revisa la cuenta.")
+            return self.account_response(user, status.HTTP_200_OK)
+        try:
+            activation = issue_activation_code(
+                actor_id=actor.pk, user_id=user.pk, activation_id=identifier,
+            )
+        except IntegrityError:
+            # El servicio usa un savepoint: si otra emisión ocupó esta UUID,
+            # su rollback también preserva el código anterior de esta cuenta.
+            if AccountActivation.objects.filter(pk=identifier).exists():
+                raise AccountRegistrationConflict("Este envío pertenece a otra emisión. Revisa la cuenta.")
+            raise
+        return self.account_response(user, status.HTTP_201_CREATED, activation=activation)

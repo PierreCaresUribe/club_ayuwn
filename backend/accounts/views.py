@@ -1,6 +1,6 @@
 from django.contrib.auth import authenticate
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -16,6 +16,7 @@ from club.models import GuardianshipKind
 
 from .models import AccountAccessChange, AccountActivation, AuthSession, RoleChange, User, UserRole
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
+from .activation_service import IN_PERSON_ACTIVATION_MODE
 
 
 class LoginSerializer(serializers.Serializer):
@@ -87,7 +88,11 @@ class UserListView(APIView):
         query = AccountListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         filters = query.validated_data
-        users = User.objects.order_by("first_name", "last_name", "pk")
+        users = User.objects.select_related("account_registration").annotate(
+            activation_completed=Exists(AccountActivation.objects.filter(
+                user_id=OuterRef("pk"), consumed_at__isnull=False,
+            )),
+        ).order_by("first_name", "last_name", "pk")
         if "role" in filters:
             users = users.filter(role=filters["role"])
         for term in filters["search"].split():
@@ -115,6 +120,13 @@ class UserListView(APIView):
                     user.pk != request.user.pk
                     and user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
                     and user.has_usable_password()
+                ),
+                "can_issue_activation": (
+                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    and not user.is_active and not user.is_staff and not user.is_superuser
+                    and not user.has_usable_password() and not user.activation_completed
+                    and getattr(user, "account_registration", None) is not None
+                    and user.account_registration.payload.get("activation_mode") == IN_PERSON_ACTIVATION_MODE
                 ),
             }
             for user in page

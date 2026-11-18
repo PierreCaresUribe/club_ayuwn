@@ -1,4 +1,4 @@
-"""Servicios internos de primera activación; aún no expuestos por API.
+"""Primera activación: emisión por API privada y consumo interno por ahora.
 
 El actor de emisión debe proceder de la sesión autenticada, nunca del cuerpo
 enviado por el cliente. Se vuelve a comprobar su estado en la base de datos.
@@ -29,6 +29,7 @@ from .models import AccountAccessChange, AccountActivation, AuthSession, User, U
 
 
 REGULAR_ROLES = (UserRole.GUARDIAN, UserRole.TEACHER)
+IN_PERSON_ACTIVATION_MODE = "in_person_code_v1"
 
 
 class ActivationStatus(str, Enum):
@@ -65,7 +66,7 @@ def _first_activation_allowed(user):
 
 @sensitive_variables()
 @transaction.atomic
-def issue_activation_code(*, actor_id, user_id):
+def issue_activation_code(*, actor_id, user_id, activation_id=None):
     """Emite/reemite para una cuenta pendiente y entrega el código solo al crearla.
 
     Las cuentas pendientes tienen contraseña inutilizable e is_active=False.
@@ -87,7 +88,9 @@ def issue_activation_code(*, actor_id, user_id):
     AccountActivation.objects.select_for_update().filter(
         user=user, consumed_at__isnull=True, revoked_at__isnull=True,
     ).update(revoked_at=now)
+    identifier = {} if activation_id is None else {"id": activation_id}
     activation = AccountActivation.objects.create(
+        **identifier,
         user=user, issued_by=actor, code_hash=encoded,
         expires_at=activation_expires_at(), max_attempts=activation_attempt_limit(),
     )

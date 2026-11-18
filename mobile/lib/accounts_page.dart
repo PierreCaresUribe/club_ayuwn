@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'account_registration_page.dart';
+import 'activation_code_dialog.dart';
+import 'request_id.dart';
 
 typedef _Account = ({
   int id,
@@ -13,6 +15,8 @@ typedef _Account = ({
   String role,
   bool active,
   bool canManageAccess,
+  bool requiresActivation,
+  bool canIssueActivation,
 });
 
 const _roles = {
@@ -46,6 +50,7 @@ class _AccountsPageState extends State<AccountsPage> {
   bool _hasNext = false;
   bool _reloadQueued = false;
   bool _busy = false;
+  bool _issuing = false;
   bool _loaded = false;
   String? _error;
   List<_Account> _accounts = [];
@@ -109,9 +114,11 @@ class _AccountsPageState extends State<AccountsPage> {
         400 => 'Revisa los datos de la solicitud.',
         _ => 'No se pudo completar la solicitud.',
       };
-      if (response.statusCode == 400) {
+      if (response.statusCode == 400 || response.statusCode == 409) {
         final errorBody = jsonDecode(utf8.decode(response.bodyBytes));
         if (errorBody case {'is_active': final String detail}) {
+          message = detail;
+        } else if (errorBody case {'detail': final String detail}) {
           message = detail;
         }
       }
@@ -191,6 +198,8 @@ class _AccountsPageState extends State<AccountsPage> {
             'role': final String role,
             'is_active': final bool active,
             'can_manage_access': final bool canManageAccess,
+            'requires_activation': final bool requiresActivation,
+            'can_issue_activation': final bool canIssueActivation,
           }
               when _roles.containsKey(role) =>
             (
@@ -200,6 +209,8 @@ class _AccountsPageState extends State<AccountsPage> {
               role: role,
               active: active,
               canManageAccess: canManageAccess,
+              requiresActivation: requiresActivation,
+              canIssueActivation: canIssueActivation,
             ),
           _ => throw const FormatException(),
         },
@@ -233,11 +244,11 @@ class _AccountsPageState extends State<AccountsPage> {
       Navigator.of(context).pop(true);
       return;
     }
-    if (result == 'created') {
-      _search.clear();
+    if (result != null && result.startsWith('created:')) {
+      _search.text = result.substring('created:'.length);
       setState(() => _role = role);
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Cuenta creada.')));
+          .showSnackBar(const SnackBar(content: Text('Cuenta registrada.')));
       _reload();
       return;
     }
@@ -291,6 +302,80 @@ class _AccountsPageState extends State<AccountsPage> {
       );
       await _load();
     });
+  }
+
+  Future<void> _issueActivationCode(_Account account) async {
+    if (_busy || _issuing || !account.canIssueActivation) return;
+    setState(() => _issuing = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('¿Generar un nuevo código?'),
+          content: Text(
+            'El código anterior de ${account.name} dejará de servir. '
+            'Verifica su identidad y entrega el nuevo código presencialmente.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Generar código'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final identifier = newRequestId();
+      await _run(() async {
+        final response = await _request(
+          'POST',
+          '/api/accounts/${account.id}/codigo-activacion/',
+          body: {'request_id': identifier},
+        );
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
+        if (response.statusCode != 200 && response.statusCode != 201)
+          throw const FormatException();
+        if (body case {'id': final int id, 'username': final String username}
+            when id == account.id && username == account.username) {
+          final activation = ActivationCodeData.read(body['activation']);
+          if (response.statusCode == 201 && activation == null)
+            throw const FormatException();
+          if (!mounted) return;
+          if (activation != null) {
+            await showActivationCodeDialog(
+              context,
+              username: username,
+              activation: activation,
+            );
+          } else {
+            await showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('El envío ya se procesó'),
+                content: const Text(
+                  'El código no puede volver a mostrarse. Actualiza la lista antes de generar otro si aún debes entregarlo.',
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Aceptar'),
+                  ),
+                ],
+              ),
+            );
+          }
+          await _load();
+        } else {
+          throw const FormatException();
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _issuing = false);
+    }
   }
 
   @override
@@ -426,10 +511,24 @@ class _AccountsPageState extends State<AccountsPage> {
                               Text(_roles[account.role]!),
                               const SizedBox(height: 8),
                               Text(
-                                account.active
-                                    ? 'Acceso activo'
-                                    : 'Acceso desactivado',
+                                account.requiresActivation
+                                    ? (account.canIssueActivation
+                                          ? 'Pendiente de activación'
+                                          : 'Requiere revisión de acceso')
+                                    : (account.active
+                                          ? 'Acceso activo'
+                                          : 'Acceso desactivado'),
                               ),
+                              if (account.canIssueActivation) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _busy || _issuing
+                                      ? null
+                                      : () => _issueActivationCode(account),
+                                  icon: const Icon(Icons.key_outlined),
+                                  label: const Text('Generar nuevo código'),
+                                ),
+                              ],
                               if (account.canManageAccess) ...[
                                 const SizedBox(height: 12),
                                 FilledButton.icon(

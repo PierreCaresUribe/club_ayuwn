@@ -8,7 +8,10 @@ from rest_framework.test import APIClient, APIRequestFactory
 
 from .activation_service import ActivationStatus, activate_account
 from .models import AccountRegistration, AccountActivation, AuthSession, RoleChange, User, UserRole
-from .pending_registration_views import PendingAccountRegistrationSerializer, PendingAccountRegistrationView
+from .pending_registration_views import (
+    ActivationCodeReissueView, ActivationReissueSerializer,
+    PendingAccountRegistrationSerializer, PendingAccountRegistrationView,
+)
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
 from . import tests_activation_service as concurrency_checks
 
@@ -178,16 +181,20 @@ class PendingRegistrationTests(TestCase):
         self.assertEqual(repeated.data["account_state"], "active")
         self.assertIsNone(repeated.data["activation"])
 
-    def test_existing_registration_endpoint_stays_compatible_during_transition(self):
+    def test_old_registration_url_rejects_admin_selected_password(self):
         password = "piedras nubes reman por el lago"
         response = self.client.post("/api/accounts/registro/", {
             **self.data, "password": password, "password_confirm": password,
         }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(User.objects.count(), 1)
+        self.assertFalse(AccountRegistration.objects.exists())
+
+    def test_old_registration_url_uses_pending_flow_for_names_only(self):
+        response = self.client.post("/api/accounts/registro/", self.data, format="json")
         self.assertEqual(response.status_code, 201)
-        user = User.objects.get(pk=response.data["id"])
-        self.assertTrue(user.is_active)
-        self.assertTrue(user.check_password(password))
-        self.assertFalse(AccountActivation.objects.filter(user=user).exists())
+        self.assertFalse(User.objects.get(pk=response.data["id"]).has_usable_password())
+        self.assertIsNotNone(response.data["activation"])
 
     def test_pending_account_cannot_be_enabled_via_generic_access_endpoint(self):
         created = self.post()
@@ -217,6 +224,7 @@ class PendingRegistrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         account = next(row for row in response.data["results"] if row["id"] == user_id)
         self.assertTrue(account["requires_activation"])
+        self.assertTrue(account["can_issue_activation"])
         self.assertFalse(account["can_manage_access"])
         self.assertNotIn(created.data["activation"]["code"], response.content.decode())
         self.assertNotIn(AccountActivation.objects.get(user_id=user_id).code_hash, response.content.decode())
@@ -258,3 +266,159 @@ class PendingRegistrationConcurrencyTests(TransactionTestCase):
             username=first.data["username"], code=first.data["activation"]["code"],
             new_password="piedras nubes reman por el lago",
         ).status, ActivationStatus.ACTIVATED)
+
+
+class ActivationReissueTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="elena.vega", role=UserRole.SUPER_ADMIN)
+        session = AuthSession.objects.create(user=self.admin, expires_at=timezone.now() + ACCESS_TOKEN_LIFETIME)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + issue_access_token(session))
+        response = self.client.post("/api/accounts/registro-pendiente/", {
+            "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella",
+            "role": UserRole.GUARDIAN,
+        }, format="json")
+        self.created = response.data
+        self.user = User.objects.get(pk=self.created["id"])
+        self.url = f"/api/accounts/{self.user.pk}/codigo-activacion/"
+        self.request_id = str(uuid4())
+
+    def post(self, **changes):
+        return self.client.post(self.url, {"request_id": self.request_id, **changes}, format="json")
+
+    def test_reissue_revokes_previous_and_delivers_new_code(self):
+        response = self.post()
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(response.data["activation"]["id"], self.request_id)
+        old = AccountActivation.objects.get(pk=self.created["activation"]["id"])
+        self.assertIsNotNone(old.revoked_at)
+        self.assertEqual(activate_account(
+            username=self.user.username, code=self.created["activation"]["code"],
+            new_password="piedras nubes reman por el lago",
+        ).status, ActivationStatus.INVALID)
+        self.assertEqual(activate_account(
+            username=self.user.username, code=response.data["activation"]["code"],
+            new_password="piedras nubes reman por el lago",
+        ).status, ActivationStatus.ACTIVATED)
+
+    def test_replay_does_not_emit_again_or_reveal_code(self):
+        first = self.post()
+        repeated = self.post()
+        self.assertEqual(repeated.status_code, 200)
+        self.assertIsNone(repeated.data["activation"])
+        self.assertNotIn(first.data["activation"]["code"], repeated.content.decode())
+        self.assertEqual(AccountActivation.objects.count(), 2)
+        self.assertIsNone(AccountActivation.objects.get(pk=self.request_id).revoked_at)
+
+    def test_other_account_cannot_reuse_request_identifier(self):
+        self.post()
+        other = self.client.post("/api/accounts/registro-pendiente/", {
+            "request_id": str(uuid4()), "first_name": "Diana", "last_name": "Salas",
+            "role": UserRole.TEACHER,
+        }, format="json")
+        response = self.client.post(f"/api/accounts/{other.data['id']}/codigo-activacion/", {
+            "request_id": self.request_id,
+        }, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertIsNone(AccountActivation.objects.get(pk=other.data["activation"]["id"]).revoked_at)
+
+    def test_other_admin_cannot_replay_original_admin_request(self):
+        self.post()
+        other = User.objects.create_user(username="ines.salas", role=UserRole.SUPER_ADMIN)
+        session = AuthSession.objects.create(user=other, expires_at=timezone.now() + ACCESS_TOKEN_LIFETIME)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + issue_access_token(session))
+        self.assertEqual(self.post().status_code, 409)
+        self.assertEqual(AccountActivation.objects.count(), 2)
+
+    def test_missing_or_invalid_id_and_extra_privileges_rejected(self):
+        self.assertEqual(self.client.post(self.url, {}, format="json").status_code, 400)
+        self.assertEqual(self.post(request_id="incorrecto").status_code, 400)
+        self.assertEqual(self.post(is_active=True).status_code, 400)
+        self.assertEqual(AccountActivation.objects.count(), 1)
+
+    def test_anonymous_and_ordinary_accounts_denied(self):
+        self.client.credentials()
+        self.assertEqual(self.post().status_code, 401)
+        for role in (UserRole.GUARDIAN, UserRole.TEACHER):
+            user = User.objects.create_user(username="cuenta." + role, role=role)
+            session = AuthSession.objects.create(user=user, expires_at=timezone.now() + ACCESS_TOKEN_LIFETIME)
+            self.client.credentials(HTTP_AUTHORIZATION="Bearer " + issue_access_token(session))
+            self.assertEqual(self.post().status_code, 403)
+        self.assertEqual(AccountActivation.objects.count(), 1)
+
+    def test_current_admin_role_rechecked_even_for_replay(self):
+        self.post()
+        original = ActivationReissueSerializer.is_valid
+
+        def downgrade(serializer, *args, **kwargs):
+            valid = original(serializer, *args, **kwargs)
+            User.objects.filter(pk=self.admin.pk).update(role=UserRole.TEACHER)
+            return valid
+
+        with patch.object(ActivationReissueSerializer, "is_valid", new=downgrade):
+            self.assertEqual(self.post().status_code, 403)
+
+    def test_legacy_account_without_new_registration_mode_cannot_reissue(self):
+        legacy = User.objects.create_user(username="paula.vera", role=UserRole.GUARDIAN, is_active=False)
+        AccountRegistration.objects.create(actor=self.admin, target=legacy, request_id=uuid4(), payload={})
+        response = self.client.post(f"/api/accounts/{legacy.pk}/codigo-activacion/", {
+            "request_id": self.request_id,
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(AccountActivation.objects.count(), 1)
+
+    def test_activated_account_cannot_use_reissue_as_password_recovery(self):
+        activate_account(username=self.user.username, code=self.created["activation"]["code"],
+                         new_password="piedras nubes reman por el lago")
+        self.assertEqual(self.post().status_code, 403)
+        accounts = self.client.get("/api/accounts/?role=guardian&page=1").data["results"]
+        account = next(item for item in accounts if item["id"] == self.user.pk)
+        self.assertFalse(account["requires_activation"])
+        self.assertFalse(account["can_issue_activation"])
+        self.assertTrue(account["can_manage_access"])
+
+    def test_cancelled_initial_code_can_be_explicitly_reissued(self):
+        self.client.patch(f"/api/accounts/{self.user.pk}/access/", {"is_active": False}, format="json")
+        self.assertEqual(self.post().status_code, 201)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+
+    def test_unexpected_reissue_failure_preserves_previous_code(self):
+        with patch("accounts.pending_registration_views.issue_activation_code", side_effect=RuntimeError("synthetic failure")):
+            with self.assertRaises(RuntimeError):
+                self.post()
+        self.assertIsNone(AccountActivation.objects.get(pk=self.created["activation"]["id"]).revoked_at)
+        self.assertEqual(AccountActivation.objects.count(), 1)
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class ReissueConcurrencyTests(TransactionTestCase):
+    observed_races = 0
+
+    def test_two_identical_reissues_reveal_one_code_and_do_not_revoke_it_again(self):
+        admin = User.objects.create_user(username="elena.vega", role=UserRole.SUPER_ADMIN)
+        session = AuthSession.objects.create(user=admin, expires_at=timezone.now() + ACCESS_TOKEN_LIFETIME)
+        token = issue_access_token(session)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + token)
+        created = client.post("/api/accounts/registro-pendiente/", {
+            "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella",
+            "role": UserRole.GUARDIAN,
+        }, format="json").data
+        identifier = str(uuid4())
+
+        def submit():
+            request = APIRequestFactory().post("/api/accounts/codigo-activacion/", {
+                "request_id": identifier,
+            }, format="json", HTTP_AUTHORIZATION="Bearer " + token)
+            return ActivationCodeReissueView.as_view()(request, user_id=created["id"])
+
+        results = concurrency_checks.ActivationConcurrencyTests.race(
+            self, [submit, submit], lock_user_id=admin.pk,
+        )
+        self.assertCountEqual([result.status_code for result in results], [201, 200])
+        self.assertEqual(AccountActivation.objects.count(), 2)
+        current = AccountActivation.objects.get(pk=identifier)
+        self.assertIsNone(current.revoked_at)
+        self.assertEqual(sum(result.data["activation"] is not None for result in results), 1)
