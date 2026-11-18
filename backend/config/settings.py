@@ -104,6 +104,10 @@ DATABASES = {
 
 PASSWORD_MAX_LENGTH = 72
 
+# Parámetros técnicos del prototipo, configurables; no son una política oficial del club.
+ACCOUNT_ACTIVATION_CODE_TTL = timedelta(minutes=30)
+ACCOUNT_ACTIVATION_MAX_ATTEMPTS = 5
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',

@@ -5,6 +5,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
 
+from .activation_codes import activation_attempt_limit, activation_expires_at
+
 
 class UserRole(models.TextChoices):
     SUPER_ADMIN = "super_admin", "Súper Administrador"
@@ -39,6 +41,74 @@ class AuthSession(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
+
+
+class AccountActivation(models.Model):
+    """Estado privado del código; emisión y consumo transaccionales se integran después.
+
+    «Sin cerrar» significa no consumido ni revocado, aunque haya caducado o
+    agotado intentos. Al reemitir, el servicio debe revocar el anterior primero.
+    No se guarda el código en claro ni se cambia aquí el estado de la cuenta.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="activation_codes", editable=False,
+    )
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="activation_codes_issued", editable=False,
+    )
+    code_hash = models.CharField(max_length=255, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(default=activation_expires_at, editable=False)
+    failed_attempts = models.PositiveSmallIntegerField(default=0, editable=False)
+    max_attempts = models.PositiveSmallIntegerField(default=activation_attempt_limit, editable=False)
+    consumed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    revoked_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(consumed_at__isnull=True, revoked_at__isnull=True),
+                name="accounts_activation_one_unclosed",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(code_hash__startswith="argon2$argon2id$"),
+                name="accounts_activation_hash_argon2id",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_attempts__gte=1),
+                name="accounts_activation_positive_limit",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(failed_attempts__lte=models.F("max_attempts")),
+                name="accounts_activation_attempts_bound",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(expires_at__gt=models.F("created_at")),
+                name="accounts_activation_expiry_order",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(consumed_at__isnull=True) | models.Q(revoked_at__isnull=True),
+                name="accounts_activation_terminal_state",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(consumed_at__isnull=True) | (
+                    models.Q(consumed_at__gte=models.F("created_at"))
+                    & models.Q(consumed_at__lt=models.F("expires_at"))
+                    & models.Q(failed_attempts__lt=models.F("max_attempts"))
+                ),
+                name="accounts_activation_valid_consumption",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revoked_at__isnull=True)
+                | models.Q(revoked_at__gte=models.F("created_at")),
+                name="accounts_activation_revocation_order",
+            ),
+        ]
 
 
 class RoleChange(models.Model):
