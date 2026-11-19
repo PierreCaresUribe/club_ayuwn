@@ -10,8 +10,10 @@ from ipaddress import ip_address, ip_network
 from django.conf import settings
 
 
-_RENDER_PRIVATE_PEERS = tuple(map(ip_network, (
+_RENDER_INGRESS_PEERS = tuple(map(ip_network, (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
+    # Render's local ingress also connects over loopback in the live service.
+    "127.0.0.1/32", "::1/128",
 )))
 
 
@@ -31,7 +33,7 @@ def get_client_address(request):
     if (
         getattr(settings, "TRUST_RENDER_EDGE_CLIENT_IP", False)
         and peer is not None
-        and any(peer in network for network in _RENDER_PRIVATE_PEERS)
+        and any(peer in network for network in _RENDER_INGRESS_PEERS)
     ):
         client = _address(request.META.get("HTTP_CF_CONNECTING_IP"))
         if (

@@ -11,7 +11,8 @@ habilita `TRUST_RENDER_EDGE_CLIENT_IP`, para este servicio web público detrás
 de Cloudflare y los balanceadores privados de Render.
 
 `accounts.client_address.get_client_address` acepta `CF-Connecting-IP` cuando
-la conexión directa proviene de una dirección RFC1918 o IPv6 privada ULA y la
+la conexión directa proviene de una dirección RFC1918, IPv6 privada ULA o del
+ingreso local `127.0.0.1`/`::1` observado en Render, y la
 cabecera contiene una única IP pública unicast válida. Normaliza IPv6 y las
 direcciones IPv4 mapeadas en IPv6. Rechaza listas, puertos, ámbitos de interfaz,
 direcciones reservadas y valores excesivamente largos.
@@ -35,7 +36,7 @@ Fuentes revisadas:
 
 ## Verificación
 
-Doce pruebas nuevas cubren resolución de dirección, entradas manipuladas,
+Catorce pruebas cubren resolución de dirección, entradas manipuladas,
 fallback, ausencia de mutaciones de metadata y aislamiento entre solicitudes.
 Las pruebas de integración usan las vistas reales: un bloqueo de una cuenta
 desde un cliente no bloquea al segundo cliente del mismo proxy; cambiar XFF
@@ -51,3 +52,8 @@ el login contra el dominio real con cabeceras fabricadas, consultando solamente
 las filas de esos intentos sintéticos. No publicar IP, contraseña ni token en
 la respuesta de la API o en los informes. No probar un bloqueo contra el
 administrador real.
+
+La primera comprobación del servicio desplegado detectó que el ingreso final
+usa loopback. El resolver inicial no incluía ese caso y conservaba la dirección
+del proxy. Se añadió expresamente para el perfil Render, manteniendo ignoradas
+las cabeceras en el perfil local incluso cuando la conexión es por loopback.

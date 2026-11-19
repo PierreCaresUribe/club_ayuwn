@@ -31,13 +31,26 @@ class ClientAddressTests(SimpleTestCase):
                 self.assertEqual(self.resolve(peer=peer, HTTP_X_FORWARDED_FOR="9.9.9.9"), "8.8.8.8")
 
     @override_settings(TRUST_RENDER_EDGE_CLIENT_IP=True)
-    def test_public_loopback_and_unknown_peers_cannot_assert_an_edge_address(self):
-        for peer in ("1.1.1.1", "127.0.0.1", "::1", "169.254.1.2", "100.64.0.1"):
+    def test_public_and_unknown_peers_cannot_assert_an_edge_address(self):
+        for peer in ("1.1.1.1", "169.254.1.2", "100.64.0.1", "127.0.0.2"):
             with self.subTest(peer=peer):
                 self.assertEqual(self.resolve(peer=peer), peer)
         for peer in (None, "", "invalid", "10.1.2.3:80", "fe80::1%eth0"):
             with self.subTest(peer=peer):
                 self.assertIsNone(self.resolve(peer=peer))
+
+    @override_settings(TRUST_RENDER_EDGE_CLIENT_IP=True)
+    def test_render_loopback_ingress_accepts_valid_edge_metadata(self):
+        for peer in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            with self.subTest(peer=peer):
+                self.assertEqual(self.resolve(peer=peer), "8.8.8.8")
+                self.assertEqual(self.resolve(peer=peer, edge=None), "127.0.0.1" if "127." in peer else "::1")
+
+    @override_settings(TRUST_RENDER_EDGE_CLIENT_IP=False)
+    def test_local_loopback_does_not_trust_edge_or_forwarded_headers(self):
+        for peer in ("127.0.0.1", "::1"):
+            with self.subTest(peer=peer):
+                self.assertEqual(self.resolve(peer=peer, HTTP_X_FORWARDED_FOR="9.9.9.9"), peer)
 
     @override_settings(TRUST_RENDER_EDGE_CLIENT_IP=True)
     def test_rejects_malformed_multiple_scoped_or_oversized_edge_values(self):
@@ -81,7 +94,7 @@ class ClientAddressIntegrationTests(TransactionTestCase):
     def login(self, *, edge="8.8.8.8", password="wrong-test-password", xff="1.1.1.1"):
         return self.client.post(
             "/api/auth/login/", {"username": self.person.username, "password": password},
-            format="json", REMOTE_ADDR="10.20.30.40", HTTP_CF_CONNECTING_IP=edge,
+            format="json", REMOTE_ADDR="127.0.0.1", HTTP_CF_CONNECTING_IP=edge,
             HTTP_X_FORWARDED_FOR=xff,
         )
 
@@ -102,14 +115,14 @@ class ClientAddressIntegrationTests(TransactionTestCase):
         for _ in range(3):
             self.login()
         self.assertEqual(self.login(edge="9.9.9.9", password=PASSWORD_A).status_code, 429)
-        self.assertEqual(set(AccessAttempt.objects.values_list("ip_address", flat=True)), {"10.20.30.40"})
+        self.assertEqual(set(AccessAttempt.objects.values_list("ip_address", flat=True)), {"127.0.0.1"})
 
     @override_settings(ACCOUNT_ACTIVATION_REQUEST_LIMIT=1)
     def test_activation_uses_the_same_client_identity_and_ignores_xff(self):
         def activate(edge, xff="1.1.1.1"):
             return self.client.post(
                 "/api/auth/activate/", {"username": "unknown.person", "code": "invalid", "new_password": PASSWORD_A},
-                format="json", REMOTE_ADDR="10.20.30.40",
+                format="json", REMOTE_ADDR="127.0.0.1",
                 HTTP_CF_CONNECTING_IP=edge, HTTP_X_FORWARDED_FOR=xff,
             )
         self.assertEqual(activate("8.8.8.8").status_code, 400)
