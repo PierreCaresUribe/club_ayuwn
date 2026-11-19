@@ -33,7 +33,8 @@ No sustituyen las pruebas del endpoint de revocación ni la prueba en Android.
 Resultado confirmado por Pierre desde su PowerShell el 19-11-2026:
 `00:03 +8: All tests passed!`. El tema de estas pruebas usa InkRipple para
 evitar depender de shaders gráficos. El tema de la app conserva su apariencia.
-La comprobación manual del cierre sin conexión sigue pendiente.
+La comprobación manual del cierre sin conexión se confirmó posteriormente,
+como se detalla a continuación.
 
 ## Comprobación manual en el emulador Android
 
@@ -53,4 +54,15 @@ Se genera una APK de distribución únicamente cuando Pierre lo solicite.
 3. Restaurar la conexión. No debe reaparecer el menú anterior al pulsar Atrás;
    un nuevo acceso debe requerir credenciales.
 
-Estas comprobaciones se registrarán únicamente cuando se realicen.
+Resultado manual confirmado por Pierre el 19-11-2026, código `4c4dc17`:
+
+- Con conexión, cerrar sesión vuelve al formulario con usuario y contraseña
+  vacíos.
+- En la prueba sin conexión, aparece el aviso de salida del dispositivo y
+  confirmación del servidor no disponible.
+- Al pulsar Atrás, Android cierra la app. Tras abrirla de nuevo, la sesión
+  permanece cerrada y se requiere iniciar sesión.
+
+Estas observaciones comprueban la salida visible del dispositivo. No demuestran
+revocación del token en Django durante la pérdida de red ni una prueba de cierre
+forzado del proceso Android.
