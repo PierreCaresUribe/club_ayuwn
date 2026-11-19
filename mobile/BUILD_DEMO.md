@@ -37,5 +37,10 @@ Comprobaciones automatizadas realizadas: contrato de URI con el destino HTTPS
 real y rechazo del destino HTTP en entrega; programa Dart completo compilado
 en kernel AOT con `dart.vm.product=true` y el destino público. El build completo
 Flutter/Gradle desde la terminal del agente sigue bloqueado por `CreateFile
-failed 5` al ejecutar Git; falta ejecutarlo desde la sesión normal del titular.
-No se ha construido ni instalado una APK ARM con este cambio todavía.
+failed 5` al ejecutar Git. El titular lo ejecutó después en su sesión normal y
+generó una APK universal de 53.682.084 bytes, con SHA-256
+`97bd338e46f5b28d10967fc3b17f0edfa1537552dbb36da0b9e3b9336e8c2881`.
+Se revisaron firma, permiso INTERNET, HTTPS y alineación de páginas; el titular
+confirmó instalación e inicio de sesión contra Render en el Android físico.
+Los recorridos de datos y autorización en ese dispositivo siguen comprobándose
+por incrementos. No equivale a una validación de todos los requisitos del MVP.
