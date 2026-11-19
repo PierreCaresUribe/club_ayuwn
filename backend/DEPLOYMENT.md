@@ -173,13 +173,15 @@ sin confirmación, y permite reintentar este último con la misma identidad.
 La migración `club.0006_notice` crea una tabla nueva y fue probada en una rama
 temporal de Neon con las nueve alumnas ficticias. Se comprobó lectura/escritura
 con el rol SQL operativo y rollback del aviso sintético. La base de demostración
-no se migra durante ese ensayo: el arranque normal de Render aplicará la
-migración cuando se publique la revisión.
+no se migra durante ese ensayo. El despliegue de `a452d33` aplicó después la
+migración en Render y conservó las nueve alumnas de demostración.
 
 Verificación: 189 pruebas de backend aprobadas (22 de avisos), compilación del
 programa Flutter y 14 pruebas de widget aprobadas desde PowerShell de Pierre
-(`00:06 +14: All tests passed!`). Queda pendiente desplegar en Render y comprobar
-el recorrido en el emulador. Para repetir las pruebas:
+(`00:06 +14: All tests passed!`). Se verificaron en la API pública la tabla,
+las opciones de publicación del administrador, el rechazo anónimo y logout.
+Pierre confirmó publicación desde el emulador y autor `admin_demo`. Para repetir
+las pruebas:
 
 ```powershell
 cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
@@ -187,7 +189,10 @@ cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
 ```
 
 FCM/push y marcado urgente quedan para otros incrementos de HU06. Esta bandeja
-no modifica asistencias ni implementa el aviso de ausencia de HU08. La prueba
-manual posterior consistirá en publicar un aviso general con título y mensaje
-ficticios y comprobar su detalle. No generar una APK de distribución nueva sin
+no modifica asistencias ni implementa el aviso de ausencia de HU08. Una
+comprobación posterior confirmó persistencia del aviso general y consulta de
+lista/detalle con `camila.solis`, cuya API deshabilita las opciones de publicación.
+Esa consulta de apoderada fue automatizada; no se presenta como prueba manual de
+Pierre. La apertura manual del detalle y la publicación docente siguen pendientes.
+No generar una APK de distribución nueva sin
 que Pierre la solicite; continuar con flutter run en el emulador.
