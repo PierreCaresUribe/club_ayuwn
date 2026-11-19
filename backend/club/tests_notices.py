@@ -16,7 +16,7 @@ from .models import Guardianship, Notice, Student, TeachingAssignment, TrainingG
 class NoticeFixtures:
     def people(self):
         self.root = User.objects.create(username="administracion", role=UserRole.SUPER_ADMIN, password="!")
-        self.teacher = User.objects.create(username="natalia.ferrada", role=UserRole.TEACHER, password="!")
+        self.teacher = User.objects.create(username="natalia.ferrada", first_name="Natalia", last_name="Ferrada Rivas", role=UserRole.TEACHER, password="!")
         self.guardian = User.objects.create(username="camila.solis", role=UserRole.GUARDIAN, password="!")
         self.other = User.objects.create(username="valentina.munoz", role=UserRole.GUARDIAN, password="!")
         self.a = TrainingGroup.objects.create(name="Grupo Mañana")
@@ -60,6 +60,7 @@ class NoticeTests(NoticeFixtures, TestCase):
         self.assertEqual(response.status_code, 201)
         notice = Notice.objects.get()
         self.assertEqual(notice.author, self.root)
+        self.assertEqual(response.data["author_name"], "Administración")
         self.assertIsNone(notice.group_id)
         self.assertGreaterEqual(notice.created_at, before)
         self.assertTrue(response.data["created_at_display"])
@@ -70,7 +71,10 @@ class NoticeTests(NoticeFixtures, TestCase):
         self.assertEqual(Notice.objects.get().group, self.b)
 
     def test_teacher_can_publish_only_to_current_groups(self):
-        self.assertEqual(self.publish(self.teacher).status_code, 201)
+        published = self.publish(self.teacher)
+        self.assertEqual(published.status_code, 201)
+        self.assertEqual(published.data["author_name"], "Natalia Ferrada Rivas")
+        self.assertEqual(Notice.objects.get().author, self.teacher)
         self.assertEqual(self.publish(self.teacher, self.payload(group_id=self.b.pk)).status_code, 403)
         data = self.payload(scope="general")
         del data["group_id"]

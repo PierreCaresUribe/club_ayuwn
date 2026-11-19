@@ -170,6 +170,11 @@ no crean dos avisos. Este incremento conserva las publicaciones sin edición o
 borrado por API. La pantalla distingue fallo de carga, bandeja vacía y envío
 sin confirmación, y permite reintentar este último con la misma identidad.
 
+La etiqueta visible del autor es «Administración» para Súper Admin y el nombre
+completo para docentes. La cuenta concreta sigue vinculada al aviso para
+trazabilidad; cambiar esa etiqueta no modifica la publicación guardada. Este
+formato se aplica también a avisos existentes al volver a consultarlos.
+
 La migración `club.0006_notice` crea una tabla nueva y fue probada en una rama
 temporal de Neon con las nueve alumnas ficticias. Se comprobó lectura/escritura
 con el rol SQL operativo y rollback del aviso sintético. La base de demostración

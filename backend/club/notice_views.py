@@ -49,7 +49,10 @@ def notice_data(notice):
         "id": str(notice.pk), "title": notice.title, "body": notice.body,
         "scope": notice.scope, "group_id": notice.group_id,
         "group_name": notice.group.name if notice.group_id else None,
-        "author_name": notice.author.get_full_name() or notice.author.username,
+        "author_name": (
+            "Administración" if notice.author.role == UserRole.SUPER_ADMIN
+            else notice.author.get_full_name().strip() or "Docente"
+        ),
         "created_at": notice.created_at.isoformat(),
         "created_at_display": format_club_datetime(notice.created_at),
     }
