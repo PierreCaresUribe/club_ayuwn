@@ -63,7 +63,9 @@ class MyApp extends StatelessWidget {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.clientFactory});
+
+  final http.Client Function()? clientFactory;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -75,6 +77,7 @@ class _LoginPageState extends State<LoginPage> {
   final _password = TextEditingController();
 
   bool _loading = false;
+  bool _closingSession = false;
   String? _error;
   String? _accessToken;
   bool _canManageGuardianships = false;
@@ -97,7 +100,7 @@ class _LoginPageState extends State<LoginPage> {
     String? token;
     var canManageGuardianships = false;
     String? error;
-    final client = http.Client();
+    final client = widget.clientFactory?.call() ?? http.Client();
     try {
       final request = http.Request('POST', apiUri('/api/auth/login/'))
         ..followRedirects = false
@@ -180,13 +183,20 @@ class _LoginPageState extends State<LoginPage> {
     final token = _accessToken;
     if (_loading || token == null) return;
 
+    // Local exit must not depend on connectivity or retain a usable menu.
+    _username.clear();
+    _password.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _accessToken = null;
+      _canManageGuardianships = false;
       _loading = true;
+      _closingSession = true;
       _error = null;
     });
 
     var closed = false;
-    final client = http.Client();
+    final client = widget.clientFactory?.call() ?? http.Client();
     try {
       final request = http.Request('POST', apiUri('/api/auth/logout/'))
         ..followRedirects = false
@@ -206,13 +216,9 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
     setState(() {
-      if (closed) {
-        _accessToken = null;
-        _canManageGuardianships = false;
-      } else {
-        _error = 'No se pudo cerrar la sesión. Intenta de nuevo.';
-      }
+      _error = closed ? null : 'Saliste de la app en este dispositivo. No pudimos confirmar el cierre de la sesión en el servidor.';
       _loading = false;
+      _closingSession = false;
     });
   }
 
@@ -347,7 +353,11 @@ class _LoginPageState extends State<LoginPage> {
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _loading ? null : _login,
-            child: Text(_loading ? 'Iniciando…' : 'Iniciar sesión'),
+            child: Text(
+              _closingSession
+                  ? 'Cerrando sesión…'
+                  : (_loading ? 'Iniciando…' : 'Iniciar sesión'),
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
