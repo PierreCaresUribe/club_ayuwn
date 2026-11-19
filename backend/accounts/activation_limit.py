@@ -1,7 +1,7 @@
 """Ventana por IP desde su primera solicitud; reloj del servidor, estado en PG.
 
-REMOTE_ADDR es la conexión directa. No confiar en X-Forwarded-For sin proxy
-verificado. Diez solicitudes por 15 minutos es un parámetro del prototipo.
+La vista resuelve la dirección mediante client_address, compartida con Axes.
+Diez solicitudes por 15 minutos es un parámetro del prototipo.
 Se eliminan contadores sin actividad de más de 24 horas al recibir tráfico.
 """
 from datetime import timedelta

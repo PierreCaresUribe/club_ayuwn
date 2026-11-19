@@ -186,6 +186,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 AXES_FAILURE_LIMIT = 5
+TRUST_RENDER_EDGE_CLIENT_IP = False
+AXES_CLIENT_IP_CALLABLE = "accounts.client_address.get_client_address"
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False

@@ -126,10 +126,12 @@ con credenciales no siguen redirecciones. El archivo antiguo no usado
 
 1. Build y arranque reales, migraciones, TLS con Neon y rol operativo revisado.
 2. HTTPS y cabeceras del proxy Render, incluida prueba de suplantación de IP.
-   Se conserva REMOTE_ADDR por ahora: los límites pueden agrupar clientes tras
-   el proxy. **No declarar validado el límite por IP real en nube.** También
-   queda pendiente completar el límite independiente por IP en login; Axes
-   conserva el bloqueo existente por usuario más IP.
+   El perfil Render prepara resolución de cliente mediante metadata de su borde,
+   con fallback a REMOTE_ADDR. Véase [CLIENT_ADDRESS.md](CLIENT_ADDRESS.md) para
+   la frontera de confianza y las pruebas. **No declarar validado el límite por
+   IP real en nube antes de verificar el despliegue.** También queda pendiente
+   completar el límite independiente por IP en login; Axes conserva el bloqueo
+   existente por usuario más IP.
 3. Login del administrador, autorizaciones por recurso, activación por URL/QR,
    expiración y revocación usando las direcciones y certificados reales.
 4. APK compatible con Android físico y emulador, con la misma API HTTPS.

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .activation_limit import consume_activation_request
+from .client_address import get_client_address
 from .activation_service import ActivationStatus, activate_account
 from .pending_registration_views import StrictInputSerializer
 
@@ -33,7 +34,7 @@ class AccountActivationView(APIView):
 
     def initial(self, request, *args, **kwargs):
         # Before parsing input, including malformed JSON and unknown usernames.
-        self.retry_after = consume_activation_request(request.META.get("REMOTE_ADDR"))
+        self.retry_after = consume_activation_request(get_client_address(request))
         super().initial(request, *args, **kwargs)
 
     def finalize_response(self, request, response, *args, **kwargs):

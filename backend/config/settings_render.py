@@ -29,7 +29,9 @@ CSRF_COOKIE_HTTPONLY = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
-# Mantener REMOTE_ADDR hasta verificar la cadena real del proxy en Render.
-# El límite conserva protección, pero puede agrupar clientes tras un proxy.
+# Only for this public Render service, behind its Cloudflare/private ingress.
+# Do not reuse this trust boundary on a directly reachable server.
+TRUST_RENDER_EDGE_CLIENT_IP = True
+# The callable validates the edge address and falls back to the socket peer.
 AXES_IPWARE_META_PRECEDENCE_ORDER = ("REMOTE_ADDR",)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
