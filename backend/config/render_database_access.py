@@ -1,10 +1,35 @@
 """Privilegios de la base de demostración y secretos exclusivos del arranque."""
+import re
 import psycopg
 from psycopg import sql
 from django.core.exceptions import ImproperlyConfigured
 from django.views.decorators.debug import sensitive_variables
 
 from .render_environment import render_environment
+
+
+@sensitive_variables()
+def database_failure_reason(error):
+    """Classify errors without logging server messages, URLs or credentials."""
+    message = str(error).lower()
+    if "certificate" in message or "sslrootcert" in message:
+        return "TLS_CERTIFICATE_ERROR"
+    if getattr(error, "sqlstate", None) == "28P01" or "password authentication failed" in message:
+        return "AUTHENTICATION_FAILED"
+    if "channel binding" in message:
+        return "CHANNEL_BINDING_FAILED"
+    if "timeout" in message or "timed out" in message:
+        return "CONNECTION_TIMEOUT"
+    if getattr(error, "sqlstate", None) == "42501":
+        return "DATABASE_PERMISSION_DENIED"
+    if isinstance(error, psycopg.OperationalError):
+        return "DATABASE_CONNECTION_FAILED"
+    return "DATABASE_OPERATION_FAILED"
+
+
+def safe_sqlstate(error):
+    state = getattr(error, "sqlstate", None)
+    return state if isinstance(state, str) and re.fullmatch(r"[0-9A-Z]{5}", state) else "none"
 
 
 @sensitive_variables()

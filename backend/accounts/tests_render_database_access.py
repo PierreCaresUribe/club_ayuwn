@@ -4,10 +4,12 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import psycopg
+
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
-from config.render_database_access import database_pair, runtime_environment
+from config.render_database_access import database_pair, runtime_environment, database_failure_reason, safe_sqlstate
 from . import tests_render_configuration
 
 
@@ -79,3 +81,45 @@ class DatabaseSeparationTests(SimpleTestCase):
         with patch.dict(os.environ, {**self.env, "DJANGO_SETTINGS_MODULE": "config.settings_render"}):
             with self.assertRaisesRegex(RuntimeError, "Render Linux"):
                 entry.main()
+
+    def test_database_errors_are_classified_without_returning_raw_messages(self):
+        private = "postgresql://secret-user:private-password@private-host/database"
+        cases = (
+            (psycopg.OperationalError("certificate verify failed " + private), "TLS_CERTIFICATE_ERROR"),
+            (psycopg.errors.InvalidPassword(private), "AUTHENTICATION_FAILED"),
+            (psycopg.errors.InsufficientPrivilege(private), "DATABASE_PERMISSION_DENIED"),
+            (psycopg.OperationalError("timeout expired " + private), "CONNECTION_TIMEOUT"),
+            (psycopg.OperationalError("channel binding required " + private), "CHANNEL_BINDING_FAILED"),
+        )
+        for error, expected in cases:
+            with self.subTest(reason=expected):
+                self.assertEqual(database_failure_reason(error), expected)
+                self.assertNotIn(private, database_failure_reason(error))
+
+    def test_sqlstate_is_whitelisted_without_echoing_unexpected_values(self):
+        self.assertEqual(safe_sqlstate(psycopg.errors.InvalidPassword()), "28P01")
+        class Untrusted:
+            sqlstate = "unexpected-private-server-message"
+        self.assertEqual(safe_sqlstate(Untrusted()), "none")
+
+    def test_startup_failure_identifies_phase_without_leaking_credentials(self):
+        import importlib.util
+        path = Path(__file__).resolve().parents[1] / "start_render.py"
+        spec = importlib.util.spec_from_file_location("render_entry_error_test", path)
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        previous_cwd = Path.cwd()
+        try:
+            with patch.dict(os.environ, {**self.env, "DJANGO_SETTINGS_MODULE": "config.settings_render"}), \
+                 patch.object(entry.sys, "platform", "linux"), \
+                 patch.object(entry, "connect_database", side_effect=psycopg.OperationalError(
+                     "certificate verify failed postgresql://secret:private-password@host/database")):
+                with self.assertRaises(RuntimeError) as error:
+                    entry.main()
+            text = str(error.exception)
+            self.assertIn("stage=connect_migration", text)
+            self.assertIn("TLS_CERTIFICATE_ERROR", text)
+            self.assertNotIn("postgresql", text)
+            self.assertNotIn("private-password", text)
+        finally:
+            os.chdir(previous_cwd)

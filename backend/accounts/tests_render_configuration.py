@@ -1,5 +1,8 @@
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
+from pathlib import Path
+
+import certifi
 
 from config.render_environment import render_environment
 
@@ -23,7 +26,8 @@ class RenderConfigurationTests(SimpleTestCase):
         self.assertEqual(database['PASSWORD'], 'synthetic@password')
         self.assertEqual(database['NAME'], 'neondb')
         self.assertEqual(database['OPTIONS']['sslmode'], 'verify-full')
-        self.assertEqual(database['OPTIONS']['sslrootcert'], 'system')
+        self.assertEqual(database['OPTIONS']['sslrootcert'], certifi.where())
+        self.assertTrue(Path(database['OPTIONS']['sslrootcert']).is_file())
         self.assertEqual(database['OPTIONS']['channel_binding'], 'require')
         self.assertEqual(database['CONN_MAX_AGE'], 0)
 

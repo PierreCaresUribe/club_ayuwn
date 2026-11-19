@@ -2,6 +2,8 @@
 from urllib.parse import parse_qs, unquote, urlsplit
 import re
 
+import certifi
+
 from django.core.exceptions import ImproperlyConfigured
 from django.views.decorators.debug import sensitive_variables
 
@@ -44,7 +46,7 @@ def render_environment(environ):
             "CONN_MAX_AGE": 0, "CONN_HEALTH_CHECKS": True,
             "DISABLE_SERVER_SIDE_CURSORS": True,
             "OPTIONS": {
-                "sslmode": "verify-full", "sslrootcert": "system",
+                "sslmode": "verify-full", "sslrootcert": certifi.where(),
                 "channel_binding": "require", "connect_timeout": 10,
             },
         }

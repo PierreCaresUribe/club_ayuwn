@@ -37,11 +37,17 @@ Variables privadas que se introducen únicamente en el proveedor:
 host y la URL `https://<servicio>.onrender.com/activar/`; nunca se deriva de Host
 recibido en una petición. El perfil inicial no admite dominios personalizados.
 
-La conexión PostgreSQL exige `sslmode=verify-full`, `sslrootcert=system` y
-`channel_binding=require`. Necesita libpq 17 o posterior; la versión fijada de
-psycopg-binary incluye libpq 18. Las opciones inseguras o arbitrarias de la URL
-se rechazan. La comprobación del certificado de **Neon real** queda pendiente
-hasta disponer de las cuentas y credenciales.
+La conexión PostgreSQL exige `sslmode=verify-full`, el archivo de autoridades
+de confianza de `certifi` como `sslrootcert` explícito y `channel_binding=require`.
+La versión de certifi se fija en requirements.txt para usar la misma colección
+de CA en el PC y en Render, sin depender de las rutas de OpenSSL de cada
+distribución binaria. Mantener esa dependencia actualizada. No se permite elegir
+otra CA ni reducir TLS desde la URL; las opciones arbitrarias se rechazan.
+
+Ambos usuarios de **Neon real** se comprobaron desde el PC con el archivo de CA
+explícito y con las rutas de confianza predeterminadas de OpenSSL deliberadamente
+inexistentes. Una CA no relacionada fue rechazada. Esto no sustituye comprobar
+el arranque y los valores privados efectivamente configurados en Render.
 
 Antes de publicar, crear un rol operativo mediante SQL, con LOGIN, NOINHERIT,
 NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION y NOBYPASSRLS, una contraseña
@@ -81,6 +87,11 @@ garantía frente a ejecución arbitraria de código en el entorno de alojamiento
 
 No usa `runserver`; inicia Gunicorn en Render Linux con un worker y dos hilos.
 El arranque de Gunicorn en Linux todavía requiere la validación del proveedor.
+
+Si falla una operación de base, el arranque registra solo la etapa, una categoría
+de error y un SQLSTATE válido. Nunca imprime el mensaje original del servidor,
+la URL de conexión ni las contraseñas. Categorías como TLS_CERTIFICATE_ERROR o
+AUTHENTICATION_FAILED permiten revisar el problema sin publicar credenciales.
 
 `initialize_render_admin` solo funciona con el perfil de Render. Crea un único
 administrador con contraseña hasheada y auditoría; nunca promueve cuentas
