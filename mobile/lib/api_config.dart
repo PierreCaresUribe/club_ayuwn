@@ -23,7 +23,7 @@ Uri validateApiBase(String value, {required bool allowLocal}) {
 final Uri _base = validateApiBase(
   _configuredBase.isNotEmpty
       ? _configuredBase
-      : (_developmentBuild ? 'http://10.0.2.2:8000' : ''),
+      : (_developmentBuild ? 'https://club-ayuwn.onrender.com' : ''),
   allowLocal: _developmentBuild,
 );
 

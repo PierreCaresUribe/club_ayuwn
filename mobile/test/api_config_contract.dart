@@ -22,7 +22,7 @@ void main() {
   }
   final expected = const String.fromEnvironment(
     'EXPECTED_ORIGIN',
-    defaultValue: 'http://10.0.2.2:8000',
+    defaultValue: 'https://club-ayuwn.onrender.com',
   );
   require(apiUri('/api/auth/login/').origin == expected);
   require(

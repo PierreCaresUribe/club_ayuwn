@@ -6,6 +6,11 @@ nunca deben introducirse en Flutter ni en `--dart-define`.
 
 Desde PowerShell:
 
+El modo de desarrollo usa Render por defecto. El parámetro explícito del comando
+conserva visible el destino de la demostración. Para pruebas locales se puede
+indicar `--dart-define=API_BASE_URL=http://10.0.2.2:8000` en debug; las versiones
+de entrega siguen exigiendo un destino HTTPS explícito.
+
 ```powershell
 cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
 & "C:\dev\flutter\bin\flutter.bat" build apk --release --no-pub "--dart-define=API_BASE_URL=https://club-ayuwn.onrender.com"
