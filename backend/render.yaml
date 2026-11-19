@@ -16,6 +16,8 @@ services:
         value: config.settings_render
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_MIGRATION_URL
+        sync: false
       - key: DJANGO_SECRET_KEY
         sync: false
       - key: JWT_SIGNING_KEY

@@ -26,7 +26,8 @@ Variables privadas que se introducen únicamente en el proveedor:
 
 | Variable | Uso |
 |---|---|
-| `DATABASE_URL` | Conexión **directa** de Neon, no la dirección `-pooler`. No compartir por chat. |
+| `DATABASE_URL` | Conexión **directa** de Neon con el rol operativo limitado. No compartir por chat. |
+| `DATABASE_MIGRATION_URL` | Conexión directa a la misma base con su propietario, exclusivamente para el arranque y las migraciones. |
 | `DJANGO_SECRET_KEY` | Secreto nuevo aleatorio, al menos 50 caracteres. No reutilizar el local. |
 | `JWT_SIGNING_KEY` | Render genera un secreto independiente de 256 bits. |
 | `CLUB_INITIAL_ADMIN_USERNAME` | `admin_demo`, cuenta administradora de esta base. |
@@ -42,16 +43,42 @@ psycopg-binary incluye libpq 18. Las opciones inseguras o arbitrarias de la URL
 se rechazan. La comprobación del certificado de **Neon real** queda pendiente
 hasta disponer de las cuentas y credenciales.
 
-Antes de publicar, configurar y comprobar el rol de base adecuado. El rol
-propietario usado para migraciones no equivale a un rol operativo de mínimos
-privilegios. No afirmar que esta separación ya está implementada por desplegar
-el Blueprint.
+Antes de publicar, crear un rol operativo mediante SQL, con LOGIN, NOINHERIT,
+NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION y NOBYPASSRLS, una contraseña
+aleatoria independiente y ninguna membresía en otros roles. No usar el rol
+`neondb_owner` en `DATABASE_URL`. La creación de roles mediante la consola o la
+API de Neon puede añadir `neon_superuser`; el arranque rechaza esa membresía.
+No crear el rol operativo automáticamente al atender peticiones.
+
+Las dos conexiones deben usar el mismo servidor y base, con usuarios distintos.
+El rol operativo no puede ser propietario de bases, esquemas o tablas. Después
+de migrar se conceden CONNECT, USAGE del esquema, operaciones SELECT/INSERT/
+UPDATE/DELETE sobre las tablas y uso/lectura de las secuencias. El registro
+`django_migrations` queda solo de lectura para ese rol. No se concede TRUNCATE,
+CREATE, administración de roles ni propiedad del esquema.
+
+El ajuste revoca CREATE del esquema public y TEMPORARY de la base a PUBLIC,
+porque esos permisos se aplicarían también al usuario limitado. Esto se ejecuta
+solo en la base independiente de demostración; no reutilizar esta configuración
+sin revisión en una base compartida por otras aplicaciones.
 
 ## Arranque inicial y reinicios
 
 El build instala `backend/requirements-render.txt` y reúne los archivos
 estáticos. `start_render.py` serializa las migraciones mediante un bloqueo de
-sesión de PostgreSQL, ejecuta comprobaciones y prepara el primer administrador.
+sesión de PostgreSQL. Las comprobaciones usan la configuración operativa;
+migraciones y alta del primer administrador se ejecutan en procesos separados
+con la conexión propietaria. Después se ajustan permisos y se comprueba la
+conexión operativa. Cualquier fallo impide iniciar Gunicorn.
+
+El proceso sustituye su entorno antes de iniciar Gunicorn: elimina
+`DATABASE_MIGRATION_URL` y `CLUB_INITIAL_ADMIN_PASSWORD`. Los workers reciben
+solamente la conexión limitada, las claves de la aplicación y el resto de
+configuración ordinaria. Las variables administrativas siguen gestionadas en
+Render y no deben exponerse mediante otras herramientas o endpoints. Esto no
+equivale a aislamiento frente al administrador de la plataforma ni a una
+garantía frente a ejecución arbitraria de código en el entorno de alojamiento.
+
 No usa `runserver`; inicia Gunicorn en Render Linux con un worker y dos hilos.
 El arranque de Gunicorn en Linux todavía requiere la validación del proveedor.
 
