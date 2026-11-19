@@ -1,0 +1,142 @@
+"""Persistent notices, with authorization evaluated again on every request."""
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import JSONParser
+from rest_framework.renderers import JSONRenderer
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accounts.models import User, UserRole
+from accounts.pending_registration_views import StrictInputSerializer
+from config.time_display import format_club_datetime
+from .models import Notice, TeachingAssignment, TrainingGroup
+from .views import readable_students
+
+
+def active_assignments(user, now):
+    return TeachingAssignment.objects.filter(
+        Q(ends_at__isnull=True) | Q(ends_at__gt=now),
+        teacher=user, starts_at__lte=now, revoked_at__isnull=True,
+    )
+
+
+def publication_groups(user):
+    if user.role == UserRole.SUPER_ADMIN:
+        return TrainingGroup.objects.all()
+    if user.role == UserRole.TEACHER:
+        return TrainingGroup.objects.filter(pk__in=active_assignments(user, timezone.now()).values("group_id"))
+    return TrainingGroup.objects.none()
+
+
+def readable_notices(user):
+    if user.role == UserRole.SUPER_ADMIN:
+        return Notice.objects.all()
+    if user.role == UserRole.TEACHER:
+        groups = active_assignments(user, timezone.now()).values("group_id")
+    elif user.role == UserRole.GUARDIAN:
+        groups = readable_students(user).values("current_group_id")
+    else:
+        raise PermissionDenied("No tienes permiso para consultar avisos.")
+    return Notice.objects.filter(Q(scope=Notice.Scope.GENERAL) | Q(group_id__in=groups))
+
+
+def notice_data(notice):
+    return {
+        "id": str(notice.pk), "title": notice.title, "body": notice.body,
+        "scope": notice.scope, "group_id": notice.group_id,
+        "group_name": notice.group.name if notice.group_id else None,
+        "author_name": notice.author.get_full_name() or notice.author.username,
+        "created_at": notice.created_at.isoformat(),
+        "created_at_display": format_club_datetime(notice.created_at),
+    }
+
+
+class NoticeInput(StrictInputSerializer):
+    request_id = serializers.UUIDField()
+    scope = serializers.ChoiceField(choices=Notice.Scope.choices)
+    group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    title = serializers.CharField(max_length=120)
+    body = serializers.CharField(max_length=2000)
+
+    def validate(self, data):
+        if (data["scope"] == Notice.Scope.GROUP) != ("group_id" in data):
+            raise serializers.ValidationError({"group_id": "Selecciona un grupo únicamente para un aviso de grupo."})
+        return data
+
+
+class NoticeConflict(APIException):
+    status_code = 409
+    default_detail = "Esta publicación ya se utilizó con otro contenido. Abre un nuevo aviso."
+
+
+class NoticeBaseView(APIView):
+    parser_classes = [JSONParser]
+    renderer_classes = [JSONRenderer]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        response["Pragma"] = "no-cache"
+        return response
+
+
+class NoticeOptionsView(NoticeBaseView):
+    def get(self, request):
+        groups = publication_groups(request.user).order_by("name", "pk")
+        return Response({
+            "can_publish": request.user.role == UserRole.SUPER_ADMIN or groups.exists(),
+            "can_publish_general": request.user.role == UserRole.SUPER_ADMIN,
+            "groups": list(groups.values("id", "name")),
+        })
+
+
+class NoticeListView(NoticeBaseView):
+    def get(self, request):
+        notices = readable_notices(request.user).select_related("author", "group").order_by("-created_at", "-pk")
+        paginator = PageNumberPagination()
+        paginator.page_size = 20
+        page = paginator.paginate_queryset(notices, request, view=self)
+        return paginator.get_paginated_response([notice_data(notice) for notice in page])
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = NoticeInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        actor = User.objects.select_for_update().filter(pk=request.user.pk).first()
+        if actor is None or not actor.is_active or actor.role not in (UserRole.SUPER_ADMIN, UserRole.TEACHER):
+            raise PermissionDenied("No tienes permiso para publicar avisos.")
+        group_id = data.get("group_id")
+        if data["scope"] == Notice.Scope.GENERAL:
+            if actor.role != UserRole.SUPER_ADMIN:
+                raise PermissionDenied("Solo administración puede publicar un aviso general.")
+        else:
+            if not TrainingGroup.objects.filter(pk=group_id).exists():
+                raise PermissionDenied("No tienes permiso para publicar en ese grupo.")
+            if actor.role == UserRole.TEACHER:
+                assignments = list(TeachingAssignment.objects.select_for_update().filter(
+                    teacher=actor, group_id=group_id, revoked_at__isnull=True,
+                ).order_by("pk"))
+                now = timezone.now()
+                if not any(item.starts_at <= now and (item.ends_at is None or item.ends_at > now) for item in assignments):
+                    raise PermissionDenied("No tienes una asignación vigente para ese grupo.")
+        # Revalidate permission even on retries after assignment revocation.
+        existing = Notice.objects.select_related("author", "group").filter(author=actor, request_id=data["request_id"]).first()
+        if existing:
+            if any(getattr(existing, field) != data.get(field) for field in ("scope", "group_id", "title", "body")):
+                raise NoticeConflict()
+            return Response(notice_data(existing))
+        notice = Notice.objects.create(author=actor, **data)
+        return Response(notice_data(notice), status=201)
+
+
+class NoticeDetailView(NoticeBaseView):
+    def get(self, request, notice_id):
+        notice = readable_notices(request.user).select_related("author", "group").filter(pk=notice_id).first()
+        if notice is None:
+            raise PermissionDenied("No tienes permiso para consultar este aviso.")
+        return Response(notice_data(notice))

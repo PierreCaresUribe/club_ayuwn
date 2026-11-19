@@ -35,8 +35,12 @@ from club.teaching_assignment_views import (
 from club.student_registration_views import StudentRegistrationView
 from club.student_history_views import StudentHistoryView
 from club.views import StudentDetailView, StudentListView
+from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView
 
 urlpatterns = [
+    path("api/avisos/", NoticeListView.as_view(), name="api-notices"),
+    path("api/avisos/opciones/", NoticeOptionsView.as_view(), name="api-notice-options"),
+    path("api/avisos/<uuid:notice_id>/", NoticeDetailView.as_view(), name="api-notice-detail"),
     path("healthz/", health, name="health"),
     path("activar/", activation_page, name="account-activation-page"),
     path("api/auth/activate/", AccountActivationView.as_view(), name="api-account-activate"),

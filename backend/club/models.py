@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -127,3 +129,28 @@ class StudentChange(models.Model):
     student = models.ForeignKey(Student, on_delete=models.PROTECT)
     changes = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Notice(models.Model):
+    class Scope(models.TextChoices):
+        GENERAL = "general", "General"
+        GROUP = "group", "Grupo"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField(editable=False)
+    scope = models.CharField(max_length=7, choices=Scope.choices)
+    group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT, null=True, blank=True)
+    title = models.CharField(max_length=120)
+    body = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["author", "request_id"], name="club_notice_unique_request"),
+            models.CheckConstraint(
+                condition=models.Q(scope="general", group__isnull=True)
+                | models.Q(scope="group", group__isnull=False),
+                name="club_notice_scope_group",
+            ),
+        ]

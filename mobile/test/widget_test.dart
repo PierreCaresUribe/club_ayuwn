@@ -76,6 +76,7 @@ Future<List<_TrackedClient>> _signIn(
 void _expectLocalExit(WidgetTester tester) {
   expect(find.text('Consultar alumnas'), findsNothing);
   expect(find.text('Cuentas y acceso'), findsNothing);
+  expect(find.text('Avisos del club'), findsNothing);
   expect(find.text('Cerrar sesión'), findsNothing);
   for (final field in tester.widgetList<TextFormField>(
     find.byType(TextFormField),

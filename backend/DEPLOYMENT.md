@@ -153,3 +153,41 @@ Documentación: [Render Free](https://render.com/docs/free),
 [Blueprints](https://render.com/docs/blueprint-spec),
 [Neon](https://neon.com/docs/connect/connect-from-any-app),
 [Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/).
+
+## Primer incremento de avisos (HU06)
+
+Se preparó una bandeja persistente en Django/Flutter y el formulario de
+publicación. Administración publica avisos generales (cuentas activas del club)
+o de un grupo; docentes publican solo para grupos con asignación vigente.
+Apoderados leen los generales y los de grupos de alumnas bajo tutela con
+facultad de consulta vigente. La visibilidad se reevalúa en lista y detalle.
+Al cambiar grupo, tutela o asignación, cambia el acceso a los avisos de grupo.
+
+La publicación guarda autor y fecha del servidor, con un identificador de
+reintento único por autor. Repetir el mismo envío devuelve la publicación
+existente; cambiar su contenido produce conflicto. Dos solicitudes concurrentes
+no crean dos avisos. Este incremento conserva las publicaciones sin edición o
+borrado por API. La pantalla distingue fallo de carga, bandeja vacía y envío
+sin confirmación, y permite reintentar este último con la misma identidad.
+
+La migración `club.0006_notice` crea una tabla nueva y fue probada en una rama
+temporal de Neon con las nueve alumnas ficticias. Se comprobó lectura/escritura
+con el rol SQL operativo y rollback del aviso sintético. La base de demostración
+no se migra durante ese ensayo: el arranque normal de Render aplicará la
+migración cuando se publique la revisión.
+
+Verificación: 189 pruebas de backend aprobadas (22 de avisos), compilación del
+programa Flutter y 14 pruebas de widget aprobadas desde PowerShell de Pierre
+(`00:06 +14: All tests passed!`). Queda pendiente desplegar en Render y comprobar
+el recorrido en el emulador. Para repetir las pruebas:
+
+```powershell
+cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
+& "C:\dev\flutter\bin\flutter.bat" test --no-pub --concurrency=1 --reporter expanded "--dart-define=API_BASE_URL=https://club-ayuwn.onrender.com"
+```
+
+FCM/push y marcado urgente quedan para otros incrementos de HU06. Esta bandeja
+no modifica asistencias ni implementa el aviso de ausencia de HU08. La prueba
+manual posterior consistirá en publicar un aviso general con título y mensaje
+ficticios y comprobar su detalle. No generar una APK de distribución nueva sin
+que Pierre la solicite; continuar con flutter run en el emulador.

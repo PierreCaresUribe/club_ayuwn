@@ -9,6 +9,7 @@ import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
 import 'account_activation_page.dart';
 import 'api_config.dart';
+import 'notices_page.dart';
 
 void main() {
   try {
@@ -385,6 +386,14 @@ class _LoginPageState extends State<LoginPage> {
                 ),
           icon: const Icon(Icons.groups_outlined),
           label: const Text('Consultar alumnas'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _loading
+              ? null
+              : () => _openPage((token) => NoticesPage(accessToken: token)),
+          icon: const Icon(Icons.campaign_outlined),
+          label: const Text('Avisos del club'),
         ),
         if (_canManageGuardianships) ...[
           const SizedBox(height: 12),
