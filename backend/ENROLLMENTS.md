@@ -88,8 +88,11 @@ Pasaron 86 pruebas enfocadas, incluidas 16 nuevas de retiro. La prueba simultán
 con cambio de apoderado detectó un bloqueo: se corrigió el bloqueo de la cuenta
 responsable para permitir referencias FK de auditoría sin soltar la protección
 de rol/estado. La repetición de la suite pasó, incluido ese caso. Pierre ejecutó
-las 30 pruebas de widget e informó «30 all test passed». La comprobación manual
-en Render sigue pendiente.
+las 30 pruebas de widget e informó «30 all test passed». Tras desplegar
+`f66c4ca`, confirmó el retiro funcional en el emulador y el ajuste visual del
+formulario. Al ingresar como `camila.solis`, confirmó que Antonia y Martina
+siguen disponibles y Emilia no aparece. No se atribuye a esta comprobación una
+prueba manual con docente ni inspección SQL de los eventos de retiro.
 `club.0010_enrollment_withdrawal` se ensayó en una rama temporal de Neon,
 conservando nueve alumnas, sus categorías y matrículas y tres avisos. La base de
 demostración no se modificó durante ese ensayo.

@@ -509,6 +509,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                         : 'Reintentar retiro pendiente',
                                   ),
                                 ),
+                              const SizedBox(height: 24),
                               TextFormField(
                                 controller: _name,
                                 enabled: _canEdit,
