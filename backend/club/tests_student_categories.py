@@ -8,7 +8,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import Guardianship, Student, StudentCategory, StudentChange, StudentRegistration
+from .models import Enrollment, EnrollmentChange, Guardianship, Student, StudentCategory, StudentChange, StudentRegistration
 from .tests_notices import NoticeFixtures
 
 
@@ -202,3 +202,5 @@ class StudentCategoryConcurrencyTests(CategoryFixtures, TransactionTestCase):
         self.assertEqual(StudentRegistration.objects.count(), 1)
         self.assertEqual(StudentChange.objects.count(), 1)
         self.assertEqual(Student.objects.filter(category="PREPARACION").count(), 1)
+        self.assertEqual(Enrollment.objects.count(), 1)
+        self.assertEqual(EnrollmentChange.objects.count(), 1)

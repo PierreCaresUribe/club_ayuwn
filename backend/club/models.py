@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.functions import RandomUUID
 from django.db import models
 from django.utils import timezone
 
@@ -17,6 +18,7 @@ class StudentCategory(models.TextChoices):
 
 
 class Student(models.Model):
+    public_id = models.UUIDField(default=uuid.uuid4, db_default=RandomUUID(), unique=True, editable=False)
     revision = models.PositiveIntegerField(default=0, editable=False)
     display_name = models.CharField(max_length=150)
     # Existing records keep NULL until their initial level is explicitly recorded.
@@ -35,6 +37,64 @@ class Student(models.Model):
                 condition=models.Q(category__isnull=True) | models.Q(category__in=StudentCategory.values),
                 name="club_student_valid_category",
             ),
+        ]
+
+
+class EnrollmentStatus(models.TextChoices):
+    ENABLED = "habilitada", "Habilitada"
+    SUSPENDED = "suspendida", "Suspendida"
+    FINALIZED = "finalizada", "Finalizada"
+
+
+class Enrollment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="enrollments")
+    status = models.CharField(max_length=10, choices=EnrollmentStatus.choices, default=EnrollmentStatus.ENABLED)
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["student"], condition=~models.Q(status="finalizada"),
+                                    name="club_one_open_enrollment"),
+            models.CheckConstraint(condition=models.Q(status__in=EnrollmentStatus.values),
+                                   name="club_enrollment_valid_status"),
+            models.CheckConstraint(
+                condition=(models.Q(status="finalizada", ends_at__gte=models.F("starts_at"))
+                           & models.Q(ends_at__isnull=False))
+                | models.Q(status__in=["habilitada", "suspendida"], ends_at__isnull=True),
+                name="club_enrollment_valid_period",
+            ),
+        ]
+
+
+class EnrollmentChange(models.Model):
+    class Origin(models.TextChoices):
+        REGISTRATION = "registration", "Alta"
+        INITIALIZATION = "initialization", "Inicialización del prototipo"
+
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+    before_status = models.CharField(max_length=10, choices=EnrollmentStatus.choices, null=True)
+    after_status = models.CharField(max_length=10, choices=EnrollmentStatus.choices)
+    effective_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=300)
+    origin = models.CharField(max_length=14, choices=Origin.choices)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(origin="registration", actor__isnull=False)
+                | models.Q(origin="initialization", actor__isnull=True),
+                name="club_enrollment_change_actor",
+            ),
+            models.CheckConstraint(condition=~models.Q(reason=""), name="club_enrollment_change_reason"),
+            models.CheckConstraint(condition=models.Q(before_status__isnull=True) | models.Q(before_status__in=EnrollmentStatus.values),
+                                   name="club_enrollment_change_before"),
+            models.CheckConstraint(condition=models.Q(after_status__in=EnrollmentStatus.values),
+                                   name="club_enrollment_change_after"),
         ]
 
 

@@ -23,7 +23,7 @@ http.Response _json(Object data, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Object _ficha({String? category}) => {
+Object _ficha({String? category, Map<String, Object?>? enrollment}) => {
   'id': 1,
   'display_name': 'Emilia Rojas Solís',
   'revision': 0,
@@ -33,6 +33,7 @@ Object _ficha({String? category}) => {
   'category_name': category == null ? null : 'Intermedio',
   'categories': _categories,
   'can_assign_initial_category': category == null,
+  'current_enrollment': enrollment,
 };
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
@@ -60,6 +61,54 @@ http.Client _client(Future<http.Response> Function(http.Request) action) =>
     });
 
 void main() {
+  testWidgets(
+    'Muestra matrícula y fecha del servidor sin controles para cambiar su estado',
+    (tester) async {
+      await _pump(
+        tester,
+        StudentEditPage(
+          accessToken: 'synthetic-category-token',
+          studentId: 1,
+          clientFactory: () => _client(
+            (request) async => _json(
+              _ficha(
+                category: 'INTERMEDIO',
+                enrollment: {
+                  'id': '00000000-0000-4000-8000-000000000001',
+                  'status': 'habilitada',
+                  'status_name': 'Habilitada',
+                  'starts_at_display': '20/11/2026 17:00:00',
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Matrícula: Habilitada'), findsOneWidget);
+      expect(find.text('Desde: 20/11/2026 17:00:00'), findsOneWidget);
+      expect(find.text('Categoría: Intermedio'), findsOneWidget);
+      expect(find.text('Suspender'), findsNothing);
+      expect(find.text('Finalizar matrícula'), findsNothing);
+    },
+  );
+
+  testWidgets('No presenta una matrícula inválida como habilitada', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      StudentEditPage(
+        accessToken: 'synthetic-category-token',
+        studentId: 1,
+        clientFactory: () => _client(
+          (request) async => _json(_ficha(enrollment: {'status_name': 7})),
+        ),
+      ),
+    );
+    expect(find.text('La respuesta del servidor es inválida.'), findsOneWidget);
+    expect(find.text('Matrícula: Habilitada'), findsNothing);
+  });
+
   testWidgets(
     'Registra categoría inicial con código confirmado sin enviar cambios de grupo',
     (tester) async {

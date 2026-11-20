@@ -249,3 +249,11 @@ La migración `club.0008_student_category` conserva las fichas existentes sin
 asignarles un nivel supuesto. Desplegar backend y usar el formulario Flutter
 actualizado: las altas nuevas requieren una categoría del catálogo confirmado.
 Los ascensos y evaluaciones de HU05 siguen pendientes.
+
+## Matrícula inicial
+
+`ENROLLMENTS.md` documenta el siguiente incremento de HU03. La migración
+`club.0009_initial_enrollment` añade identidad UUID permanente y matrícula
+separada, sin cambiar las claves existentes ni inventar fechas de ingreso
+históricas. Las altas nuevas crean la matrícula en su transacción y Flutter
+muestra su estado. Retiro, suspensión y reincorporación aún no tienen comandos.

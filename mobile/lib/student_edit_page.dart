@@ -38,6 +38,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
   List<StudentCategoryChoice> _categories = [];
   String? _categoryName;
   bool _canAssignCategory = false;
+  String? _enrollmentStatus;
+  String? _enrollmentStartsAt;
   List<_Group> _groups = [];
   int? _group;
   int? _revision;
@@ -185,6 +187,20 @@ class _StudentEditPageState extends State<StudentEditPage> {
       if (categoryName != null && categoryName is! String)
         throw const FormatException();
       final canAssign = body['can_assign_initial_category'] == true;
+      final enrollment = body['current_enrollment'];
+      String? enrollmentStatus;
+      String? enrollmentStartsAt;
+      if (enrollment != null) {
+        if (enrollment case {
+          'status_name': final String status,
+          'starts_at_display': final String since,
+        }) {
+          enrollmentStatus = status;
+          enrollmentStartsAt = since;
+        } else {
+          throw const FormatException();
+        }
+      }
       final categories = canAssign
           ? parseStudentCategories(body['categories'])
           : <StudentCategoryChoice>[];
@@ -195,6 +211,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
         _revision = revision;
         _categoryName = categoryName as String?;
         _canAssignCategory = canAssign;
+        _enrollmentStatus = enrollmentStatus;
+        _enrollmentStartsAt = enrollmentStartsAt;
         _categories = categories;
         _loaded = true;
         _needsReload = false;
@@ -388,6 +406,17 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                   label: const Text(
                                     'Registrar categoría inicial',
                                   ),
+                                ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Matrícula: ${_enrollmentStatus ?? 'Sin matrícula registrada'}',
+                                key: const ValueKey('student-enrollment'),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              if (_enrollmentStartsAt != null)
+                                Text(
+                                  'Desde: $_enrollmentStartsAt',
+                                  style: theme.textTheme.bodySmall,
                                 ),
                               const SizedBox(height: 16),
                               TextFormField(

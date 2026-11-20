@@ -15,6 +15,7 @@ from accounts.pending_registration_views import StrictInputSerializer
 
 from .models import Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
 from .student_categories import category_data, category_options
+from .enrollments import enrollment_data
 
 
 def readable_students(user):
@@ -73,7 +74,7 @@ class StudentListView(APIView):
             )
         paginator = StudentListPagination()
         page = paginator.paginate_queryset(
-            students.select_related("current_group"), request, view=self
+            students.select_related("current_group").prefetch_related("enrollments"), request, view=self
         )
         response = paginator.get_paginated_response([
             {
@@ -81,6 +82,7 @@ class StudentListView(APIView):
                 "display_name": student.display_name,
                 "group_name": student.current_group.name if student.current_group else None,
                 **category_data(student),
+                **enrollment_data(student),
             }
             for student in page
         ])
@@ -108,6 +110,7 @@ class StudentDetailView(APIView):
     def get(self, request, student_id):
         student = (
             readable_students(request.user).select_related("current_group")
+            .prefetch_related("enrollments")
             .filter(pk=student_id).first()
         )
         if student is None:
@@ -119,6 +122,8 @@ class StudentDetailView(APIView):
             "group_name": student.current_group.name if student.current_group else None,
             "revision": student.revision,
             **category_data(student),
+            "public_id": str(student.public_id),
+            **enrollment_data(student),
         }
         if request.user.role == UserRole.SUPER_ADMIN:
             data["categories"] = category_options()

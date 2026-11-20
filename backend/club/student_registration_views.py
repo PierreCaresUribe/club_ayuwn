@@ -15,6 +15,7 @@ from accounts.pending_registration_views import StrictInputSerializer
 from .guardianship_views import lock_active_guardian, record_guardianship_creation
 from .models import Guardianship, GuardianshipKind, Student, StudentCategory, StudentRegistration, TrainingGroup
 from .student_categories import category_options, record_initial_category
+from .enrollments import create_initial_enrollment
 
 
 class RegistrationConflict(APIException):
@@ -90,6 +91,7 @@ class StudentRegistrationView(APIView):
         )
         record_guardianship_creation(actor, link)
         record_initial_category(actor, student)
+        create_initial_enrollment(actor, student)
         StudentRegistration.objects.create(
             actor=actor, student=student, request_id=request_id, payload=data
         )
