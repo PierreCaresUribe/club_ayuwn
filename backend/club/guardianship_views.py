@@ -14,6 +14,7 @@ from accounts.models import User, UserRole
 from accounts.views import IsClubSuperAdmin
 
 from .models import Guardianship, GuardianshipChange, GuardianshipKind, Student
+from .enrollments import require_current_enrollment
 
 
 class GuardianshipConflict(APIException):
@@ -94,6 +95,7 @@ class CreateGuardianshipView(GuardianshipAdminView):
         student = get_object_or_404(
             Student.objects.select_for_update(), pk=data["student_id"]
         )
+        require_current_enrollment(student)
         lock_active_guardian(data["guardian_id"])
 
         now = timezone.now()
@@ -197,6 +199,7 @@ class PrimaryGuardianshipView(GuardianshipAdminView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         student = get_object_or_404(Student.objects.select_for_update(), pk=student_id)
+        require_current_enrollment(student)
         guardian = lock_active_guardian(data["guardian_id"])
         now = timezone.now()
         open_links = pending_guardianships(student, now)

@@ -14,6 +14,7 @@ from accounts.views import IsClubSuperAdmin
 from .models import Student, StudentCategory
 from .student_categories import category_data, record_initial_category
 from .views import StudentEditConflict
+from .enrollments import require_current_enrollment
 
 
 class InitialCategoryInput(StrictInputSerializer):
@@ -37,6 +38,7 @@ class StudentInitialCategoryView(APIView):
         if actor is None:
             raise PermissionDenied("No tienes permiso para registrar la categoría inicial.")
         student = get_object_or_404(Student.objects.select_for_update(), pk=student_id)
+        require_current_enrollment(student)
         if student.category is not None:
             raise StudentEditConflict("La alumna ya tiene categoría. Este registro no permite cambiarla.")
         if student.revision != serializer.validated_data["revision"]:

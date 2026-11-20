@@ -73,6 +73,7 @@ class EnrollmentChange(models.Model):
     class Origin(models.TextChoices):
         REGISTRATION = "registration", "Alta"
         INITIALIZATION = "initialization", "Inicialización del prototipo"
+        WITHDRAWAL = "withdrawal", "Retiro"
 
     enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="changes")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
@@ -82,13 +83,22 @@ class EnrollmentChange(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     reason = models.CharField(max_length=300)
     origin = models.CharField(max_length=14, choices=Origin.choices)
+    request_id = models.UUIDField(null=True, editable=False)
+    request_revision = models.PositiveIntegerField(null=True, editable=False)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(origin="registration", actor__isnull=False)
+                condition=models.Q(origin__in=["registration", "withdrawal"], actor__isnull=False)
                 | models.Q(origin="initialization", actor__isnull=True),
                 name="club_enrollment_change_actor",
+            ),
+            models.UniqueConstraint(fields=["actor", "request_id"], condition=models.Q(request_id__isnull=False),
+                                    name="club_unique_enrollment_command"),
+            models.CheckConstraint(
+                condition=models.Q(origin="withdrawal", request_id__isnull=False, request_revision__isnull=False)
+                | models.Q(origin__in=["registration", "initialization"], request_id__isnull=True, request_revision__isnull=True),
+                name="club_enrollment_change_command",
             ),
             models.CheckConstraint(condition=~models.Q(reason=""), name="club_enrollment_change_reason"),
             models.CheckConstraint(condition=models.Q(before_status__isnull=True) | models.Q(before_status__in=EnrollmentStatus.values),

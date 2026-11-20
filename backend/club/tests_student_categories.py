@@ -202,5 +202,5 @@ class StudentCategoryConcurrencyTests(CategoryFixtures, TransactionTestCase):
         self.assertEqual(StudentRegistration.objects.count(), 1)
         self.assertEqual(StudentChange.objects.count(), 1)
         self.assertEqual(Student.objects.filter(category="PREPARACION").count(), 1)
-        self.assertEqual(Enrollment.objects.count(), 1)
+        self.assertEqual(Enrollment.objects.filter(student__studentregistration__isnull=False).count(), 1)
         self.assertEqual(EnrollmentChange.objects.count(), 1)

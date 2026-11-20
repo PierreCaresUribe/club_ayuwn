@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'student_categories.dart';
+import 'request_id.dart';
+import 'student_withdrawal_dialog.dart';
 
 typedef _Group = ({int id, String name});
 
@@ -40,6 +42,13 @@ class _StudentEditPageState extends State<StudentEditPage> {
   bool _canAssignCategory = false;
   String? _enrollmentStatus;
   String? _enrollmentStartsAt;
+  String? _enrollmentEndsAt;
+  String? _enrollmentId;
+  bool _isWithdrawn = false;
+  bool _canWithdraw = false;
+  Map<String, Object>? _pendingWithdrawal;
+  bool get _canEdit =>
+      !_busy && !_needsReload && !_isWithdrawn && _pendingWithdrawal == null;
   List<_Group> _groups = [];
   int? _group;
   int? _revision;
@@ -68,12 +77,17 @@ class _StudentEditPageState extends State<StudentEditPage> {
     String method, {
     Map<String, Object>? body,
     bool initialCategory = false,
+    bool withdrawal = false,
   }) async {
     final request =
         http.Request(
             method,
             apiUri(
-              '/api/alumnas/${widget.studentId}/${initialCategory ? 'categoria-inicial/' : ''}',
+              '/api/alumnas/${widget.studentId}/${withdrawal
+                  ? 'retirar/'
+                  : initialCategory
+                  ? 'categoria-inicial/'
+                  : ''}',
             ),
           )
           ..followRedirects = false
@@ -124,6 +138,10 @@ class _StudentEditPageState extends State<StudentEditPage> {
       }
       setState(() {
         _fieldErrors = failure.errors;
+        if (failure.status == 400 ||
+            failure.status == 403 ||
+            failure.status == 409)
+          _pendingWithdrawal = null;
         _error = switch (failure.status) {
           403 => 'Tu cuenta no tiene permiso para editar esta ficha.',
           404 => 'La alumna o el grupo seleccionado ya no está disponible.',
@@ -187,7 +205,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
       if (categoryName != null && categoryName is! String)
         throw const FormatException();
       final canAssign = body['can_assign_initial_category'] == true;
-      final enrollment = body['current_enrollment'];
+      final enrollment = body['current_enrollment'] ?? body['last_enrollment'];
       String? enrollmentStatus;
       String? enrollmentStartsAt;
       if (enrollment != null) {
@@ -213,6 +231,13 @@ class _StudentEditPageState extends State<StudentEditPage> {
         _canAssignCategory = canAssign;
         _enrollmentStatus = enrollmentStatus;
         _enrollmentStartsAt = enrollmentStartsAt;
+        _enrollmentEndsAt = enrollment is Map
+            ? enrollment['ends_at_display'] as String?
+            : null;
+        _enrollmentId = enrollment is Map ? enrollment['id'] as String? : null;
+        _isWithdrawn = body['is_withdrawn'] == true;
+        _canWithdraw = body['can_withdraw_enrollment'] == true;
+        _pendingWithdrawal = null;
         _categories = categories;
         _loaded = true;
         _needsReload = false;
@@ -247,8 +272,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
 
   Future<void> _assignInitialCategory() async {
     final revision = _revision;
-    if (_busy || _needsReload || !_canAssignCategory || revision == null)
-      return;
+    if (!_canEdit || !_canAssignCategory || revision == null) return;
     final category = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -310,6 +334,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
   }
 
   Future<void> _save() async {
+    if (!_canEdit) return;
     if (!_form.currentState!.validate()) return;
     final group = _group;
     final revision = _revision;
@@ -327,6 +352,46 @@ class _StudentEditPageState extends State<StudentEditPage> {
           case {'id': final int id, 'revision': final int savedRevision}
           when id == widget.studentId && savedRevision >= revision) {
         if (mounted) Navigator.of(context).pop('updated');
+        return;
+      }
+      throw const FormatException();
+    });
+  }
+
+  Future<void> _withdrawStudent() async {
+    if (_busy ||
+        _needsReload ||
+        !_canWithdraw ||
+        _revision == null ||
+        _enrollmentId == null)
+      return;
+    if (_pendingWithdrawal == null) {
+      final reason = await askStudentWithdrawal(context);
+      if (reason == null || !mounted) return;
+      _pendingWithdrawal = Map.unmodifiable({
+        'request_id': newRequestId(),
+        'revision': _revision!,
+        'enrollment_id': _enrollmentId!,
+        'reason': reason,
+      });
+    }
+    final payload = _pendingWithdrawal!;
+    await _run(() async {
+      final response = await _request('POST', withdrawal: true, body: payload);
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data
+          case {
+            'id': final int id,
+            'status': 'finalizada',
+            'enrollment_id': final String enrollmentId,
+          }
+          when id == widget.studentId &&
+              enrollmentId == payload['enrollment_id']) {
+        _pendingWithdrawal = null;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Retiro registrado.')));
+        await _load();
         return;
       }
       throw const FormatException();
@@ -399,7 +464,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                   key: const ValueKey(
                                     'assign-initial-category',
                                   ),
-                                  onPressed: _busy || _needsReload
+                                  onPressed: !_canEdit
                                       ? null
                                       : _assignInitialCategory,
                                   icon: const Icon(Icons.school_outlined),
@@ -419,9 +484,34 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                   style: theme.textTheme.bodySmall,
                                 ),
                               const SizedBox(height: 16),
+                              if (_enrollmentEndsAt != null)
+                                Text(
+                                  'Hasta: $_enrollmentEndsAt',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              if (_isWithdrawn)
+                                const Text(
+                                  'Alumna retirada. Su ficha e historial se conservan.',
+                                ),
+                              if (_canWithdraw)
+                                OutlinedButton.icon(
+                                  key: const ValueKey('withdraw-student'),
+                                  onPressed: _busy || _needsReload
+                                      ? null
+                                      : _withdrawStudent,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: theme.colorScheme.error,
+                                  ),
+                                  icon: const Icon(Icons.person_off_outlined),
+                                  label: Text(
+                                    _pendingWithdrawal == null
+                                        ? 'Retirar alumna'
+                                        : 'Reintentar retiro pendiente',
+                                  ),
+                                ),
                               TextFormField(
                                 controller: _name,
-                                enabled: !_busy && !_needsReload,
+                                enabled: _canEdit,
                                 maxLength: 150,
                                 textCapitalization: TextCapitalization.words,
                                 decoration: InputDecoration(
@@ -450,7 +540,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                       child: Text(group.name),
                                     ),
                                 ],
-                                onChanged: _busy || _needsReload
+                                onChanged: !_canEdit
                                     ? null
                                     : (id) => setState(() => _group = id),
                                 validator: (id) =>
@@ -463,8 +553,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
                               ),
                               const SizedBox(height: 20),
                               FilledButton(
-                                onPressed:
-                                    _busy || _needsReload || _groups.isEmpty
+                                onPressed: !_canEdit || _groups.isEmpty
                                     ? null
                                     : _save,
                                 child: const Text('Guardar cambios'),

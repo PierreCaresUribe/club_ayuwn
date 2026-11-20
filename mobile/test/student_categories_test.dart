@@ -23,7 +23,13 @@ http.Response _json(Object data, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Object _ficha({String? category, Map<String, Object?>? enrollment}) => {
+Object _ficha({
+  String? category,
+  Map<String, Object?>? enrollment,
+  Map<String, Object?>? lastEnrollment,
+  bool isWithdrawn = false,
+  bool canWithdraw = false,
+}) => {
   'id': 1,
   'display_name': 'Emilia Rojas Solís',
   'revision': 0,
@@ -34,6 +40,9 @@ Object _ficha({String? category, Map<String, Object?>? enrollment}) => {
   'categories': _categories,
   'can_assign_initial_category': category == null,
   'current_enrollment': enrollment,
+  'last_enrollment': lastEnrollment,
+  'is_withdrawn': isWithdrawn,
+  'can_withdraw_enrollment': canWithdraw,
 };
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
@@ -61,6 +70,158 @@ http.Client _client(Future<http.Response> Function(http.Request) action) =>
     });
 
 void main() {
+  const enrollmentId = '00000000-0000-4000-8000-000000000001';
+  const activeEnrollment = {
+    'id': enrollmentId,
+    'status': 'habilitada',
+    'status_name': 'Habilitada',
+    'starts_at_display': '20/11/2026 17:00:00',
+  };
+  Object withdrawalFicha(bool retired) => _ficha(
+    category: 'INTERMEDIO',
+    enrollment: retired ? null : activeEnrollment,
+    canWithdraw: !retired,
+    isWithdrawn: retired,
+    lastEnrollment: retired
+        ? {
+            ...activeEnrollment,
+            'status': 'finalizada',
+            'status_name': 'Finalizada',
+            'ends_at_display': '20/11/2026 18:00:00',
+          }
+        : null,
+  );
+  Object withdrawalResponse() => {
+    'id': 1,
+    'enrollment_id': enrollmentId,
+    'status': 'finalizada',
+    'revision': 1,
+  };
+
+  Future<void> openWithdrawal(
+    WidgetTester tester,
+    Future<http.Response> Function(http.Request) handler,
+  ) async {
+    await _pump(
+      tester,
+      StudentEditPage(
+        accessToken: 'synthetic-category-token',
+        studentId: 1,
+        clientFactory: () => _client(handler),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('withdraw-student')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmWithdrawal(WidgetTester tester) async {
+    await tester.enterText(
+      find.byKey(const ValueKey('student-withdrawal-reason')),
+      'Retiro voluntario',
+    );
+    await tester.tap(find.byKey(const ValueKey('confirm-student-withdrawal')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Retiro pide motivo antes de enviar la solicitud', (
+    tester,
+  ) async {
+    var writes = 0;
+    await openWithdrawal(tester, (request) async {
+      if (request.method == 'POST') writes++;
+      return _json(withdrawalFicha(false));
+    });
+    await tester.tap(find.byKey(const ValueKey('confirm-student-withdrawal')));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe el motivo del retiro.'), findsOneWidget);
+    expect(writes, 0);
+  });
+
+  testWidgets(
+    'Retiro confirmado muestra matrícula finalizada y ficha sin edición',
+    (tester) async {
+      var retired = false;
+      await openWithdrawal(tester, (request) async {
+        if (request.method == 'GET') return _json(withdrawalFicha(retired));
+        expect(request.url.path, '/api/alumnas/1/retirar/');
+        final data = jsonDecode(request.body) as Map;
+        expect(data['enrollment_id'], enrollmentId);
+        expect(data['reason'], 'Retiro voluntario');
+        expect(data['revision'], 0);
+        expect(data['request_id'], isA<String>());
+        retired = true;
+        return _json(withdrawalResponse());
+      });
+      await confirmWithdrawal(tester);
+      expect(find.text('Retiro registrado.'), findsOneWidget);
+      expect(find.text('Matrícula: Finalizada'), findsOneWidget);
+      expect(find.text('Hasta: 20/11/2026 18:00:00'), findsOneWidget);
+      expect(find.byKey(const ValueKey('withdraw-student')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Guardar cambios'),
+            )
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
+  testWidgets('Cancelar retiro no envía una solicitud', (tester) async {
+    var writes = 0;
+    await openWithdrawal(tester, (request) async {
+      if (request.method == 'POST') writes++;
+      return _json(withdrawalFicha(false));
+    });
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(writes, 0);
+    expect(find.text('Matrícula: Habilitada'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Reintento de retiro sin confirmación conserva identificador y datos',
+    (tester) async {
+      final payloads = <String>[];
+      var retired = false;
+      await openWithdrawal(tester, (request) async {
+        if (request.method == 'GET') return _json(withdrawalFicha(retired));
+        payloads.add(request.body);
+        if (payloads.length == 1)
+          throw http.ClientException('Conexión interrumpida');
+        retired = true;
+        return _json(withdrawalResponse());
+      });
+      await confirmWithdrawal(tester);
+      expect(find.text('Retiro registrado.'), findsNothing);
+      expect(find.text('Reintentar retiro pendiente'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('withdraw-student')));
+      await tester.pumpAndSettle();
+      expect(payloads.length, 2);
+      expect(payloads[1], payloads[0]);
+      expect(find.text('Matrícula: Finalizada'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Retiro rechazado por el servidor no muestra éxito', (
+    tester,
+  ) async {
+    await openWithdrawal(
+      tester,
+      (request) async => request.method == 'GET'
+          ? _json(withdrawalFicha(false))
+          : _json({'detail': 'Permiso revocado.'}, 403),
+    );
+    await confirmWithdrawal(tester);
+    expect(find.text('Retiro registrado.'), findsNothing);
+    expect(find.text('Matrícula: Finalizada'), findsNothing);
+    expect(
+      find.text('Tu cuenta no tiene permiso para editar esta ficha.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'Muestra matrícula y fecha del servidor sin controles para cambiar su estado',
     (tester) async {

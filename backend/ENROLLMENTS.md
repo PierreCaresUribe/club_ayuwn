@@ -8,7 +8,8 @@ que una misma persona haya sido registrada dos veces.
 `Enrollment` identifica un período con UUID, alumna, estado y fechas. La base
 rechaza dos matrículas no finalizadas de una misma alumna. Admite los estados
 confirmados habilitada/suspendida/finalizada y exige fechas coherentes; aún no
-hay comandos para suspender, retirar ni reincorporar. No se suspende por deuda.
+hay comandos para suspender ni reincorporar. El retiro se describe abajo. No se
+suspende por deuda.
 
 Las altas nuevas crean ficha, categoría inicial, tutela principal, matrícula
 habilitada, auditorías y recibo idempotente en la misma transacción. Un fallo
@@ -32,11 +33,10 @@ predeterminado también en PostgreSQL para compatibilidad con inserciones que
 omitan el campo. El paso de datos no tiene reversión automática: no debe
 deshacerse borrando matrículas o identificadores permanentes.
 
-La migración no desactiva cuentas ni revoca vínculos. Los filtros de consulta
-por docente/grupo y apoderada/tutela siguen vigentes. Antes de habilitar retiro,
-suspensión o reingreso se implementarán conjuntamente sus efectos de acceso,
-revalidación de tutelas y conservación del historial, según los pendientes de
-HU03. Este incremento no cierra todavía la historia completa.
+La migración inicial no desactiva cuentas ni revoca vínculos. Los filtros de
+consulta por docente/grupo y apoderada/tutela siguen vigentes. Suspensión y
+reingreso requieren sus propios controles y revalidación de tutelas; siguen
+pendientes. Este incremento no cierra todavía toda HU03.
 
 ## Verificación
 
@@ -52,3 +52,44 @@ El ensayo en una rama temporal de Neon conservó las nueve alumnas, sus
 categorías y los tres avisos. Generó nueve UUID diferentes, nueve matrículas
 habilitadas y nueve eventos técnicos. La base de demostración quedó igual;
 la migración no se aplicó allí durante el ensayo.
+
+## Retiro — siguiente incremento de HU03
+
+Administración puede ejecutar `POST /api/alumnas/<id>/retirar/` con matrícula,
+revisión de ficha, UUID de solicitud y motivo obligatorio de hasta 300 caracteres.
+Se revalida la cuenta activa y su rol. La transacción finaliza la matrícula con
+hora del servidor, revoca tutelas vigentes o futuras pendientes y registra actor,
+motivo y estados en historial. Un fallo revierte todos estos cambios.
+
+Un reintento idéntico devuelve el mismo resultado; reutilizar la solicitud con
+otros datos o intentar retirar otra vez la matrícula con una solicitud nueva
+devuelve conflicto. La revisión evita retirar a partir de una ficha desactualizada.
+No se borran ficha, UUID, grupo, categoría ni auditorías, y no se desactivan cuentas
+que pueden seguir vinculadas a otras alumnas.
+
+Docentes y apoderadas necesitan una matrícula no finalizada además de su relación
+vigente para consultar la alumna. El retiro impide nuevas consultas de esa ficha
+y su acceso a avisos de grupo cuando no queda otra relación que los autorice.
+No revoca la asignación docente a todo el grupo ni los avisos generales permitidos
+por el rol. No promete borrar datos ya visibles de un dispositivo sin conexión.
+
+Administración conserva ficha e historial en lectura; no puede editar nombre,
+grupo, categoría ni crear/reemplazar tutelas de una ficha retirada mediante los
+comandos actuales. Se usa acceso administrativo como control técnico mientras
+sigue pendiente el procedimiento formal de autorización de directiva y retención.
+No hay restauración automática de tutelas ni comando de reingreso todavía.
+
+Flutter pide confirmación y motivo, muestra estado final y conserva la solicitud
+original para reintentar un resultado sin confirmación. No presenta un rechazo
+como éxito. La lista administrativa distingue «Retirada» y el historial muestra
+responsable, fecha y motivo.
+
+Pasaron 86 pruebas enfocadas, incluidas 16 nuevas de retiro. La prueba simultánea
+con cambio de apoderado detectó un bloqueo: se corrigió el bloqueo de la cuenta
+responsable para permitir referencias FK de auditoría sin soltar la protección
+de rol/estado. La repetición de la suite pasó, incluido ese caso. Pierre ejecutó
+las 30 pruebas de widget e informó «30 all test passed». La comprobación manual
+en Render sigue pendiente.
+`club.0010_enrollment_withdrawal` se ensayó en una rama temporal de Neon,
+conservando nueve alumnas, sus categorías y matrículas y tres avisos. La base de
+demostración no se modificó durante ese ensayo.

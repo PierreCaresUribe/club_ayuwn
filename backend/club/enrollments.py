@@ -1,6 +1,16 @@
-"""HU03: initial enrollment only. No withdrawal, suspension or re-entry command yet."""
+"""HU03 enrollment summaries and guards; suspension and re-entry remain pending."""
+from rest_framework.exceptions import APIException
 from config.time_display import format_club_datetime
 from .models import Enrollment, EnrollmentChange, EnrollmentStatus
+
+
+class EnrollmentConflict(APIException):
+    status_code = 409
+
+
+def require_current_enrollment(student):
+    if not Enrollment.objects.filter(student=student).exclude(status=EnrollmentStatus.FINALIZED).exists():
+        raise EnrollmentConflict("La ficha no tiene una matrícula vigente.")
 
 
 def create_initial_enrollment(actor, student):
@@ -15,8 +25,15 @@ def create_initial_enrollment(actor, student):
 
 def enrollment_data(student):
     # Callers prefetch enrollments to avoid one query per student in the list.
-    current = next((item for item in student.enrollments.all() if item.status != EnrollmentStatus.FINALIZED), None)
-    return {"current_enrollment": None if current is None else {
-        "id": str(current.pk), "status": current.status, "status_name": current.get_status_display(),
-        "starts_at": current.starts_at.isoformat(), "starts_at_display": format_club_datetime(current.starts_at),
-    }}
+    periods = list(student.enrollments.all())
+    current = next((item for item in periods if item.status != EnrollmentStatus.FINALIZED), None)
+    last = max(periods, key=lambda item: (item.starts_at, item.created_at, str(item.pk)), default=None)
+    def describe(item):
+        return None if item is None else {
+            "id": str(item.pk), "status": item.status, "status_name": item.get_status_display(),
+            "starts_at": item.starts_at.isoformat(), "starts_at_display": format_club_datetime(item.starts_at),
+            "ends_at": item.ends_at.isoformat() if item.ends_at else None,
+            "ends_at_display": format_club_datetime(item.ends_at) if item.ends_at else None,
+        }
+    return {"current_enrollment": describe(current), "last_enrollment": describe(last),
+            "is_withdrawn": current is None and last is not None}

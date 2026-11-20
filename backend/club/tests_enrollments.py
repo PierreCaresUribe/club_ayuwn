@@ -17,6 +17,7 @@ from .tests_student_categories import CategoryFixtures
 class EnrollmentTests(CategoryFixtures, TestCase):
     def setUp(self):
         self.people()
+        Enrollment.objects.all().delete()
 
     def test_new_registration_creates_complete_enrollment_and_server_audit(self):
         before = timezone.now()
@@ -115,6 +116,7 @@ class EnrollmentTests(CategoryFixtures, TestCase):
 class EnrollmentConcurrencyTests(CategoryFixtures, TransactionTestCase):
     def setUp(self):
         self.people()
+        Enrollment.objects.all().delete()
 
     def test_database_serializes_two_simultaneous_open_enrollments(self):
         barrier = Barrier(2)

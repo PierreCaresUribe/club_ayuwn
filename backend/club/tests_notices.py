@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import AuthSession, User, UserRole
 from accounts.tokens import issue_access_token
-from .models import Guardianship, Notice, Student, TeachingAssignment, TrainingGroup
+from .models import Enrollment, Guardianship, Notice, Student, TeachingAssignment, TrainingGroup
 
 
 class NoticeFixtures:
@@ -23,6 +23,7 @@ class NoticeFixtures:
         self.b = TrainingGroup.objects.create(name="Grupo Tarde")
         self.student = Student.objects.create(display_name="Emilia Rojas Solís", current_group=self.a)
         self.second = Student.objects.create(display_name="Sofía Pérez Muñoz", current_group=self.b)
+        Enrollment.objects.bulk_create([Enrollment(student=self.student), Enrollment(student=self.second)])
         self.link = Guardianship.objects.create(student=self.student, guardian=self.guardian, kind="primary", can_view=True)
         Guardianship.objects.create(student=self.second, guardian=self.other, kind="primary", can_view=True)
         self.assignment = TeachingAssignment.objects.create(teacher=self.teacher, group=self.a, starts_at=timezone.now() - timedelta(days=1))

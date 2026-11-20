@@ -13,9 +13,9 @@ from accounts.models import UserRole
 from accounts.views import IsClubSuperAdmin
 from accounts.pending_registration_views import StrictInputSerializer
 
-from .models import Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
+from .models import Enrollment, EnrollmentStatus, Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
 from .student_categories import category_data, category_options
-from .enrollments import enrollment_data
+from .enrollments import enrollment_data, require_current_enrollment
 
 
 def readable_students(user):
@@ -24,6 +24,8 @@ def readable_students(user):
         return students
 
     now = timezone.now()
+    current = Enrollment.objects.filter(student_id=OuterRef("pk"), starts_at__lte=now).exclude(status=EnrollmentStatus.FINALIZED)
+    students = students.filter(Exists(current))
     active = Q(starts_at__lte=now, revoked_at__isnull=True) & (
         Q(ends_at__isnull=True) | Q(ends_at__gt=now)
     )
@@ -127,7 +129,8 @@ class StudentDetailView(APIView):
         }
         if request.user.role == UserRole.SUPER_ADMIN:
             data["categories"] = category_options()
-            data["can_assign_initial_category"] = student.category is None
+            data["can_assign_initial_category"] = student.category is None and not data["is_withdrawn"]
+            data["can_withdraw_enrollment"] = data["current_enrollment"] is not None
             data["groups"] = list(TrainingGroup.objects.order_by("name", "pk").values("id", "name"))
         return Response(data, headers={"Cache-Control": "no-store"})
 
@@ -140,6 +143,7 @@ class StudentDetailView(APIView):
             Student.objects.select_related("current_group").select_for_update(of=("self",)),
             pk=student_id,
         )
+        require_current_enrollment(student)
         if data["revision"] != student.revision:
             raise StudentEditConflict("La ficha cambió desde que la abriste. Actualiza antes de guardar.")
 

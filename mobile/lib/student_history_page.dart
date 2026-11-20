@@ -6,7 +6,12 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 
-typedef _Change = ({String field, String? before, String? after});
+typedef _Change = ({
+  String field,
+  String? before,
+  String? after,
+  String? reason,
+});
 typedef _Event = ({
   int id,
   String createdAtDisplay,
@@ -68,10 +73,16 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
         }
             when (field == 'display_name' ||
                     field == 'group' ||
-                    field == 'category') &&
+                    field == 'category' ||
+                    field == 'enrollment') &&
                 (before == null || before is String) &&
                 (after == null || after is String) =>
-          (field: field, before: before as String?, after: after as String?),
+          (
+            field: field,
+            before: before as String?,
+            after: after as String?,
+            reason: entry['reason'] as String?,
+          ),
         _ => throw const FormatException(),
       },
   ];
@@ -204,7 +215,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                     const SizedBox(height: 8),
                   ],
                   const Text(
-                    'Cambios de nombre, grupo y categoría, del más reciente al más antiguo.',
+                    'Cambios de ficha y matrícula, del más reciente al más antiguo.',
                   ),
                   if (_loaded && _timeZoneLabel != null) ...[
                     const SizedBox(height: 8),
@@ -265,6 +276,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                                 Text(switch (change.field) {
                                   'display_name' => 'Nombre completo',
                                   'category' => 'Categoría deportiva',
+                                  'enrollment' => 'Matrícula',
                                   _ => 'Grupo',
                                 }, style: theme.textTheme.titleSmall),
                                 const SizedBox(height: 6),
@@ -278,6 +290,8 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                                 Text(
                                   'Después: ${_value(change, change.after)}',
                                 ),
+                                if (change.reason != null)
+                                  Text('Motivo: ${change.reason}'),
                               ],
                             ],
                           ),

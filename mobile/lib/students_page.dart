@@ -15,6 +15,7 @@ typedef _Student = ({
   String name,
   String? groupName,
   String? categoryName,
+  bool isWithdrawn,
 });
 
 class _RequestFailed implements Exception {
@@ -194,6 +195,7 @@ class _StudentsPageState extends State<StudentsPage> {
                 final String name => name,
                 _ => throw const FormatException(),
               },
+              isWithdrawn: entry['is_withdrawn'] == true,
             ),
           _ => throw const FormatException(),
         },
@@ -413,7 +415,7 @@ class _StudentsPageState extends State<StudentsPage> {
                           leading: const Icon(Icons.person_outline),
                           title: Text(student.name),
                           subtitle: Text(
-                            'Grupo: ${student.groupName ?? 'Sin grupo'}\n'
+                            '${student.isWithdrawn ? 'Retirada · ' : ''}Grupo: ${student.groupName ?? 'Sin grupo'}\n'
                             'Categoría: ${student.categoryName ?? 'Sin categoría registrada'}',
                           ),
                           isThreeLine: true,
@@ -430,7 +432,7 @@ class _StudentsPageState extends State<StudentsPage> {
                                       _showHistory(student);
                                     }
                                   },
-                                  itemBuilder: (context) => const [
+                                  itemBuilder: (context) => [
                                     PopupMenuItem(
                                       value: 'edit',
                                       child: ListTile(
@@ -441,6 +443,7 @@ class _StudentsPageState extends State<StudentsPage> {
                                     ),
                                     PopupMenuItem(
                                       value: 'guardian',
+                                      enabled: !student.isWithdrawn,
                                       child: ListTile(
                                         leading: Icon(
                                           Icons.manage_accounts_outlined,
