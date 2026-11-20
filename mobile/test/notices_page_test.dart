@@ -8,7 +8,10 @@ import 'package:http/testing.dart';
 
 const _token = 'test-only-notice-token';
 const _id = '10000000-0000-4000-8000-000000000001';
-Map<String, Object?> _notice({String title = 'Actividad del sábado'}) => {
+Map<String, Object?> _notice({
+  String title = 'Actividad del sábado',
+  bool canWithdraw = false,
+}) => {
   'id': _id,
   'title': title,
   'body': 'Información de prueba sobre la actividad.',
@@ -18,6 +21,7 @@ Map<String, Object?> _notice({String title = 'Actividad del sábado'}) => {
   'author_name': 'Natalia Ferrada',
   'created_at': '2026-11-19T16:00:00Z',
   'created_at_display': '19/11/2026 13:00:00',
+  'can_withdraw': canWithdraw,
 };
 
 // Match Django's UTF-8 wire bytes, including titles and names with accents.
@@ -91,6 +95,7 @@ void main() {
       );
       expect(find.textContaining('19/11/2026 13:00:00'), findsWidgets);
       expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('withdraw-notice')), findsNothing);
       await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
@@ -252,6 +257,91 @@ void main() {
         find.text('Pulsa actualizar para volver a intentar.'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'Retirar pide confirmación y quita el aviso tras respuesta del servidor',
+    (tester) async {
+      var removed = false;
+      String? savedReason;
+      await _pump(tester, (request) async {
+        if (request.url.path.endsWith('/retirar/')) {
+          expect(request.method, 'POST');
+          savedReason = (jsonDecode(request.body) as Map)['reason'] as String;
+          removed = true;
+          return http.Response('', 204);
+        }
+        if (request.url.path.endsWith('/opciones/'))
+          return _json(_options(true));
+        if (request.url.path == '/api/avisos/$_id/')
+          return _json(_notice(canWithdraw: true));
+        return _json(_feed(removed ? [] : [_notice(canWithdraw: true)]));
+      });
+      await tester.tap(find.text('Actividad del sábado'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Destinatarios: General'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('withdraw-notice')));
+      await tester.pumpAndSettle();
+      expect(removed, isFalse);
+      await tester.enterText(
+        find.byKey(const ValueKey('notice-withdrawal-reason')),
+        'Publicación por error',
+      );
+      await tester.tap(find.byKey(const ValueKey('confirm-withdraw-notice')));
+      await tester.pumpAndSettle();
+      expect(removed, isTrue);
+      expect(savedReason, 'Publicación por error');
+      expect(find.text('Actividad del sábado'), findsNothing);
+      expect(find.text('Aviso retirado.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Cancelar el retiro no envía la solicitud ni cambia la bandeja', (
+    tester,
+  ) async {
+    var commands = 0;
+    await _pump(tester, (request) async {
+      if (request.method == 'POST') {
+        commands++;
+        return http.Response('', 204);
+      }
+      if (request.url.path.endsWith('/opciones/')) return _json(_options(true));
+      if (request.url.path == '/api/avisos/$_id/')
+        return _json(_notice(canWithdraw: true));
+      return _json(_feed([_notice(canWithdraw: true)]));
+    });
+    await tester.tap(find.text('Actividad del sábado'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('withdraw-notice')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(commands, 0);
+    expect(find.text('Actividad del sábado'), findsOneWidget);
+    expect(find.text('Aviso retirado.'), findsNothing);
+  });
+
+  testWidgets(
+    'Un retiro denegado por el servidor no se presenta como exitoso',
+    (tester) async {
+      await _pump(tester, (request) async {
+        if (request.url.path.endsWith('/retirar/'))
+          return _json({'detail': 'Denied'}, 403);
+        if (request.url.path.endsWith('/opciones/'))
+          return _json(_options(true));
+        if (request.url.path == '/api/avisos/$_id/')
+          return _json(_notice(canWithdraw: true));
+        return _json(_feed([_notice(canWithdraw: true)]));
+      });
+      await tester.tap(find.text('Actividad del sábado'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('withdraw-notice')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-withdraw-notice')));
+      await tester.pumpAndSettle();
+      expect(find.text('Aviso retirado.'), findsNothing);
+      expect(find.textContaining('Tu cuenta no tiene permiso'), findsOneWidget);
     },
   );
 }

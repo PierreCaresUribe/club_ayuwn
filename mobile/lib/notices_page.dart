@@ -15,6 +15,7 @@ typedef _Notice = ({
   String author,
   String date,
   String? body,
+  bool canWithdraw,
 });
 
 class _Failure implements Exception {
@@ -32,6 +33,7 @@ class _NoticeApi {
     String method,
     String path, [
     Map<String, Object>? data,
+    List<int> expected = const [200, 201],
   ]) async {
     final request = http.Request(method, apiUri(path))
       ..followRedirects = false
@@ -44,8 +46,9 @@ class _NoticeApi {
         .send(request)
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200 && response.statusCode != 201)
+    if (!expected.contains(response.statusCode))
       throw _Failure(response.statusCode);
+    if (response.statusCode == 204) return null;
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
@@ -76,6 +79,7 @@ _Notice _parseNotice(dynamic value) {
       author: author,
       date: date,
       body: body,
+      canWithdraw: value['can_withdraw'] == true,
     );
   }
   throw const FormatException();
@@ -218,7 +222,7 @@ class _NoticesPageState extends State<NoticesPage> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    await showDialog<void>(
+    final withdraw = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(notice.title),
@@ -228,7 +232,7 @@ class _NoticesPageState extends State<NoticesPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${notice.destination}\n${notice.author} · ${notice.date}',
+                'Destinatarios: ${notice.destination}\n${notice.author} · ${notice.date}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
@@ -237,6 +241,15 @@ class _NoticesPageState extends State<NoticesPage> {
           ),
         ),
         actions: [
+          if (notice.canWithdraw)
+            TextButton(
+              key: const ValueKey('withdraw-notice'),
+              onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              child: const Text('Retirar aviso'),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Cerrar'),
@@ -244,6 +257,87 @@ class _NoticesPageState extends State<NoticesPage> {
         ],
       ),
     );
+    if (withdraw == true && mounted) await _withdraw(notice);
+  }
+
+  Future<void> _withdraw(_Notice notice) async {
+    String draftReason = '';
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Retirar este aviso?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Dejará de mostrarse en la bandeja. Se conservará un registro de quién lo retiró y cuándo.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                key: const ValueKey('notice-withdrawal-reason'),
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo (opcional)',
+                  hintText: 'Por ejemplo, publicación por error.',
+                ),
+                onChanged: (value) => draftReason = value,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-withdraw-notice'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, draftReason.trim()),
+            child: const Text('Retirar aviso'),
+          ),
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    var completed = false;
+    try {
+      await _api.call(
+        'POST',
+        '/api/avisos/${notice.id}/retirar/',
+        {'reason': reason},
+        const [204],
+      );
+      completed = true;
+    } on Exception catch (error) {
+      _fail(error);
+      if (mounted &&
+          (error is TimeoutException ||
+              error is http.ClientException ||
+              (error is _Failure && error.status >= 500))) {
+        setState(
+          () => _error = 'No pudimos confirmar el retiro. Actualiza la bandeja antes de volver a intentarlo.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (completed && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Aviso retirado.')));
+      await _load(1);
+    }
   }
 
   Future<void> _compose() async {
@@ -343,7 +437,7 @@ class _NoticesPageState extends State<NoticesPage> {
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
-                              '${item.destination}\n${item.author} · ${item.date}',
+                              'Destinatarios: ${item.destination}\n${item.author} · ${item.date}',
                             ),
                           ),
                           trailing: const Icon(Icons.chevron_right),

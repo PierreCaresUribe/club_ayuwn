@@ -44,7 +44,16 @@ def readable_notices(user):
     return Notice.objects.filter(Q(scope=Notice.Scope.GENERAL) | Q(group_id__in=groups))
 
 
-def notice_data(notice):
+def require_current_teaching_assignment(actor, group_id):
+    assignments = list(TeachingAssignment.objects.select_for_update().filter(
+        teacher=actor, group_id=group_id, revoked_at__isnull=True,
+    ).order_by("pk"))
+    now = timezone.now()
+    if not any(item.starts_at <= now and (item.ends_at is None or item.ends_at > now) for item in assignments):
+        raise PermissionDenied("No tienes una asignación vigente para ese grupo.")
+
+
+def notice_data(notice, user):
     return {
         "id": str(notice.pk), "title": notice.title, "body": notice.body,
         "scope": notice.scope, "group_id": notice.group_id,
@@ -55,6 +64,10 @@ def notice_data(notice):
         ),
         "created_at": notice.created_at.isoformat(),
         "created_at_display": format_club_datetime(notice.created_at),
+        "can_withdraw": notice.withdrawn_at is None and (
+            user.role == UserRole.SUPER_ADMIN
+            or (user.role == UserRole.TEACHER and notice.author_id == user.pk)
+        ),
     }
 
 
@@ -99,11 +112,11 @@ class NoticeOptionsView(NoticeBaseView):
 
 class NoticeListView(NoticeBaseView):
     def get(self, request):
-        notices = readable_notices(request.user).select_related("author", "group").order_by("-created_at", "-pk")
+        notices = readable_notices(request.user).filter(withdrawn_at__isnull=True).select_related("author", "group").order_by("-created_at", "-pk")
         paginator = PageNumberPagination()
         paginator.page_size = 20
         page = paginator.paginate_queryset(notices, request, view=self)
-        return paginator.get_paginated_response([notice_data(notice) for notice in page])
+        return paginator.get_paginated_response([notice_data(notice, request.user) for notice in page])
 
     @transaction.atomic
     def post(self, request):
@@ -121,25 +134,49 @@ class NoticeListView(NoticeBaseView):
             if not TrainingGroup.objects.filter(pk=group_id).exists():
                 raise PermissionDenied("No tienes permiso para publicar en ese grupo.")
             if actor.role == UserRole.TEACHER:
-                assignments = list(TeachingAssignment.objects.select_for_update().filter(
-                    teacher=actor, group_id=group_id, revoked_at__isnull=True,
-                ).order_by("pk"))
-                now = timezone.now()
-                if not any(item.starts_at <= now and (item.ends_at is None or item.ends_at > now) for item in assignments):
-                    raise PermissionDenied("No tienes una asignación vigente para ese grupo.")
+                require_current_teaching_assignment(actor, group_id)
         # Revalidate permission even on retries after assignment revocation.
-        existing = Notice.objects.select_related("author", "group").filter(author=actor, request_id=data["request_id"]).first()
+        existing = Notice.objects.select_for_update(of=("self",)).select_related("author", "group").filter(author=actor, request_id=data["request_id"]).first()
         if existing:
+            if existing.withdrawn_at is not None:
+                raise NoticeConflict("Este aviso fue retirado y no se volverá a publicar.")
             if any(getattr(existing, field) != data.get(field) for field in ("scope", "group_id", "title", "body")):
                 raise NoticeConflict()
-            return Response(notice_data(existing))
+            return Response(notice_data(existing, actor))
         notice = Notice.objects.create(author=actor, **data)
-        return Response(notice_data(notice), status=201)
+        return Response(notice_data(notice, actor), status=201)
 
 
 class NoticeDetailView(NoticeBaseView):
     def get(self, request, notice_id):
-        notice = readable_notices(request.user).select_related("author", "group").filter(pk=notice_id).first()
+        notice = readable_notices(request.user).select_related("author", "group").filter(pk=notice_id, withdrawn_at__isnull=True).first()
         if notice is None:
             raise PermissionDenied("No tienes permiso para consultar este aviso.")
-        return Response(notice_data(notice))
+        return Response(notice_data(notice, request.user))
+
+
+class NoticeWithdrawalInput(StrictInputSerializer):
+    reason = serializers.CharField(required=False, default="", allow_blank=True, max_length=300)
+
+
+class NoticeWithdrawView(NoticeBaseView):
+    @transaction.atomic
+    def post(self, request, notice_id):
+        serializer = NoticeWithdrawalInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        actor = User.objects.select_for_update().filter(pk=request.user.pk, is_active=True).first()
+        if actor is None or actor.role not in (UserRole.SUPER_ADMIN, UserRole.TEACHER):
+            raise PermissionDenied("No tienes permiso para retirar avisos.")
+        notice = Notice.objects.select_for_update().filter(pk=notice_id).first()
+        if notice is None:
+            raise PermissionDenied("No tienes permiso para retirar este aviso.")
+        if actor.role == UserRole.TEACHER:
+            if notice.author_id != actor.pk:
+                raise PermissionDenied("Solo puedes retirar tus propios avisos.")
+            require_current_teaching_assignment(actor, notice.group_id)
+        if notice.withdrawn_at is None:
+            notice.withdrawn_at = timezone.now()
+            notice.withdrawn_by = actor
+            notice.withdrawal_reason = serializer.validated_data["reason"]
+            notice.save(update_fields=["withdrawn_at", "withdrawn_by", "withdrawal_reason"])
+        return Response(status=204)

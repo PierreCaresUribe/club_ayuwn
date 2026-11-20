@@ -166,8 +166,8 @@ Al cambiar grupo, tutela o asignación, cambia el acceso a los avisos de grupo.
 La publicación guarda autor y fecha del servidor, con un identificador de
 reintento único por autor. Repetir el mismo envío devuelve la publicación
 existente; cambiar su contenido produce conflicto. Dos solicitudes concurrentes
-no crean dos avisos. Este incremento conserva las publicaciones sin edición o
-borrado por API. La pantalla distingue fallo de carga, bandeja vacía y envío
+no crean dos avisos. Las publicaciones conservan su contenido original y no
+admiten edición ni borrado físico por API. La pantalla distingue fallo de carga, bandeja vacía y envío
 sin confirmación, y permite reintentar este último con la misma identidad.
 
 La etiqueta visible del autor es «Administración» para Súper Admin y el nombre
@@ -198,6 +198,36 @@ no modifica asistencias ni implementa el aviso de ausencia de HU08. Una
 comprobación posterior confirmó persistencia del aviso general y consulta de
 lista/detalle con `camila.solis`, cuya API deshabilita las opciones de publicación.
 Esa consulta de apoderada fue automatizada; no se presenta como prueba manual de
-Pierre. La apertura manual del detalle y la publicación docente siguen pendientes.
+Pierre. Después confirmó publicación docente y nombre completo visible; una
+consulta de solo lectura verificó que el aviso pertenece a Grupo Mañana.
 No generar una APK de distribución nueva sin
 que Pierre la solicite; continuar con flutter run en el emulador.
+
+## Retiro de avisos
+
+Se preparó `club.0007_notice_withdrawal` y el botón «Retirar aviso» del detalle.
+La docente puede retirar sus avisos mientras conserve asignación vigente al
+grupo; Administración puede retirar cualquiera. La interfaz usa el permiso
+calculado por Django y el servidor revalida autoría, rol, cuenta y asignación
+al ejecutar el comando. Una apoderada no puede retirar avisos.
+
+El retiro requiere confirmación y admite un motivo opcional de hasta 300
+caracteres. El aviso desaparece de lista y detalle para todos los perfiles,
+conservando contenido, autor y fecha originales, junto con quién lo retiró,
+cuándo y el motivo. Repetir la petición no cambia ese primer registro. Reintentar
+la publicación original no lo restaura. No se implementa restauración ni
+borrado físico; una política de eliminación definitiva sigue siendo un asunto
+de retención separado.
+
+La migración se probó en una rama temporal de Neon y conservó los dos avisos y
+nueve alumnas. El valor predeterminado de motivo se conserva también en SQL para
+admitir inserciones de la versión anterior durante el cambio de versión.
+Pasaron 203 pruebas de backend, incluidos permisos, restricciones de integridad,
+reintentos y concurrencia. Pierre ejecutó las 17 pruebas de widget desde
+PowerShell: `00:07 +17: All tests passed!`. Incluyen confirmación de retiro,
+cancelación sin solicitud y rechazo sin presentar éxito. Son pruebas con HTTP
+simulado; el despliegue y la prueba manual del retiro en Render siguen pendientes.
+
+Se muestra «Destinatarios: …» en lista y detalle. Una verificación de solo
+lectura confirmó que la publicación manual de Natalia pertenece a Grupo Mañana,
+aunque la bandeja combine avisos generales y de grupos.

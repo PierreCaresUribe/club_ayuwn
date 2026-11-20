@@ -144,6 +144,12 @@ class Notice(models.Model):
     title = models.CharField(max_length=120)
     body = models.TextField(max_length=2000)
     created_at = models.DateTimeField(auto_now_add=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True, editable=False)
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="notices_withdrawn", editable=False,
+    )
+    withdrawal_reason = models.CharField(max_length=300, blank=True, default="", db_default="", editable=False)
 
     class Meta:
         constraints = [
@@ -152,5 +158,14 @@ class Notice(models.Model):
                 condition=models.Q(scope="general", group__isnull=True)
                 | models.Q(scope="group", group__isnull=False),
                 name="club_notice_scope_group",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(withdrawn_at__isnull=True, withdrawn_by__isnull=True, withdrawal_reason="")
+                | models.Q(withdrawn_at__isnull=False, withdrawn_by__isnull=False),
+                name="club_notice_withdrawal_complete",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(withdrawn_at__isnull=True) | models.Q(withdrawn_at__gte=models.F("created_at")),
+                name="club_notice_withdrawal_order",
             ),
         ]
