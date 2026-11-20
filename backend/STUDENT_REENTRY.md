@@ -56,5 +56,16 @@ rollback y concurrencia. Pierre ejecutó las 36 pruebas de widget e informó
 `club.0011_student_reentry` se ensayó en una rama temporal de Neon. Conservó
 nueve fichas, matrículas, tutelas, categorías, auditorías y tres avisos. Se probó
 inserción/lectura de confirmación con el rol SQL operativo y luego rollback.
-La base de demostración no se modificó durante el ensayo. Este incremento aún
-no está desplegado y no cierra todos los pendientes de HU03.
+La base de demostración no se modificó durante el ensayo.
+
+Después del despliegue de `d4d3105`, Pierre registró el reingreso de Emilia y
+confirmó «Matrícula: Habilitada». Verificación posterior de solo lectura encontró
+la misma ficha y UUID, una matrícula nueva, la anterior finalizada, confirmación
+externa de Natalia registrada por `admin_demo` y una tutela nueva con consulta
+habilitada, sin pago ni justificación. La tutela antigua sigue revocada y se
+conservan las nueve alumnas.
+
+Pierre confirmó también que `camila.solis` vuelve a ver a Emilia junto con
+Antonia y Martina. No se atribuye a estas respuestas una revisión manual del
+historial ni una comprobación manual con docente. El reingreso queda verificado;
+HU03 conserva otros pendientes y no se declara cerrada en su totalidad.
