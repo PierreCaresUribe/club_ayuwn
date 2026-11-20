@@ -60,8 +60,12 @@ Pasaron 221 pruebas de backend en PostgreSQL temporal, incluidas 18 nuevas de
 categorías, validación de permisos y códigos, auditoría, rollback, reintentos
 antiguos y solicitudes simultáneas. La base local de la app permaneció igual.
 Pierre ejecutó las 23 pruebas de widget desde PowerShell y compartió el resultado
-`00:09 +23: All tests passed!`. La comprobación manual del incremento en Render
-sigue pendiente. No generar una APK de distribución sin petición de Pierre.
+`00:09 +23: All tests passed!`. Tras desplegar `b057059`, Pierre registró
+Intermedio para Emilia Rojas desde el emulador y confirmó el evento en historial.
+También observó que el registro inicial no permite volver a cambiar categoría;
+los cambios posteriores de HU05 siguen pendientes. Esta respuesta no confirma
+por sí sola el grupo conservado ni una nueva alta con categoría. No generar una
+APK de distribución sin petición de Pierre.
 
 La migración se ensayó en una rama temporal de Neon: conservó las nueve fichas
 y los tres avisos (incluidos los retirados), y dejó las categorías existentes
