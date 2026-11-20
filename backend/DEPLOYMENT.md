@@ -226,7 +226,17 @@ Pasaron 203 pruebas de backend, incluidos permisos, restricciones de integridad,
 reintentos y concurrencia. Pierre ejecutó las 17 pruebas de widget desde
 PowerShell: `00:07 +17: All tests passed!`. Incluyen confirmación de retiro,
 cancelación sin solicitud y rechazo sin presentar éxito. Son pruebas con HTTP
-simulado; el despliegue y la prueba manual del retiro en Render siguen pendientes.
+simulado. Después del despliegue de `34d8807`, una comprobación de solo lectura
+confirmó `club.0007_notice_withdrawal`, las nueve alumnas conservadas y los
+permisos de retiro en lista y detalle para administración, docente y apoderada.
+Esa comprobación no envió solicitudes de retiro.
+
+Pierre comprobó en el emulador que Natalia puede retirar su aviso y no el de
+Administración. Luego publicó otro aviso como Natalia y, con la cuenta
+administradora, pudo retirar tanto el aviso administrativo como el docente.
+Queda validado este incremento de consulta, publicación y retiro; FCM/push y
+urgencia siguen pendientes dentro de HU06. Esta confirmación no acredita una
+prueba manual de caducidad de asignaciones ni inspección del registro SQL.
 
 Se muestra «Destinatarios: …» en lista y detalle. Una verificación de solo
 lectura confirmó que la publicación manual de Natalia pertenece a Grupo Mañana,
