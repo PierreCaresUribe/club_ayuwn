@@ -8,6 +8,7 @@ import 'api_config.dart';
 import 'student_categories.dart';
 import 'request_id.dart';
 import 'student_withdrawal_dialog.dart';
+import 'student_reentry_page.dart';
 
 typedef _Group = ({int id, String name});
 
@@ -46,6 +47,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
   String? _enrollmentId;
   bool _isWithdrawn = false;
   bool _canWithdraw = false;
+  bool _canReenroll = false;
   Map<String, Object>? _pendingWithdrawal;
   bool get _canEdit =>
       !_busy && !_needsReload && !_isWithdrawn && _pendingWithdrawal == null;
@@ -237,6 +239,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
         _enrollmentId = enrollment is Map ? enrollment['id'] as String? : null;
         _isWithdrawn = body['is_withdrawn'] == true;
         _canWithdraw = body['can_withdraw_enrollment'] == true;
+        _canReenroll = body['can_reenroll'] == true;
         _pendingWithdrawal = null;
         _categories = categories;
         _loaded = true;
@@ -356,6 +359,29 @@ class _StudentEditPageState extends State<StudentEditPage> {
       }
       throw const FormatException();
     });
+  }
+
+  Future<void> _reenrollStudent() async {
+    if (_busy || !_canReenroll) return;
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudentReentryPage(
+          accessToken: widget.accessToken,
+          studentId: widget.studentId,
+          clientFactory: widget.clientFactory,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == 'expired') {
+      Navigator.pop(context, 'expired');
+      return;
+    }
+    if (result == 'reenrolled')
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Reingreso registrado.')));
+    await _run(_load);
   }
 
   Future<void> _withdrawStudent() async {
@@ -508,6 +534,15 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                         ? 'Retirar alumna'
                                         : 'Reintentar retiro pendiente',
                                   ),
+                                ),
+                              if (_canReenroll)
+                                FilledButton.icon(
+                                  key: const ValueKey('reenroll-student'),
+                                  onPressed: _busy ? null : _reenrollStudent,
+                                  icon: const Icon(
+                                    Icons.person_add_alt_outlined,
+                                  ),
+                                  label: const Text('Registrar reingreso'),
                                 ),
                               const SizedBox(height: 24),
                               TextFormField(

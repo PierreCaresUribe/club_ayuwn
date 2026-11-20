@@ -74,7 +74,8 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
             when (field == 'display_name' ||
                     field == 'group' ||
                     field == 'category' ||
-                    field == 'enrollment') &&
+                    field == 'enrollment' ||
+                    field == 'confirmation') &&
                 (before == null || before is String) &&
                 (after == null || after is String) =>
           (
@@ -277,6 +278,8 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                                   'display_name' => 'Nombre completo',
                                   'category' => 'Categoría deportiva',
                                   'enrollment' => 'Matrícula',
+                                  'confirmation' =>
+                                    'Confirmación docente externa',
                                   _ => 'Grupo',
                                 }, style: theme.textTheme.titleSmall),
                                 const SizedBox(height: 6),

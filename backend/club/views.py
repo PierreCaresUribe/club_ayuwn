@@ -131,6 +131,7 @@ class StudentDetailView(APIView):
             data["categories"] = category_options()
             data["can_assign_initial_category"] = student.category is None and not data["is_withdrawn"]
             data["can_withdraw_enrollment"] = data["current_enrollment"] is not None
+            data["can_reenroll"] = data["is_withdrawn"]
             data["groups"] = list(TrainingGroup.objects.order_by("name", "pk").values("id", "name"))
         return Response(data, headers={"Cache-Control": "no-store"})
 

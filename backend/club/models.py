@@ -74,6 +74,7 @@ class EnrollmentChange(models.Model):
         REGISTRATION = "registration", "Alta"
         INITIALIZATION = "initialization", "Inicialización del prototipo"
         WITHDRAWAL = "withdrawal", "Retiro"
+        REENTRY = "reentry", "Reingreso"
 
     enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="changes")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
@@ -89,14 +90,14 @@ class EnrollmentChange(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(origin__in=["registration", "withdrawal"], actor__isnull=False)
+                condition=models.Q(origin__in=["registration", "withdrawal", "reentry"], actor__isnull=False)
                 | models.Q(origin="initialization", actor__isnull=True),
                 name="club_enrollment_change_actor",
             ),
             models.UniqueConstraint(fields=["actor", "request_id"], condition=models.Q(request_id__isnull=False),
                                     name="club_unique_enrollment_command"),
             models.CheckConstraint(
-                condition=models.Q(origin="withdrawal", request_id__isnull=False, request_revision__isnull=False)
+                condition=models.Q(origin__in=["withdrawal", "reentry"], request_id__isnull=False, request_revision__isnull=False)
                 | models.Q(origin__in=["registration", "initialization"], request_id__isnull=True, request_revision__isnull=True),
                 name="club_enrollment_change_command",
             ),
@@ -105,6 +106,26 @@ class EnrollmentChange(models.Model):
                                    name="club_enrollment_change_before"),
             models.CheckConstraint(condition=models.Q(after_status__in=EnrollmentStatus.values),
                                    name="club_enrollment_change_after"),
+        ]
+
+
+class ReentryConfirmation(models.Model):
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.PROTECT, related_name="reentry_confirmation")
+    previous_enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="confirmed_reentries")
+    guardianship = models.OneToOneField("Guardianship", on_delete=models.PROTECT)
+    group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT)
+    category = models.CharField(max_length=11, choices=StudentCategory.choices)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="external_level_confirmations")
+    confirmation_date = models.DateField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_level_confirmations")
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    source = models.CharField(max_length=8, default="external", editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(category__in=StudentCategory.values), name="club_reentry_valid_category"),
+            models.CheckConstraint(condition=models.Q(source="external"), name="club_reentry_external_source"),
+            models.CheckConstraint(condition=~models.Q(enrollment=models.F("previous_enrollment")), name="club_reentry_new_enrollment"),
         ]
 
 

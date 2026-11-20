@@ -48,7 +48,7 @@ class StudentWithdrawalView(APIView):
             raise PermissionDenied("No tienes permiso para registrar el retiro.")
         previous = EnrollmentChange.objects.select_related("enrollment").filter(actor=actor, request_id=data["request_id"]).first()
         if previous:
-            if (previous.enrollment.student_id != student_id or previous.enrollment_id != data["enrollment_id"]
+            if (previous.origin != EnrollmentChange.Origin.WITHDRAWAL or previous.enrollment.student_id != student_id or previous.enrollment_id != data["enrollment_id"]
                     or previous.reason != data["reason"] or previous.request_revision != data["revision"]):
                 raise EnrollmentConflict("Este envío ya fue utilizado con otros datos.")
             return withdrawal_response(student_id, previous)

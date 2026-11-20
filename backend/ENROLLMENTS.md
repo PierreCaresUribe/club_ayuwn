@@ -8,8 +8,8 @@ que una misma persona haya sido registrada dos veces.
 `Enrollment` identifica un período con UUID, alumna, estado y fechas. La base
 rechaza dos matrículas no finalizadas de una misma alumna. Admite los estados
 confirmados habilitada/suspendida/finalizada y exige fechas coherentes; aún no
-hay comandos para suspender ni reincorporar. El retiro se describe abajo. No se
-suspende por deuda.
+hay comandos para suspender. El retiro se describe abajo y el reingreso en
+`STUDENT_REENTRY.md`. No se suspende por deuda.
 
 Las altas nuevas crean ficha, categoría inicial, tutela principal, matrícula
 habilitada, auditorías y recibo idempotente en la misma transacción. Un fallo
@@ -34,9 +34,9 @@ omitan el campo. El paso de datos no tiene reversión automática: no debe
 deshacerse borrando matrículas o identificadores permanentes.
 
 La migración inicial no desactiva cuentas ni revoca vínculos. Los filtros de
-consulta por docente/grupo y apoderada/tutela siguen vigentes. Suspensión y
-reingreso requieren sus propios controles y revalidación de tutelas; siguen
-pendientes. Este incremento no cierra todavía toda HU03.
+consulta por docente/grupo y apoderada/tutela siguen vigentes. El reingreso
+revalida tutelas y confirmación docente externa. La política de suspensión
+sigue pendiente. Este incremento no cierra todavía toda HU03.
 
 ## Verificación
 
@@ -77,7 +77,8 @@ Administración conserva ficha e historial en lectura; no puede editar nombre,
 grupo, categoría ni crear/reemplazar tutelas de una ficha retirada mediante los
 comandos actuales. Se usa acceso administrativo como control técnico mientras
 sigue pendiente el procedimiento formal de autorización de directiva y retención.
-No hay restauración automática de tutelas ni comando de reingreso todavía.
+No hay restauración automática de tutelas; el reingreso requiere el comando
+específico y la confirmación documentada en `STUDENT_REENTRY.md`.
 
 Flutter pide confirmación y motivo, muestra estado final y conserva la solicitud
 original para reintentar un resultado sin confirmación. No presenta un rechazo
