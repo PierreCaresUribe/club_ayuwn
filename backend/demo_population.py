@@ -153,6 +153,15 @@ class DemoPopulation:
             if not actor or actor["role"] != "super_admin" or not all(actor[k] for k in ("is_active", "is_staff", "is_superuser")):
                 raise DemoPopulationError("Falta el administrador autorizado de la demostración.")
             self.actor = actor["id"]
+            registrations = {}
+            for key, _, _, _ in STUDENTS:
+                previous = self.one("SELECT payload FROM club_studentregistration WHERE actor_id=%s AND request_id=%s",
+                                    [self.actor, request_id("student", key)])
+                registrations[key] = previous["payload"] if previous else None
+                if previous is None and self.state.get("initial_categories", {}).get(key) not in (
+                    "INICIO", "INTERMEDIO", "PREPARACION", "FEDERADA",
+                ):
+                    raise DemoPopulationError("Falta confirmar la categoría inicial de las nuevas alumnas ficticias; no se deducirá del grupo.")
             for person in PEOPLE:
                 row = self.person(person)  # Check every collision before mutation.
                 if row and row["is_active"] and person[0] not in self.state.get("people", {}):
@@ -190,9 +199,12 @@ class DemoPopulation:
                 self.save()
             students = {}
             for key, name, guardian, group in STUDENTS:
+                payload = registrations[key]
+                if payload is None:
+                    payload = {"display_name": name, "guardian_id": active[guardian],
+                               "group_id": groups[group], "category": self.state["initial_categories"][key]}
                 created = self.api.call("POST", "/api/alumnas/registro/", {
-                    "request_id": str(request_id("student", key)), "display_name": name,
-                    "guardian_id": active[guardian], "group_id": groups[group],
+                    "request_id": str(request_id("student", key)), **payload,
                 }, token=token, expected=(200, 201))
                 students[key] = created["id"]
             assignments = self.state.setdefault("assignments", {})

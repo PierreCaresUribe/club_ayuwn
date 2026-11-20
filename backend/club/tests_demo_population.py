@@ -32,7 +32,8 @@ class DemoPopulationTests(TransactionTestCase):
             role=UserRole.SUPER_ADMIN, is_staff=True, is_superuser=True)
         self.db = connect_database(config, autocommit=True)
         self.addCleanup(self.db.close)
-        self.state = {"dataset": DATASET}
+        # Explicit categories for isolated synthetic fixtures only; never backfill demo data by group.
+        self.state = {"dataset": DATASET, "initial_categories": {item[0]: "INICIO" for item in STUDENTS}}
         self.saved = None
         class InProcessAPI(DemoAPI):
             # Exercise real middleware, serializers, JWT authentication and

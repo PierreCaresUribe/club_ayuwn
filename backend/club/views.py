@@ -11,8 +11,10 @@ from rest_framework.views import APIView
 
 from accounts.models import UserRole
 from accounts.views import IsClubSuperAdmin
+from accounts.pending_registration_views import StrictInputSerializer
 
 from .models import Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
+from .student_categories import category_data, category_options
 
 
 def readable_students(user):
@@ -78,6 +80,7 @@ class StudentListView(APIView):
                 "id": student.pk,
                 "display_name": student.display_name,
                 "group_name": student.current_group.name if student.current_group else None,
+                **category_data(student),
             }
             for student in page
         ])
@@ -86,7 +89,7 @@ class StudentListView(APIView):
         return response
 
 
-class StudentEditSerializer(serializers.Serializer):
+class StudentEditSerializer(StrictInputSerializer):
     revision = serializers.IntegerField(min_value=0)
     display_name = serializers.CharField(max_length=150, required=False)
     group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
@@ -115,8 +118,11 @@ class StudentDetailView(APIView):
             "group_id": student.current_group_id,
             "group_name": student.current_group.name if student.current_group else None,
             "revision": student.revision,
+            **category_data(student),
         }
         if request.user.role == UserRole.SUPER_ADMIN:
+            data["categories"] = category_options()
+            data["can_assign_initial_category"] = student.category is None
             data["groups"] = list(TrainingGroup.objects.order_by("name", "pk").values("id", "name"))
         return Response(data, headers={"Cache-Control": "no-store"})
 

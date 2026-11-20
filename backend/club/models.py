@@ -9,9 +9,18 @@ class TrainingGroup(models.Model):
     name = models.CharField(max_length=120)
 
 
+class StudentCategory(models.TextChoices):
+    INICIO = "INICIO", "Inicio"
+    INTERMEDIO = "INTERMEDIO", "Intermedio"
+    PREPARACION = "PREPARACION", "Preparación"
+    FEDERADA = "FEDERADA", "Federada"
+
+
 class Student(models.Model):
     revision = models.PositiveIntegerField(default=0, editable=False)
     display_name = models.CharField(max_length=150)
+    # Existing records keep NULL until their initial level is explicitly recorded.
+    category = models.CharField(max_length=11, choices=StudentCategory.choices, null=True, blank=True)
     current_group = models.ForeignKey(
         TrainingGroup,
         on_delete=models.PROTECT,
@@ -19,6 +28,14 @@ class Student(models.Model):
         null=True,
         blank=True,
     )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(category__isnull=True) | models.Q(category__in=StudentCategory.values),
+                name="club_student_valid_category",
+            ),
+        ]
 
 
 class GuardianshipKind(models.TextChoices):

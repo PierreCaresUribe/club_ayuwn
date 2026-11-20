@@ -10,7 +10,12 @@ import 'student_history_page.dart';
 import 'student_registration_page.dart';
 import 'api_config.dart';
 
-typedef _Student = ({int id, String name, String? groupName});
+typedef _Student = ({
+  int id,
+  String name,
+  String? groupName,
+  String? categoryName,
+});
 
 class _RequestFailed implements Exception {
   const _RequestFailed(this.status, this.message);
@@ -180,7 +185,16 @@ class _StudentsPageState extends State<StudentsPage> {
             'group_name': final Object? groupName,
           }
               when groupName == null || groupName is String =>
-            (id: id, name: name, groupName: groupName as String?),
+            (
+              id: id,
+              name: name,
+              groupName: groupName as String?,
+              categoryName: switch (entry['category_name']) {
+                null => null,
+                final String name => name,
+                _ => throw const FormatException(),
+              },
+            ),
           _ => throw const FormatException(),
         },
     ];
@@ -398,9 +412,11 @@ class _StudentsPageState extends State<StudentsPage> {
                         child: ListTile(
                           leading: const Icon(Icons.person_outline),
                           title: Text(student.name),
-                          subtitle: student.groupName == null
-                              ? null
-                              : Text(student.groupName!),
+                          subtitle: Text(
+                            'Grupo: ${student.groupName ?? 'Sin grupo'}\n'
+                            'Categoría: ${student.categoryName ?? 'Sin categoría registrada'}',
+                          ),
+                          isThreeLine: true,
                           trailing: widget.canManageGuardianships
                               ? PopupMenuButton<String>(
                                   tooltip: 'Opciones de alumna',

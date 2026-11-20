@@ -33,6 +33,13 @@ def describe_changes(event):
             "before": group["before"]["name"] if group["before"] else None,
             "after": group["after"]["name"] if group["after"] else None,
         })
+    if "category" in event.changes:
+        category = event.changes["category"]
+        changes.append({
+            "field": "category",
+            "before": category["before"]["name"] if category["before"] else None,
+            "after": category["after"]["name"] if category["after"] else None,
+        })
     return changes
 
 

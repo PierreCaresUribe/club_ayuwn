@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'student_categories.dart';
 
 typedef _Choice = ({int id, String name});
 
@@ -20,10 +21,12 @@ class StudentRegistrationPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     this.initialGroupId,
+    this.clientFactory,
   });
 
   final String accessToken;
   final int? initialGroupId;
+  final http.Client Function()? clientFactory;
 
   @override
   State<StudentRegistrationPage> createState() =>
@@ -34,7 +37,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _guardianSearch = TextEditingController();
-  final _client = http.Client();
+  late final http.Client _client;
   late final String _requestId;
   bool _busy = false;
   bool _loaded = false;
@@ -42,12 +45,15 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
   Map<String, String> _fieldErrors = {};
   int? _group;
   int? _guardian;
+  String? _category;
+  List<StudentCategoryChoice> _categories = [];
   List<_Choice> _groups = [];
   List<_Choice> _guardians = [];
 
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     final random = Random.secure();
     final bytes = List.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 15) | 64;
@@ -175,13 +181,16 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
     if (body case {
       'groups': final List groups,
       'guardians': final List guardians,
+      'categories': final List categories,
     }) {
       final groupChoices = _choices(groups);
       final guardianChoices = _choices(guardians);
+      final categoryChoices = parseStudentCategories(categories);
       if (!mounted) return;
       setState(() {
         _groups = groupChoices;
         _guardians = guardianChoices;
+        _categories = categoryChoices;
         _group = _groups.any((group) => group.id == widget.initialGroupId)
             ? widget.initialGroupId
             : null;
@@ -196,10 +205,11 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
     if (!_form.currentState!.validate()) return;
     final group = _group;
     final guardian = _guardian;
-    if (group == null || guardian == null) {
+    final category = _category;
+    if (group == null || guardian == null || category == null) {
       setState(
         () => _error =
-            'Selecciona un grupo y un apoderado principal de las listas.',
+            'Selecciona categoría, grupo y apoderado principal de las listas.',
       );
       return;
     }
@@ -211,6 +221,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
           'display_name': _name.text.trim(),
           'group_id': group,
           'guardian_id': guardian,
+          'category': category,
         },
       );
       if (jsonDecode(response.body) case {'id': final int id} when id > 0) {
@@ -285,6 +296,32 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                     : null,
                               ),
                               const SizedBox(height: 16),
+                              DropdownButtonFormField<String>(
+                                key: const ValueKey('registration-category'),
+                                initialValue: _category,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Categoría deportiva inicial',
+                                  helperText:
+                                      'Es independiente del grupo de clases.',
+                                  errorText: _fieldErrors['category'],
+                                ),
+                                items: [
+                                  for (final category in _categories)
+                                    DropdownMenuItem(
+                                      value: category.code,
+                                      child: Text(category.name),
+                                    ),
+                                ],
+                                onChanged: _busy
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _category = value),
+                                validator: (value) => value == null
+                                    ? 'Selecciona una categoría.'
+                                    : null,
+                              ),
+                              const SizedBox(height: 16),
                               DropdownButtonFormField<int>(
                                 initialValue: _group,
                                 isExpanded: true,
@@ -311,6 +348,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                 ),
                               const SizedBox(height: 16),
                               DropdownMenu<int>(
+                                key: const ValueKey('registration-guardian'),
                                 controller: _guardianSearch,
                                 expandedInsets: EdgeInsets.zero,
                                 enabled: !_busy && _guardians.isNotEmpty,

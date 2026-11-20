@@ -66,7 +66,9 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
           'before': final Object? before,
           'after': final Object? after,
         }
-            when (field == 'display_name' || field == 'group') &&
+            when (field == 'display_name' ||
+                    field == 'group' ||
+                    field == 'category') &&
                 (before == null || before is String) &&
                 (after == null || after is String) =>
           (field: field, before: before as String?, after: after as String?),
@@ -202,7 +204,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                     const SizedBox(height: 8),
                   ],
                   const Text(
-                    'Cambios de nombre y grupo, del más reciente al más antiguo.',
+                    'Cambios de nombre, grupo y categoría, del más reciente al más antiguo.',
                   ),
                   if (_loaded && _timeZoneLabel != null) ...[
                     const SizedBox(height: 8),
@@ -235,7 +237,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                   if (_loaded) ...[
                     if (_events.isEmpty)
                       const Text(
-                        'Aún no hay cambios de nombre o grupo registrados.',
+                        'Aún no hay cambios de nombre, grupo o categoría registrados.',
                       )
                     else ...[
                       Text('$_total cambios registrados'),
@@ -260,12 +262,11 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                               ),
                               for (final change in event.changes) ...[
                                 const Divider(height: 24),
-                                Text(
-                                  change.field == 'display_name'
-                                      ? 'Nombre completo'
-                                      : 'Grupo',
-                                  style: theme.textTheme.titleSmall,
-                                ),
+                                Text(switch (change.field) {
+                                  'display_name' => 'Nombre completo',
+                                  'category' => 'Categoría deportiva',
+                                  _ => 'Grupo',
+                                }, style: theme.textTheme.titleSmall),
                                 const SizedBox(height: 6),
                                 Text(
                                   'Antes: ${_value(change, change.before)}',

@@ -241,3 +241,11 @@ prueba manual de caducidad de asignaciones ni inspección del registro SQL.
 Se muestra «Destinatarios: …» en lista y detalle. Una verificación de solo
 lectura confirmó que la publicación manual de Natalia pertenece a Grupo Mañana,
 aunque la bandeja combine avisos generales y de grupos.
+
+## Categoría inicial de alumnas
+
+El siguiente incremento de HU03 se describe en `STUDENT_CATEGORIES.md`.
+La migración `club.0008_student_category` conserva las fichas existentes sin
+asignarles un nivel supuesto. Desplegar backend y usar el formulario Flutter
+actualizado: las altas nuevas requieren una categoría del catálogo confirmado.
+Los ascensos y evaluaciones de HU05 siguen pendientes.

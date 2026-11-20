@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'student_categories.dart';
 
 typedef _Group = ({int id, String name});
 
@@ -19,10 +20,12 @@ class StudentEditPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.studentId,
+    this.clientFactory,
   });
 
   final String accessToken;
   final int studentId;
+  final http.Client Function()? clientFactory;
 
   @override
   State<StudentEditPage> createState() => _StudentEditPageState();
@@ -31,7 +34,10 @@ class StudentEditPage extends StatefulWidget {
 class _StudentEditPageState extends State<StudentEditPage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _client = http.Client();
+  late final http.Client _client;
+  List<StudentCategoryChoice> _categories = [];
+  String? _categoryName;
+  bool _canAssignCategory = false;
   List<_Group> _groups = [];
   int? _group;
   int? _revision;
@@ -45,6 +51,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     _run(_load);
   }
 
@@ -58,9 +65,15 @@ class _StudentEditPageState extends State<StudentEditPage> {
   Future<http.Response> _request(
     String method, {
     Map<String, Object>? body,
+    bool initialCategory = false,
   }) async {
     final request =
-        http.Request(method, apiUri('/api/alumnas/${widget.studentId}/'))
+        http.Request(
+            method,
+            apiUri(
+              '/api/alumnas/${widget.studentId}/${initialCategory ? 'categoria-inicial/' : ''}',
+            ),
+          )
           ..followRedirects = false
           ..headers['Authorization'] = 'Bearer ${widget.accessToken}';
     if (body != null) {
@@ -168,11 +181,21 @@ class _StudentEditPageState extends State<StudentEditPage> {
         throw const FormatException();
       }
       if (!mounted) return;
+      final categoryName = body['category_name'];
+      if (categoryName != null && categoryName is! String)
+        throw const FormatException();
+      final canAssign = body['can_assign_initial_category'] == true;
+      final categories = canAssign
+          ? parseStudentCategories(body['categories'])
+          : <StudentCategoryChoice>[];
       setState(() {
         _name.text = name;
         _group = groupId as int?;
         _groups = choices;
         _revision = revision;
+        _categoryName = categoryName as String?;
+        _canAssignCategory = canAssign;
+        _categories = categories;
         _loaded = true;
         _needsReload = false;
       });
@@ -202,6 +225,70 @@ class _StudentEditPageState extends State<StudentEditPage> {
       ),
     );
     if (confirmed == true && mounted) await _run(_load);
+  }
+
+  Future<void> _assignInitialCategory() async {
+    final revision = _revision;
+    if (_busy || _needsReload || !_canAssignCategory || revision == null)
+      return;
+    final category = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Registrar categoría inicial'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(
+              'Selecciona el nivel confirmado para la alumna. Su grupo de clases se conserva.',
+            ),
+          ),
+          for (final category in _categories)
+            SimpleDialogOption(
+              key: ValueKey('initial-category-${category.code}'),
+              onPressed: () => Navigator.pop(context, category.code),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(category.name),
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (category == null || !mounted) return;
+    await _run(() async {
+      final response = await _request(
+        'POST',
+        initialCategory: true,
+        body: {'revision': revision, 'category': category},
+      );
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data
+          case {
+            'id': final int id,
+            'revision': final int nextRevision,
+            'category': final String code,
+            'category_name': final String name,
+          }
+          when id == widget.studentId &&
+              code == category &&
+              nextRevision == revision + 1) {
+        if (!mounted) return;
+        setState(() {
+          _revision = nextRevision;
+          _categoryName = name;
+          _canAssignCategory = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Categoría inicial registrada.')),
+        );
+        return;
+      }
+      throw const FormatException();
+    });
   }
 
   Future<void> _save() async {
@@ -284,6 +371,25 @@ class _StudentEditPageState extends State<StudentEditPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              Text(
+                                'Categoría: ${_categoryName ?? 'Sin categoría registrada'}',
+                                key: const ValueKey('student-category'),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              if (_canAssignCategory)
+                                OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'assign-initial-category',
+                                  ),
+                                  onPressed: _busy || _needsReload
+                                      ? null
+                                      : _assignInitialCategory,
+                                  icon: const Icon(Icons.school_outlined),
+                                  label: const Text(
+                                    'Registrar categoría inicial',
+                                  ),
+                                ),
+                              const SizedBox(height: 16),
                               TextFormField(
                                 controller: _name,
                                 enabled: !_busy && !_needsReload,
