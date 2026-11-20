@@ -17,6 +17,11 @@ revierte todo. Repetir el envío no crea otra matrícula. El cliente no puede
 enviar estado, fechas, autor ni UUID permanente. La ficha muestra estado y fecha
 de inicio de la matrícula, calculada y formateada en el backend.
 
+El incremento de datos de ficha exige también nacimiento y teléfono al crear
+una alumna; domicilio y RUN son opcionales, con validación y revisión de posibles
+duplicados. Las fichas previas conservan sus datos faltantes sin inventarlos.
+Véase `STUDENT_IDENTITY.md` para la decisión de MVP y sus límites.
+
 `EnrollmentChange` guarda estado anterior/nuevo, instante efectivo, fecha de
 registro, motivo, origen y responsable. Las altas ordinarias requieren actor;
 las inicializaciones técnicas se identifican como sistema sin atribuirlas a

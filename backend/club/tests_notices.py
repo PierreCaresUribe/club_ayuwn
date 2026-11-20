@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import date, timedelta
 from threading import Barrier
 from uuid import uuid4
 
@@ -21,8 +21,8 @@ class NoticeFixtures:
         self.other = User.objects.create(username="valentina.munoz", role=UserRole.GUARDIAN, password="!")
         self.a = TrainingGroup.objects.create(name="Grupo Mañana")
         self.b = TrainingGroup.objects.create(name="Grupo Tarde")
-        self.student = Student.objects.create(display_name="Emilia Rojas Solís", current_group=self.a)
-        self.second = Student.objects.create(display_name="Sofía Pérez Muñoz", current_group=self.b)
+        self.student = Student.objects.create(display_name="Emilia Rojas Solís", current_group=self.a, birth_date=date(2014,6,10), contact_phone="+56900000000")
+        self.second = Student.objects.create(display_name="Sofía Pérez Muñoz", current_group=self.b, birth_date=date(2015,7,11), contact_phone="+56900000001")
         Enrollment.objects.bulk_create([Enrollment(student=self.student), Enrollment(student=self.second)])
         self.link = Guardianship.objects.create(student=self.student, guardian=self.guardian, kind="primary", can_view=True)
         Guardianship.objects.create(student=self.second, guardian=self.other, kind="primary", can_view=True)

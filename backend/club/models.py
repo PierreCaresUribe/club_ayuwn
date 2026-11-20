@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.postgres.functions import RandomUUID
 from django.db import models
 from django.utils import timezone
+from .identity_validation import name_key
 
 
 class TrainingGroup(models.Model):
@@ -21,6 +22,11 @@ class Student(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, db_default=RandomUUID(), unique=True, editable=False)
     revision = models.PositiveIntegerField(default=0, editable=False)
     display_name = models.CharField(max_length=150)
+    identity_name_key = models.CharField(max_length=450, default="", db_default="", editable=False, db_index=True)
+    birth_date = models.DateField(null=True, blank=True)
+    contact_phone = models.CharField(max_length=16, default="", db_default="", blank=True)
+    address = models.CharField(max_length=250, default="", db_default="", blank=True)
+    run = models.CharField(max_length=10, null=True, blank=True)
     # Existing records keep NULL until their initial level is explicitly recorded.
     category = models.CharField(max_length=11, choices=StudentCategory.choices, null=True, blank=True)
     current_group = models.ForeignKey(
@@ -33,11 +39,22 @@ class Student(models.Model):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["run"], condition=models.Q(run__isnull=False), name="club_student_run_unique"),
+            models.CheckConstraint(condition=models.Q(run__isnull=True) | models.Q(run__regex=r"^[1-9][0-9]{0,7}-[0-9K]$"),
+                                   name="club_student_run_canonical"),
             models.CheckConstraint(
                 condition=models.Q(category__isnull=True) | models.Q(category__in=StudentCategory.values),
                 name="club_student_valid_category",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is None or "display_name" in fields:
+            self.identity_name_key = name_key(self.display_name)
+            if fields is not None:
+                kwargs["update_fields"] = set(fields) | {"identity_name_key"}
+        return super().save(*args, **kwargs)
 
 
 class EnrollmentStatus(models.TextChoices):
@@ -86,6 +103,7 @@ class EnrollmentChange(models.Model):
     origin = models.CharField(max_length=14, choices=Origin.choices)
     request_id = models.UUIDField(null=True, editable=False)
     request_revision = models.PositiveIntegerField(null=True, editable=False)
+    command_digest = models.CharField(max_length=64, default="", db_default="", editable=False)
 
     class Meta:
         constraints = [
@@ -221,6 +239,7 @@ class StudentRegistration(models.Model):
     student = models.OneToOneField(Student, on_delete=models.PROTECT)
     request_id = models.UUIDField()
     payload = models.JSONField()
+    payload_digest = models.CharField(max_length=64, default="", db_default="", editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

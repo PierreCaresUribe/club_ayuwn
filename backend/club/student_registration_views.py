@@ -16,13 +16,16 @@ from .guardianship_views import lock_active_guardian, record_guardianship_creati
 from .models import Guardianship, GuardianshipKind, Student, StudentCategory, StudentRegistration, TrainingGroup
 from .student_categories import category_options, record_initial_category
 from .enrollments import create_initial_enrollment
+from .student_identity import (IdentityFieldsMixin, check_identity, command_digest, lock_identity_writes,
+                               profile_values, record_profile_changes)
+from django.utils import timezone
 
 
 class RegistrationConflict(APIException):
     status_code = status.HTTP_409_CONFLICT
 
 
-class StudentRegistrationSerializer(StrictInputSerializer):
+class StudentRegistrationSerializer(IdentityFieldsMixin, StrictInputSerializer):
     request_id = serializers.UUIDField()
     display_name = serializers.CharField(max_length=150)
     group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
@@ -40,6 +43,7 @@ class StudentRegistrationView(APIView):
         return Response(
             {
                 "categories": category_options(),
+                "today": timezone.localdate().isoformat(),
                 "groups": list(TrainingGroup.objects.order_by("name", "pk").values("id", "name")),
                 "guardians": [
                     {"id": user.pk, "name": user.get_full_name() or user.username}
@@ -57,9 +61,10 @@ class StudentRegistrationView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         request_id = data.pop("request_id")
+        lock_identity_writes()
 
         # La misma petición, incluso si llega en paralelo, crea una sola ficha.
-        actor = User.objects.select_for_update().filter(
+        actor = User.objects.select_for_update(no_key=True).filter(
             pk=request.user.pk, is_active=True, role=UserRole.SUPER_ADMIN,
         ).first()
         if actor is None:
@@ -68,7 +73,7 @@ class StudentRegistrationView(APIView):
             actor=actor, request_id=request_id
         ).first()
         if existing is not None:
-            if existing.payload != data:
+            if not (existing.payload == data or (existing.payload_digest and existing.payload_digest == command_digest(data))):
                 raise RegistrationConflict(
                     "Este envío ya registró una ficha con otros datos. Revisa la lista antes de crear otra."
                 )
@@ -76,12 +81,14 @@ class StudentRegistrationView(APIView):
 
         if "category" not in data:
             raise serializers.ValidationError({"category": "Selecciona la categoría inicial de la alumna."})
+        profile = profile_values(data)
+        reviewed = check_identity(data["display_name"], profile, review_reason=data.get("duplicate_review_reason", ""))
         guardian = lock_active_guardian(data["guardian_id"])
         group = get_object_or_404(
             TrainingGroup.objects.select_for_update(), pk=data["group_id"]
         )
         student = Student.objects.create(
-            display_name=data["display_name"], current_group=group, category=data["category"]
+            display_name=data["display_name"], current_group=group, category=data["category"], **profile
         )
         link = Guardianship.objects.create(
             student=student,
@@ -90,10 +97,14 @@ class StudentRegistrationView(APIView):
             can_view=True,
         )
         record_guardianship_creation(actor, link)
-        record_initial_category(actor, student)
+        changes = {}
+        record_profile_changes(changes, {}, profile, reviewed=reviewed, reason=data.get("duplicate_review_reason", ""))
+        record_initial_category(actor, student, changes)
         create_initial_enrollment(actor, student)
         StudentRegistration.objects.create(
-            actor=actor, student=student, request_id=request_id, payload=data
+            actor=actor, student=student, request_id=request_id,
+            payload={field: data[field] for field in ("display_name", "group_id", "guardian_id", "category")},
+            payload_digest=command_digest(data),
         )
         return Response(
             {"id": student.pk},

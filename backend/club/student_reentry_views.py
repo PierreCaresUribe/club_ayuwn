@@ -18,9 +18,11 @@ from .guardianship_views import lock_active_guardian, pending_guardianships, rec
 from .models import (Enrollment, EnrollmentChange, EnrollmentStatus, Guardianship, GuardianshipKind,
                      ReentryConfirmation, Student, StudentCategory, StudentChange, TeachingAssignment, TrainingGroup)
 from .student_categories import category_options
+from .student_identity import (IdentityFieldsMixin, PROFILE_FIELDS, check_identity, command_digest,
+                               lock_identity_writes, private_profile_data, profile_values, record_profile_changes)
 
 
-class StudentReentryInput(StrictInputSerializer):
+class StudentReentryInput(IdentityFieldsMixin, StrictInputSerializer):
     request_id = serializers.UUIDField()
     revision = serializers.IntegerField(min_value=0)
     previous_enrollment_id = serializers.UUIDField()
@@ -68,6 +70,7 @@ class StudentReentryView(APIView):
             if assignment.group_id not in item["group_ids"]:
                 item["group_ids"].append(assignment.group_id)
         return Response({"student_name": student.display_name, "revision": student.revision,
+                         **private_profile_data(student),
                          "previous_enrollment_id": str(last.pk), "today": timezone.localdate(now).isoformat(),
                          "groups": list(TrainingGroup.objects.order_by("name", "pk").values("id", "name")),
                          "categories": category_options(), "teachers": list(teachers.values()),
@@ -80,6 +83,7 @@ class StudentReentryView(APIView):
         serializer = StudentReentryInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        lock_identity_writes()
         actor = User.objects.select_for_update(no_key=True).filter(pk=request.user.pk, role=UserRole.SUPER_ADMIN, is_active=True).first()
         if actor is None:
             raise PermissionDenied("No tienes permiso para registrar el reingreso.")
@@ -87,6 +91,12 @@ class StudentReentryView(APIView):
         if previous:
             if previous.origin != EnrollmentChange.Origin.REENTRY or previous.enrollment.student_id != student_id:
                 raise EnrollmentConflict("Este envío ya fue utilizado con otros datos.")
+            if previous.command_digest:
+                if previous.command_digest != command_digest(data):
+                    raise EnrollmentConflict("Este envío ya fue utilizado con otros datos.")
+                return reentry_response(student_id, previous)
+            if any(field in data for field in (*PROFILE_FIELDS, "duplicate_review_reason")):
+                raise EnrollmentConflict("Revisa los datos del envío original antes de repetirlo.")
             confirmation = ReentryConfirmation.objects.select_related("guardianship").get(enrollment=previous.enrollment)
             if (previous.request_revision != data["revision"] or previous.reason != data["reason"]
                     or confirmation.previous_enrollment_id != data["previous_enrollment_id"]
@@ -116,7 +126,11 @@ class StudentReentryView(APIView):
             raise EnrollmentConflict("La matrícula anterior tiene una fecha de término incompatible.")
         if pending_guardianships(student, now).exists():
             raise EnrollmentConflict("Revisa las tutelas pendientes antes del reingreso; no se restaurarán automáticamente.")
+        profile = profile_values(data, student)
+        reviewed = check_identity(student.display_name, profile, exclude_id=student.pk, review_reason=data.get("duplicate_review_reason", ""))
         changes = {"enrollment": {"before": "Finalizada", "after": "Habilitada", "reason": data["reason"]}}
+        record_profile_changes(changes, {field: getattr(student, field) for field in PROFILE_FIELDS}, profile,
+                               reviewed=reviewed, reason=data.get("duplicate_review_reason", ""))
         if student.current_group_id != group.pk:
             changes["group"] = {"before": {"id": student.current_group_id, "name": student.current_group.name} if student.current_group else None,
                                 "after": {"id": group.pk, "name": group.name}}
@@ -126,7 +140,9 @@ class StudentReentryView(APIView):
         student.current_group = group
         student.category = data["category"]
         student.revision += 1
-        student.save(update_fields=["current_group", "category", "revision"])
+        for field, value in profile.items():
+            setattr(student, field, value)
+        student.save(update_fields=["current_group", "category", "revision", *PROFILE_FIELDS])
         enrollment = Enrollment.objects.create(student=student, starts_at=now)
         link = Guardianship.objects.create(student=student, guardian=guardian, kind=GuardianshipKind.PRIMARY, starts_at=now, can_view=True)
         record_guardianship_creation(actor, link)
@@ -134,7 +150,7 @@ class StudentReentryView(APIView):
             group=group, category=data["category"], confirmed_by=teacher, confirmation_date=data["confirmation_date"], recorded_by=actor)
         event = EnrollmentChange.objects.create(enrollment=enrollment, actor=actor, before_status=None,
             after_status=EnrollmentStatus.ENABLED, effective_at=now, reason=data["reason"], origin=EnrollmentChange.Origin.REENTRY,
-            request_id=data["request_id"], request_revision=data["revision"])
+            request_id=data["request_id"], request_revision=data["revision"], command_digest=command_digest(data))
         changes["confirmation"] = {"before": None,
             "after": f"{StudentCategory(data['category']).label} · {teacher.get_full_name() or teacher.username} · {data['confirmation_date']:%d/%m/%Y}",
             "reason": "Confirmación docente externa recibida y registrada por Administración"}

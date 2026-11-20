@@ -7,11 +7,14 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'student_categories.dart';
+import 'student_identity_fields.dart';
+import 'student_edit_page.dart';
 
 typedef _Choice = ({int id, String name});
 
 class _RequestFailed implements Exception {
-  const _RequestFailed(this.status, this.errors);
+  const _RequestFailed(this.status, this.errors, [this.details]);
+  final dynamic details;
   final int status;
   final Map<String, String> errors;
 }
@@ -37,6 +40,9 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _guardianSearch = TextEditingController();
+  final _identity = StudentIdentityControllers();
+  final _review = DuplicateReviewState();
+  DateTime? _today;
   late final http.Client _client;
   late final String _requestId;
   bool _busy = false;
@@ -62,11 +68,19 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
         .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
         .join();
     _guardianSearch.addListener(_onGuardianSearch);
+    for (final controller in [_name, ..._identity.all]) {
+      controller.addListener(_clearReview);
+    }
     _run(_loadOptions);
   }
 
   @override
   void dispose() {
+    for (final controller in [_name, ..._identity.all]) {
+      controller.removeListener(_clearReview);
+    }
+    _identity.dispose();
+    _review.reason.dispose();
     _name.dispose();
     _guardianSearch.removeListener(_onGuardianSearch);
     _guardianSearch.dispose();
@@ -82,6 +96,26 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
         )) {
       setState(() => _guardian = null);
     }
+  }
+
+  void _clearReview() {
+    if (_loaded && !_busy && _review.candidates.isNotEmpty)
+      setState(_review.clear);
+  }
+
+  Future<void> _openExisting(int id) async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudentEditPage(
+          accessToken: widget.accessToken,
+          studentId: id,
+          clientFactory: widget.clientFactory,
+        ),
+      ),
+    );
+    if (mounted)
+      Navigator.pop(context, result == 'expired' ? 'expired' : 'existing');
   }
 
   Future<http.Response> _request(
@@ -101,8 +135,10 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
         .timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final errors = <String, String>{};
+      dynamic details;
       if (response.statusCode == 400 || response.statusCode == 409) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
+        details = data;
         if (data is Map<String, dynamic>) {
           for (final entry in data.entries) {
             switch (entry.value) {
@@ -115,7 +151,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
           }
         }
       }
-      throw _RequestFailed(response.statusCode, errors);
+      throw _RequestFailed(response.statusCode, errors, details);
     }
     return response;
   }
@@ -137,6 +173,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
       }
       setState(() {
         _fieldErrors = failure.errors;
+        _review.read(failure.details);
         _error = switch (failure.status) {
           403 => 'Tu cuenta no tiene permiso para registrar alumnas.',
           400 => 'Revisa los campos indicados.',
@@ -191,6 +228,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
         _groups = groupChoices;
         _guardians = guardianChoices;
         _categories = categoryChoices;
+        _today = DateTime.tryParse(body['today'] as String? ?? '');
         _group = _groups.any((group) => group.id == widget.initialGroupId)
             ? widget.initialGroupId
             : null;
@@ -222,6 +260,8 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
           'group_id': group,
           'guardian_id': guardian,
           'category': category,
+          ..._identity.payload,
+          ..._review.payload,
         },
       );
       if (jsonDecode(response.body) case {'id': final int id} when id > 0) {
@@ -294,6 +334,19 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                     value == null || value.trim().isEmpty
                                     ? 'Escribe el nombre completo.'
                                     : null,
+                              ),
+                              const SizedBox(height: 16),
+                              StudentIdentityFields(
+                                values: _identity,
+                                enabled: !_busy,
+                                today: _today,
+                                errors: _fieldErrors,
+                              ),
+                              const SizedBox(height: 16),
+                              DuplicateReviewPanel(
+                                review: _review,
+                                enabled: !_busy,
+                                onOpen: _openExisting,
                               ),
                               const SizedBox(height: 16),
                               DropdownButtonFormField<String>(
@@ -381,7 +434,9 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                 onPressed:
                                     _busy ||
                                         _groups.isEmpty ||
-                                        _guardians.isEmpty
+                                        _guardians.isEmpty ||
+                                        (_review.candidates.isNotEmpty &&
+                                            !_review.canOverride)
                                     ? null
                                     : _save,
                                 child: const Text('Registrar alumna'),

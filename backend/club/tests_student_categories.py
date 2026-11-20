@@ -15,7 +15,8 @@ from .tests_notices import NoticeFixtures
 class CategoryFixtures(NoticeFixtures):
     def registration(self, **changes):
         return {"request_id": str(uuid4()), "display_name": "Julieta Fuentes Contreras",
-                "group_id": self.b.pk, "guardian_id": self.guardian.pk, "category": "PREPARACION", **changes}
+                "group_id": self.b.pk, "guardian_id": self.guardian.pk, "category": "PREPARACION",
+                "birth_date": "2014-06-10", "contact_phone": "+56900000000", **changes}
 
     def register(self, data=None, person=None):
         return self.client_for(person or self.root).post("/api/alumnas/registro/", data or self.registration(), format="json")
@@ -68,6 +69,7 @@ class StudentCategoryTests(CategoryFixtures, TestCase):
 
     def test_legacy_registration_retry_preserves_missing_category_and_existing_edits(self):
         data = self.registration(); data.pop("category")
+        data.pop("birth_date"); data.pop("contact_phone")
         payload = {key: value for key, value in data.items() if key != "request_id"}
         StudentRegistration.objects.create(actor=self.root, student=self.student, request_id=data["request_id"], payload=payload)
         self.assign("FEDERADA")

@@ -75,7 +75,8 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                     field == 'group' ||
                     field == 'category' ||
                     field == 'enrollment' ||
-                    field == 'confirmation') &&
+                    field == 'confirmation' ||
+                    field == 'profile') &&
                 (before == null || before is String) &&
                 (after == null || after is String) =>
           (
@@ -276,6 +277,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
                                 const Divider(height: 24),
                                 Text(switch (change.field) {
                                   'display_name' => 'Nombre completo',
+                                  'profile' => 'Datos de ficha',
                                   'category' => 'Categoría deportiva',
                                   'enrollment' => 'Matrícula',
                                   'confirmation' =>

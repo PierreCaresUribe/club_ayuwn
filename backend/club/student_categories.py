@@ -13,8 +13,8 @@ def category_data(student):
     }
 
 
-def record_initial_category(actor, student):
-    StudentChange.objects.create(actor=actor, student=student, changes={
+def record_initial_category(actor, student, extra_changes=None):
+    StudentChange.objects.create(actor=actor, student=student, changes={**(extra_changes or {}),
         "category": {"before": None, "after": {
             "code": student.category, "name": student.get_category_display(),
         }},

@@ -238,14 +238,17 @@ class _StudentsPageState extends State<StudentsPage> {
       Navigator.of(context).pop(true);
       return;
     }
-    if (result == 'created') {
+    if (result == 'created' || result == 'existing') {
       _search.clear();
       setState(() => _group = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Alumna, matrícula y apoderado principal registrados.'),
-        ),
-      );
+      if (result == 'created')
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Alumna, matrícula y apoderado principal registrados.',
+            ),
+          ),
+        );
     }
     _reload();
   }

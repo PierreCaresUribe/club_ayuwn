@@ -9,13 +9,15 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import UserRole
+from accounts.models import User, UserRole
 from accounts.views import IsClubSuperAdmin
 from accounts.pending_registration_views import StrictInputSerializer
 
 from .models import Enrollment, EnrollmentStatus, Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
 from .student_categories import category_data, category_options
 from .enrollments import enrollment_data, require_current_enrollment
+from .student_identity import (IdentityFieldsMixin, PROFILE_FIELDS, check_identity, lock_identity_writes,
+                               private_profile_data, profile_values, record_profile_changes)
 
 
 def readable_students(user):
@@ -93,7 +95,7 @@ class StudentListView(APIView):
         return response
 
 
-class StudentEditSerializer(StrictInputSerializer):
+class StudentEditSerializer(IdentityFieldsMixin, StrictInputSerializer):
     revision = serializers.IntegerField(min_value=0)
     display_name = serializers.CharField(max_length=150, required=False)
     group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
@@ -128,6 +130,7 @@ class StudentDetailView(APIView):
             **enrollment_data(student),
         }
         if request.user.role == UserRole.SUPER_ADMIN:
+            data.update(private_profile_data(student))
             data["categories"] = category_options()
             data["can_assign_initial_category"] = student.category is None and not data["is_withdrawn"]
             data["can_withdraw_enrollment"] = data["current_enrollment"] is not None
@@ -140,6 +143,10 @@ class StudentDetailView(APIView):
         serializer = StudentEditSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        lock_identity_writes()
+        actor = User.objects.select_for_update(no_key=True).filter(pk=request.user.pk, role=UserRole.SUPER_ADMIN, is_active=True).first()
+        if actor is None:
+            raise PermissionDenied("No tienes permiso para editar la ficha.")
         student = get_object_or_404(
             Student.objects.select_related("current_group").select_for_update(of=("self",)),
             pk=student_id,
@@ -149,11 +156,15 @@ class StudentDetailView(APIView):
             raise StudentEditConflict("La ficha cambió desde que la abriste. Actualiza antes de guardar.")
 
         name = data.get("display_name", student.display_name)
+        profile = profile_values(data, student)
+        reviewed = check_identity(name, profile, exclude_id=student.pk, review_reason=data.get("duplicate_review_reason", ""))
         group = (
             get_object_or_404(TrainingGroup, pk=data["group_id"])
             if "group_id" in data else student.current_group
         )
         changes = {}
+        record_profile_changes(changes, {field: getattr(student, field) for field in PROFILE_FIELDS}, profile,
+                               reviewed=reviewed, reason=data.get("duplicate_review_reason", ""))
         if name != student.display_name:
             changes["display_name"] = {"before": student.display_name, "after": name}
         if group != student.current_group:
@@ -168,9 +179,11 @@ class StudentDetailView(APIView):
             student.display_name = name
             student.current_group = group
             student.revision += 1
-            student.save(update_fields=["display_name", "current_group", "revision"])
+            for field, value in profile.items():
+                setattr(student, field, value)
+            student.save(update_fields=["display_name", "current_group", "revision", *PROFILE_FIELDS])
             StudentChange.objects.create(
-                actor=request.user, student=student, changes=changes
+                actor=actor, student=student, changes=changes
             )
         return Response(
             {"id": student.pk, "revision": student.revision},

@@ -13,6 +13,12 @@ Object _options() => {
   'revision': 1,
   'previous_enrollment_id': _old,
   'today': '2026-11-20',
+  'profile': {
+    'birth_date': '2014-06-10',
+    'contact_phone': '+56900000000',
+    'address': '',
+    'run': null,
+  },
   'groups': [
     {'id': 1, 'name': 'Grupo Mañana'},
   ],

@@ -44,6 +44,8 @@ def describe_changes(event):
         changes.append({"field": "enrollment", **event.changes["enrollment"]})
     if "confirmation" in event.changes:
         changes.append({"field": "confirmation", **event.changes["confirmation"]})
+    if "profile" in event.changes:
+        changes.append({"field": "profile", **event.changes["profile"]})
     return changes
 
 

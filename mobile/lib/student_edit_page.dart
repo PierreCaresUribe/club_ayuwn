@@ -9,11 +9,13 @@ import 'student_categories.dart';
 import 'request_id.dart';
 import 'student_withdrawal_dialog.dart';
 import 'student_reentry_page.dart';
+import 'student_identity_fields.dart';
 
 typedef _Group = ({int id, String name});
 
 class _RequestFailed implements Exception {
-  const _RequestFailed(this.status, this.errors);
+  const _RequestFailed(this.status, this.errors, [this.details]);
+  final dynamic details;
   final int status;
   final Map<String, String> errors;
 }
@@ -37,6 +39,9 @@ class StudentEditPage extends StatefulWidget {
 class _StudentEditPageState extends State<StudentEditPage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _identity = StudentIdentityControllers();
+  final _review = DuplicateReviewState();
+  DateTime? _today;
   late final http.Client _client;
   List<StudentCategoryChoice> _categories = [];
   String? _categoryName;
@@ -65,14 +70,27 @@ class _StudentEditPageState extends State<StudentEditPage> {
   void initState() {
     super.initState();
     _client = widget.clientFactory?.call() ?? http.Client();
+    for (final controller in [_name, ..._identity.all]) {
+      controller.addListener(_clearReview);
+    }
     _run(_load);
   }
 
   @override
   void dispose() {
+    for (final controller in [_name, ..._identity.all]) {
+      controller.removeListener(_clearReview);
+    }
+    _identity.dispose();
+    _review.reason.dispose();
     _name.dispose();
     _client.close();
     super.dispose();
+  }
+
+  void _clearReview() {
+    if (_loaded && !_busy && _review.candidates.isNotEmpty)
+      setState(_review.clear);
   }
 
   Future<http.Response> _request(
@@ -104,8 +122,10 @@ class _StudentEditPageState extends State<StudentEditPage> {
         .timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final errors = <String, String>{};
+      dynamic details;
       if (response.statusCode == 400 || response.statusCode == 409) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
+        details = data;
         if (data is Map<String, dynamic>) {
           for (final entry in data.entries) {
             switch (entry.value) {
@@ -118,7 +138,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
           }
         }
       }
-      throw _RequestFailed(response.statusCode, errors);
+      throw _RequestFailed(response.statusCode, errors, details);
     }
     return response;
   }
@@ -140,6 +160,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
       }
       setState(() {
         _fieldErrors = failure.errors;
+        _review.read(failure.details);
         if (failure.status == 400 ||
             failure.status == 403 ||
             failure.status == 409)
@@ -151,7 +172,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
           409 => failure.errors['detail'] ?? 'La ficha cambió desde que la abriste. Recárgala antes de guardar.',
           _ => 'No se pudo completar la operación.',
         };
-        if (failure.status == 409) _needsReload = true;
+        if (failure.status == 409 && _review.candidates.isEmpty)
+          _needsReload = true;
         if (failure.status == 403) {
           _forbidden = true;
           _loaded = false;
@@ -226,6 +248,9 @@ class _StudentEditPageState extends State<StudentEditPage> {
           : <StudentCategoryChoice>[];
       setState(() {
         _name.text = name;
+        _identity.load(body['profile']);
+        _today = DateTime.tryParse(body['today'] as String? ?? '');
+        _review.clear();
         _group = groupId as int?;
         _groups = choices;
         _revision = revision;
@@ -349,6 +374,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
           'display_name': _name.text.trim(),
           'group_id': group,
           'revision': revision,
+          ..._identity.payload,
+          ..._review.payload,
         },
       );
       if (jsonDecode(response.body)
@@ -561,6 +588,18 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                     : null,
                               ),
                               const SizedBox(height: 16),
+                              StudentIdentityFields(
+                                values: _identity,
+                                enabled: _canEdit,
+                                today: _today,
+                                errors: _fieldErrors,
+                              ),
+                              const SizedBox(height: 16),
+                              DuplicateReviewPanel(
+                                review: _review,
+                                enabled: _canEdit,
+                              ),
+                              const SizedBox(height: 16),
                               DropdownButtonFormField<int>(
                                 key: ValueKey(_revision),
                                 initialValue: _group,
@@ -589,7 +628,11 @@ class _StudentEditPageState extends State<StudentEditPage> {
                               ),
                               const SizedBox(height: 20),
                               FilledButton(
-                                onPressed: !_canEdit || _groups.isEmpty
+                                onPressed:
+                                    !_canEdit ||
+                                        _groups.isEmpty ||
+                                        (_review.candidates.isNotEmpty &&
+                                            !_review.canOverride)
                                     ? null
                                     : _save,
                                 child: const Text('Guardar cambios'),

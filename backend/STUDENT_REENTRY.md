@@ -12,6 +12,11 @@ ficha retirada. No preselecciona tutelas o confirmaciones anteriores.
 categoría confirmada, docente, fecha de confirmación, declaración de recepción y
 motivo. Ambos métodos son exclusivos de Administración activa.
 
+El incremento `STUDENT_IDENTITY.md` incorpora revisión de nacimiento, teléfono,
+domicilio y RUN en este formulario. Nacimiento y teléfono deben estar completos
+antes de crear la matrícula nueva; domicilio y RUN pueden omitirse. No se crea
+otra ficha para completar datos, y los posibles duplicados requieren revisión.
+
 La transacción bloquea y revalida la cuenta responsable, ficha, apoderado,
 grupo, docente y asignaciones. La ficha debe conservar su última matrícula
 finalizada y no tener otra pendiente/habilitada/suspendida. La docente indicada

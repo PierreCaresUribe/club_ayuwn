@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'request_id.dart';
 import 'student_categories.dart';
+import 'student_identity_fields.dart';
 
 typedef _Ref = ({int id, String name, List<int> groups});
 
 class _Failure implements Exception {
-  const _Failure(this.status, this.message);
+  const _Failure(this.status, this.message, [this.details]);
+  final dynamic details;
   final int status;
   final String message;
 }
@@ -34,6 +36,8 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
   final _form = GlobalKey<FormState>();
   final _reason = TextEditingController();
   final _guardianText = TextEditingController();
+  final _identity = StudentIdentityControllers();
+  final _review = DuplicateReviewState();
   late final http.Client _client;
   bool _busy = false, _loaded = false, _confirmed = false;
   String? _error, _name, _previousEnrollment, _category;
@@ -49,6 +53,9 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
     super.initState();
     _client = widget.clientFactory?.call() ?? http.Client();
     _guardianText.addListener(_checkGuardian);
+    for (final controller in _identity.all) {
+      controller.addListener(_clearReview);
+    }
     _run(_load);
   }
 
@@ -61,8 +68,18 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
     }
   }
 
+  void _clearReview() {
+    if (_loaded && !_busy && _pending == null && _review.candidates.isNotEmpty)
+      setState(_review.clear);
+  }
+
   @override
   void dispose() {
+    for (final controller in _identity.all) {
+      controller.removeListener(_clearReview);
+    }
+    _identity.dispose();
+    _review.reason.dispose();
     _client.close();
     _reason.dispose();
     _guardianText.removeListener(_checkGuardian);
@@ -88,8 +105,10 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       String message = 'No se pudo completar la operación.';
+      dynamic details;
       if (response.statusCode == 400 || response.statusCode == 409) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
+        details = body;
         if (body is Map && body.isNotEmpty) {
           final value = body.values.first;
           if (value is String) message = value;
@@ -97,7 +116,7 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
             message = value.first as String;
         }
       }
-      throw _Failure(response.statusCode, message);
+      throw _Failure(response.statusCode, message, details);
     }
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
@@ -117,9 +136,12 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
         return;
       }
       setState(() {
+        _review.read(error.details);
         if (error.status == 400 || error.status == 403 || error.status == 409)
           _pending = null;
-        if (error.status == 403 || error.status == 409) _loaded = false;
+        if (error.status == 403 ||
+            (error.status == 409 && _review.candidates.isEmpty))
+          _loaded = false;
         _error = error.status == 403
             ? 'Tu cuenta no tiene permiso para registrar reingresos.'
             : error.message;
@@ -177,6 +199,8 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
       if (!mounted) return;
       setState(() {
         _name = name;
+        _identity.load(data['profile']);
+        _review.clear();
         _revision = revision;
         _previousEnrollment = previous;
         _today = serverDate;
@@ -239,6 +263,8 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
             '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
         'confirmation_received': true,
         'reason': _reason.text.trim(),
+        ..._identity.payload,
+        ..._review.payload,
       });
     }
     await _run(() async {
@@ -303,6 +329,17 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
                             const SizedBox(height: 12),
                             const Text(
                               'Se conserva la ficha y se crea otra matrícula. Debes revisar nuevamente el apoderado y registrar la confirmación recibida de la docente.',
+                            ),
+                            const SizedBox(height: 20),
+                            StudentIdentityFields(
+                              values: _identity,
+                              enabled: _editable,
+                              today: _today,
+                            ),
+                            const SizedBox(height: 16),
+                            DuplicateReviewPanel(
+                              review: _review,
+                              enabled: _editable,
                             ),
                             const SizedBox(height: 20),
                             DropdownMenu<int>(
@@ -446,7 +483,12 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
                             const SizedBox(height: 20),
                             FilledButton(
                               key: const ValueKey('confirm-reentry'),
-                              onPressed: _busy ? null : _save,
+                              onPressed:
+                                  _busy ||
+                                      (_review.candidates.isNotEmpty &&
+                                          !_review.canOverride)
+                                  ? null
+                                  : _save,
                               child: Text(
                                 _pending == null
                                     ? 'Registrar reingreso'

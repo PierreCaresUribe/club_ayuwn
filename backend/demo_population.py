@@ -162,6 +162,8 @@ class DemoPopulation:
                     "INICIO", "INTERMEDIO", "PREPARACION", "FEDERADA",
                 ):
                     raise DemoPopulationError("Falta confirmar la categoría inicial de las nuevas alumnas ficticias; no se deducirá del grupo.")
+                if previous is None and not all(self.state.get("student_profiles", {}).get(key, {}).get(field) for field in ("birth_date", "contact_phone")):
+                    raise DemoPopulationError("Faltan nacimiento y contacto explícitos para las nuevas alumnas ficticias.")
             for person in PEOPLE:
                 row = self.person(person)  # Check every collision before mutation.
                 if row and row["is_active"] and person[0] not in self.state.get("people", {}):
@@ -202,7 +204,8 @@ class DemoPopulation:
                 payload = registrations[key]
                 if payload is None:
                     payload = {"display_name": name, "guardian_id": active[guardian],
-                               "group_id": groups[group], "category": self.state["initial_categories"][key]}
+                               "group_id": groups[group], "category": self.state["initial_categories"][key],
+                               **self.state["student_profiles"][key]}
                 created = self.api.call("POST", "/api/alumnas/registro/", {
                     "request_id": str(request_id("student", key)), **payload,
                 }, token=token, expected=(200, 201))

@@ -43,6 +43,13 @@ Object _ficha({
   'last_enrollment': lastEnrollment,
   'is_withdrawn': isWithdrawn,
   'can_withdraw_enrollment': canWithdraw,
+  'today': '2026-11-20',
+  'profile': {
+    'birth_date': '2014-06-10',
+    'contact_phone': '+56900000000',
+    'address': '',
+    'run': null,
+  },
 };
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
@@ -412,6 +419,7 @@ void main() {
             return _json({
               'groups': _groups,
               'categories': _categories,
+              'today': '2026-11-20',
               'guardians': [
                 {'id': 7, 'name': 'Camila Solís Leiva'},
               ],
@@ -428,6 +436,15 @@ void main() {
       'Julieta Fuentes Contreras',
     );
     final guardian = find.byKey(const ValueKey('registration-guardian'));
+    for (final entry in {
+      'student-birth-date': '2014-06-10',
+      'student-contact-phone': '+56900000000',
+    }.entries) {
+      final field = find.byKey(ValueKey(entry.key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, entry.value);
+    }
+    await tester.ensureVisible(guardian);
     await tester.tap(
       find.descendant(of: guardian, matching: find.byType(TextField)),
     );
@@ -448,11 +465,21 @@ void main() {
       expect(data['guardian_id'], 7);
       expect(data['display_name'], 'Julieta Fuentes Contreras');
       expect(data['request_id'], isA<String>());
+      expect(data['birth_date'], '2014-06-10');
+      expect(data['contact_phone'], '+56900000000');
+      expect(data['address'], '');
+      expect(data['run'], '');
     });
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('registration-category')),
+    );
     await tester.tap(find.byKey(const ValueKey('registration-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Preparación').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Registrar alumna'),
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Registrar alumna'));
     await tester.pumpAndSettle();
     expect(writes, 1);
@@ -463,6 +490,9 @@ void main() {
   ) async {
     var writes = 0;
     await registrationForm(tester, (_) => writes++);
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Registrar alumna'),
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Registrar alumna'));
     await tester.pumpAndSettle();
     expect(writes, 0);
