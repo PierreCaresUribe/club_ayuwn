@@ -81,8 +81,15 @@ Se comprobaron las escrituras del rol operativo y restricciones, con rollback
 de los datos de prueba; producción quedó igual durante el ensayo.
 
 La app y la suite de 54 pruebas de widget compilan. Pierre ejecutó la suite
-nativa e informó «54 all tests passed». Las pruebas manuales del bloque
-desplegado están pendientes. No se generó APK.
+nativa e informó «54 all tests passed». No se generó APK.
+
+Tras desplegar `b3c57f2`, la comprobación SQL de solo lectura confirmó la
+migración, privilegios operativos y conservación de las nueve alumnas y sus
+relaciones. El endpoint HTTPS de salud respondió correctamente. Pierre confirmó
+los cuatro pasos manuales: creación y cancelación por `admin_demo`, consulta de
+la clase cancelada y aviso urgente firmado «Administración» por `camila.solis`,
+sin controles de creación/cancelación para la apoderada. Esta evidencia manual
+no incluye una nueva comprobación móvil con docente ni un registro de asistencia.
 
 **Asistencia todavía no tiene endpoints de registro o corrección.** Se preparó
 el indicador interno `attendance_confirmed_at` y el bloqueo de clase que deberá

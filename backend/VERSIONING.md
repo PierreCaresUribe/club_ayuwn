@@ -20,7 +20,7 @@ No mover una etiqueta ya publicada a otro commit: crear otra versión con un
 nombre diferente. Los commits intermedios siguen disponibles aunque no tengan
 etiqueta propia. No hace falta crear otra copia del repositorio por versión.
 
-## Punto actual: mvp-fichas-grupos-verificado-v1
+## Punto anterior: mvp-fichas-grupos-verificado-v1
 
 Identifica el código desplegado y comprobado en `25b95a0`, junto con la
 documentación posterior de su comprobación. Incluye fichas, matrículas,
@@ -40,6 +40,25 @@ Para publicar este punto desde la raíz del repositorio:
 ```powershell
 git push origin main
 git push origin mvp-fichas-grupos-verificado-v1
+```
+
+## Punto actual: mvp-entrenamientos-verificado-v1
+
+Conserva el código desplegado en `b3c57f2` y la documentación de su prueba manual.
+Incluye creación y consulta autorizadas de entrenamientos, cancelación con
+motivo y aviso urgente persistente para apoderados destinatarios. Conserva
+también las funciones del punto anterior.
+
+Evidencia: 63 pruebas enfocadas de backend, 54 pruebas de widget informadas por
+Pierre, ensayo de migración `club.0014_training_sessions`, verificación SQL y
+salud HTTPS tras despliegue, y cuatro pasos manuales con Súper Admin y apoderada.
+No implica que asistencia o push estén implementados.
+
+Publicar este punto:
+
+```powershell
+git push origin main
+git push origin mvp-entrenamientos-verificado-v1
 ```
 
 ## Recuperación segura
