@@ -11,6 +11,7 @@ import 'student_group_periods_page.dart';
 import 'student_registration_page.dart';
 import 'api_config.dart';
 import 'evaluations_page.dart';
+import 'category_progress_page.dart';
 
 typedef _Student = ({
   int id,
@@ -339,6 +340,23 @@ class _StudentsPageState extends State<StudentsPage> {
     if (mounted && expired == true) Navigator.of(context).pop(true);
   }
 
+  Future<void> _showCategoryProgress(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CategoryProgressPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (expired == true) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    _reload(page: _page);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -452,7 +470,9 @@ class _StudentsPageState extends State<StudentsPage> {
                             tooltip: 'Opciones de alumna',
                             enabled: !_busy,
                             onSelected: (action) {
-                              if (action == 'evaluations') {
+                              if (action == 'category-progress') {
+                                _showCategoryProgress(student);
+                              } else if (action == 'evaluations') {
                                 _showEvaluations(student);
                               } else if (action == 'edit') {
                                 _editStudent(student);
@@ -465,6 +485,14 @@ class _StudentsPageState extends State<StudentsPage> {
                               }
                             },
                             itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'category-progress',
+                                child: ListTile(
+                                  leading: Icon(Icons.trending_up),
+                                  title: Text('Categoría e historial'),
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
                               const PopupMenuItem(
                                 value: 'evaluations',
                                 child: ListTile(

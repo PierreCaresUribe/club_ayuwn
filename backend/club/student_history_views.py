@@ -40,6 +40,7 @@ def describe_changes(event):
             "field": "category",
             "before": category["before"]["name"] if category["before"] else None,
             "after": category["after"]["name"] if category["after"] else None,
+            **({"reason": category["reason"]} if "reason" in category else {}),
         })
     if "enrollment" in event.changes:
         changes.append({"field": "enrollment", **event.changes["enrollment"]})
