@@ -385,7 +385,8 @@ class TrainingSessionCommand(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     request_id = models.UUIDField()
     session = models.ForeignKey(TrainingSession, on_delete=models.PROTECT, related_name="commands")
-    action = models.CharField(max_length=9, choices=[("created", "Creación"), ("cancelled", "Cancelación")])
+    action = models.CharField(max_length=9, choices=[("created", "Creación"), ("cancelled", "Cancelación"),
+        ("confirmed", "Confirmación de asistencia"), ("corrected", "Corrección de asistencia")])
     payload_digest = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -400,3 +401,60 @@ class CancellationRecipient(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["notice", "guardian", "student"], name="club_cancellation_unique_recipient")]
+
+
+class AttendanceStatus(models.TextChoices):
+    PRESENT = "present", "Presente"
+    ABSENT = "absent", "Ausente"
+
+
+class AttendanceSubmission(models.Model):
+    session = models.OneToOneField(TrainingSession, primary_key=True, on_delete=models.PROTECT, related_name="attendance_submission")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    confirmed_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    roster_digest = models.CharField(max_length=64)
+
+
+class AttendanceRecord(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    submission = models.ForeignKey(AttendanceSubmission, on_delete=models.PROTECT, related_name="records")
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="attendance_records")
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT)
+    group_period = models.ForeignKey(StudentGroupPeriod, on_delete=models.PROTECT)
+    status = models.CharField(max_length=7, choices=AttendanceStatus.choices)
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField()
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    @property
+    def justification_applicable(self):
+        # Future HU08 links must use this current state; history is never deleted.
+        return self.status == AttendanceStatus.ABSENT
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["submission", "student"], name="club_one_attendance_per_student_session"),
+            models.CheckConstraint(condition=models.Q(status__in=AttendanceStatus.values), name="club_attendance_valid_status"),
+        ]
+
+
+class AttendanceChange(models.Model):
+    record = models.ForeignKey(AttendanceRecord, on_delete=models.PROTECT, related_name="changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    before_status = models.CharField(max_length=7, choices=AttendanceStatus.choices, null=True)
+    after_status = models.CharField(max_length=7, choices=AttendanceStatus.choices)
+    action = models.CharField(max_length=9, choices=[("confirmed", "Confirmación"), ("corrected", "Corrección")])
+    reason = models.CharField(max_length=300)
+    effective_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(after_status__in=AttendanceStatus.values), name="club_attendance_change_status"),
+            models.CheckConstraint(condition=models.Q(action="confirmed", before_status__isnull=True)
+                | (models.Q(action="corrected", before_status__in=AttendanceStatus.values)
+                   & ~models.Q(before_status=models.F("after_status"))), name="club_attendance_change_transition"),
+            models.CheckConstraint(condition=~models.Q(reason=""), name="club_attendance_change_reason"),
+        ]

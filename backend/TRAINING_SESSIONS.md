@@ -91,9 +91,9 @@ la clase cancelada y aviso urgente firmado «Administración» por `camila.solis
 sin controles de creación/cancelación para la apoderada. Esta evidencia manual
 no incluye una nueva comprobación móvil con docente ni un registro de asistencia.
 
-**Asistencia todavía no tiene endpoints de registro o corrección.** Se preparó
-el indicador interno `attendance_confirmed_at` y el bloqueo de clase que deberá
-usar ese escritor. La prueba de concurrencia verifica ese protocolo con una
-confirmación interna controlada, no un flujo móvil de asistencia ya implementado.
-El próximo bloque deberá integrar lista completa, omisiones, ventanas y marcas
-reales con este mismo control antes de declarar cerrada HU04.
+El bloque posterior `ATTENDANCE.md` integra registro íntegro, corrección con
+CA04.12 e historial autorizado con el indicador `attendance_confirmed_at` y el
+mismo bloqueo de clase. La prueba original de este bloque solo verificaba el
+protocolo con una confirmación interna; las pruebas posteriores de asistencia
+ejercitan también los endpoints de registro y corrección. No se declara cerrada
+HU04 únicamente por esa integración.

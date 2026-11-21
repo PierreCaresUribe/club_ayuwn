@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'request_id.dart';
+import 'attendance_page.dart';
 
 typedef _Group = ({int id, String name});
 typedef _Call = Future<Map<String, dynamic>> Function(
@@ -232,6 +233,25 @@ class _TrainingSessionsPageState extends State<TrainingSessionsPage> {
     await _load(1);
   }
 
+  Future<void> _attendance(Map<String, dynamic> row) async {
+    final expired = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AttendancePage(
+          accessToken: widget.accessToken,
+          sessionId: row['id'],
+          clientFactory: widget.clientFactory,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (expired == true) {
+      Navigator.pop(context, true);
+      return;
+    }
+    await _load(_page);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Entrenamientos')),
@@ -341,6 +361,13 @@ class _TrainingSessionsPageState extends State<TrainingSessionsPage> {
                           const Text('Asistencia confirmada')
                         else
                           const Text('Programado'),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          key: ValueKey('training-attendance-${row['id']}'),
+                          onPressed: _busy ? null : () => _attendance(row),
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: const Text('Asistencia'),
+                        ),
                         if (row['can_cancel'] == true) ...[
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
