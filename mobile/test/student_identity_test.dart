@@ -73,7 +73,7 @@ Future<void> _open(
   );
   if (complete) {
     await _enter(tester, 'student-birth-date', '2014-06-10');
-    await _enter(tester, 'student-contact-phone', '+56900000000');
+    await _enter(tester, 'student-contact-phone', '00000000');
   }
   await _tap(tester, find.byKey(const ValueKey('registration-category')));
   await _tap(tester, find.text('Inicio').last);
@@ -132,6 +132,7 @@ void main() {
   ) async {
     final payloads = <Map<String, dynamic>>[];
     await _open(tester, (request) async {
+      expect(jsonDecode(request.body)['contact_phone'], '+56900000000');
       payloads.add(jsonDecode(request.body) as Map<String, dynamic>);
       return payloads.length == 1
           ? _json(_duplicate(), 409)

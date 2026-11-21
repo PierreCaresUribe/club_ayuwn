@@ -16,13 +16,19 @@ class StudentIdentityControllers {
     }.entries) {
       final value = map[entry.value];
       if (value != null && value is! String) throw const FormatException();
-      entry.key.text = value as String? ?? '';
+      final text = value as String? ?? '';
+      entry.key.text = entry.key == phone && text.startsWith('+569')
+          ? text.substring(4).trimLeft()
+          : text;
     }
   }
 
   Map<String, Object> get payload => {
     'birth_date': birth.text.trim(),
-    'contact_phone': phone.text.trim(),
+    'contact_phone':
+        phone.text.trim().isEmpty || phone.text.trim().startsWith('+')
+        ? phone.text.trim()
+        : '+569${phone.text.trim()}',
     'address': address.text.trim(),
     'run': run.text.trim(),
   };
@@ -99,21 +105,34 @@ class StudentIdentityFields extends StatelessWidget {
         validator: _birthError,
       ),
       const SizedBox(height: 16),
-      TextFormField(
-        key: const ValueKey('student-contact-phone'),
-        controller: values.phone,
-        enabled: enabled,
-        keyboardType: TextInputType.phone,
-        maxLength: 64,
-        decoration: InputDecoration(
-          labelText: 'Teléfono de contacto',
-          hintText: '+56 9 ...',
-          counterText: '',
-          errorText: errors['contact_phone'],
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: values.phone,
+        builder: (context, value, child) => TextFormField(
+          key: const ValueKey('student-contact-phone'),
+          controller: values.phone,
+          enabled: enabled,
+          keyboardType: TextInputType.phone,
+          maxLength: 64,
+          decoration: InputDecoration(
+            labelText: 'Teléfono de contacto',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            prefixText: value.text.trimLeft().startsWith('+') ? null : '+56 9 ',
+            hintText: '1234 5678',
+            helperText: 'Otro prefijo: escribe el número completo con +.',
+            counterText: '',
+            errorText: errors['contact_phone'],
+          ),
+          validator: (value) {
+            final text = value?.trim() ?? '';
+            if (text.isEmpty) return 'Registra un teléfono de contacto.';
+            if (!text.startsWith('+') &&
+                !RegExp(r'^[0-9]{8}$')
+                    .hasMatch(text.replaceAll(RegExp(r'[ ()-]'), ''))) {
+              return 'Escribe los 8 dígitos restantes del celular.';
+            }
+            return null;
+          },
         ),
-        validator: (value) => value == null || value.trim().isEmpty
-            ? 'Registra un teléfono de contacto.'
-            : null,
       ),
       const SizedBox(height: 16),
       TextFormField(

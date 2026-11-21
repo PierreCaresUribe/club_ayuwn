@@ -16,6 +16,9 @@ este documento no sustituye el CA03.8 de retiro ni modifica los informes 1/2.
 - Alta: nombre con al menos dos componentes, fecha válida no futura y teléfono
   con 7–15 dígitos; admite prefijo `+` y elimina separadores de presentación.
   El formato no verifica titularidad, existencia del número ni edad deportiva.
+  Flutter muestra `+56 9` automáticamente y pide los ocho dígitos restantes;
+  conserva el número completo al guardar y permite otro prefijo mediante un
+  número completo con `+`. Al abrir un celular guardado no duplica el prefijo.
 - RUN: omitir, vacío o `null` significa sin registrar. Si se proporciona,
   valida formato y DV módulo 11, acepta puntos, guion o forma compacta y guarda
   `cuerpo-DV` con K mayúscula. La base exige formato canónico y unicidad entre
@@ -68,6 +71,12 @@ La aplicación y la suite de 40 pruebas de widget compilan. Pierre ejecutó la
 suite nativa e informó «40 all tests passed». La comprobación manual de esta
 nueva funcionalidad está pendiente. No se generó APK de distribución ni se
 desplegó este cambio durante su preparación.
+
+Tras desplegar `a3acaf5`, se verificó la migración y conservación de las nueve
+fichas en Neon mediante SQL de solo lectura. Pierre confirmó que Emilia guarda
+nacimiento y teléfono, permite omitir domicilio/RUN y conserva los datos al
+reabrir. El ajuste posterior del prefijo móvil compila junto con la suite;
+esta compilación no se contabiliza como otra ejecución nativa de las 40 pruebas.
 
 Referencias del cálculo del DV: [SII, formato de envío electrónico](https://www.sii.cl/ccp/formato_envio_cp_electronico.pdf)
 y [Mineduc, PAES M2 de invierno 2026](https://acceso.mineduc.cl/wp-content/uploads/2025/06/PAES-INVIERNO-M2.pdf).

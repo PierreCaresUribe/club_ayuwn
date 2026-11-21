@@ -142,6 +142,7 @@ void main() {
         writes++;
         final data = jsonDecode(request.body) as Map;
         expect(data['guardian_id'], 7);
+        expect(data['contact_phone'], '+56900000000');
         expect(data['group_id'], 1);
         expect(data['category'], 'INTERMEDIO');
         expect(data['confirmed_by_id'], 9);
