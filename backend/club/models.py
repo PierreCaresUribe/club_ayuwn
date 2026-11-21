@@ -458,3 +458,55 @@ class AttendanceChange(models.Model):
                    & ~models.Q(before_status=models.F("after_status"))), name="club_attendance_change_transition"),
             models.CheckConstraint(condition=~models.Q(reason=""), name="club_attendance_change_reason"),
         ]
+
+
+class Evaluation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="evaluations")
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT)
+    group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    evaluation_date = models.DateField()
+    criterion = models.CharField(max_length=150)
+    grade = models.DecimalField(max_digits=3, decimal_places=1)
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(grade__gte=1, grade__lte=7), name="club_evaluation_grade_range"),
+            models.CheckConstraint(condition=~models.Q(criterion=""), name="club_evaluation_criterion"),
+        ]
+
+
+class EvaluationChange(models.Model):
+    evaluation = models.ForeignKey(Evaluation, on_delete=models.PROTECT, related_name="changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    before_grade = models.DecimalField(max_digits=3, decimal_places=1, null=True)
+    after_grade = models.DecimalField(max_digits=3, decimal_places=1)
+    action = models.CharField(max_length=9, choices=[("created", "Registro"), ("corrected", "Corrección")])
+    reason = models.CharField(max_length=300)
+    effective_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(after_grade__gte=1, after_grade__lte=7), name="club_eval_change_after_range"),
+            models.CheckConstraint(condition=models.Q(action="created", before_grade__isnull=True)
+                | (models.Q(action="corrected", before_grade__isnull=False, before_grade__gte=1, before_grade__lte=7)
+                   & ~models.Q(before_grade=models.F("after_grade"))), name="club_eval_change_transition"),
+            models.CheckConstraint(condition=~models.Q(reason=""), name="club_eval_change_reason"),
+        ]
+
+
+class EvaluationCommand(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    evaluation = models.ForeignKey(Evaluation, on_delete=models.PROTECT)
+    action = models.CharField(max_length=9, choices=[("created", "Registro"), ("corrected", "Corrección")])
+    payload_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["actor", "request_id"], name="club_unique_evaluation_command")]

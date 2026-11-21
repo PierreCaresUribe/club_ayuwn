@@ -10,6 +10,7 @@ import 'student_history_page.dart';
 import 'student_group_periods_page.dart';
 import 'student_registration_page.dart';
 import 'api_config.dart';
+import 'evaluations_page.dart';
 
 typedef _Student = ({
   int id,
@@ -326,6 +327,18 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload(page: _page);
   }
 
+  Future<void> _showEvaluations(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EvaluationsPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (mounted && expired == true) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -435,62 +448,70 @@ class _StudentsPageState extends State<StudentsPage> {
                             'Categoría: ${student.categoryName ?? 'Sin categoría registrada'}',
                           ),
                           isThreeLine: true,
-                          trailing: widget.canManageGuardianships
-                              ? PopupMenuButton<String>(
-                                  tooltip: 'Opciones de alumna',
-                                  enabled: !_busy,
-                                  onSelected: (action) {
-                                    if (action == 'edit') {
-                                      _editStudent(student);
-                                    } else if (action == 'guardian') {
-                                      _manageGuardian(student);
-                                    } else if (action == 'history') {
-                                      _showHistory(student);
-                                    } else if (action == 'group-periods') {
-                                      _showGroupPeriods(student);
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    PopupMenuItem(
-                                      value: 'edit',
-                                      child: ListTile(
-                                        leading: Icon(Icons.edit_outlined),
-                                        title: Text('Editar ficha'),
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: 'Opciones de alumna',
+                            enabled: !_busy,
+                            onSelected: (action) {
+                              if (action == 'evaluations') {
+                                _showEvaluations(student);
+                              } else if (action == 'edit') {
+                                _editStudent(student);
+                              } else if (action == 'guardian') {
+                                _manageGuardian(student);
+                              } else if (action == 'history') {
+                                _showHistory(student);
+                              } else if (action == 'group-periods') {
+                                _showGroupPeriods(student);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'evaluations',
+                                child: ListTile(
+                                  leading: Icon(Icons.assessment_outlined),
+                                  title: Text('Evaluaciones'),
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                              if (widget.canManageGuardianships) ...[
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: ListTile(
+                                    leading: Icon(Icons.edit_outlined),
+                                    title: Text('Editar ficha'),
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'guardian',
+                                  enabled: !student.isWithdrawn,
+                                  child: ListTile(
+                                    leading: Icon(
+                                      Icons.manage_accounts_outlined,
                                     ),
-                                    PopupMenuItem(
-                                      value: 'guardian',
-                                      enabled: !student.isWithdrawn,
-                                      child: ListTile(
-                                        leading: Icon(
-                                          Icons.manage_accounts_outlined,
-                                        ),
-                                        title: Text('Gestionar tutela'),
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'history',
-                                      child: ListTile(
-                                        leading: Icon(Icons.history),
-                                        title: Text('Historial de cambios'),
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'group-periods',
-                                      child: ListTile(
-                                        leading: Icon(
-                                          Icons.date_range_outlined,
-                                        ),
-                                        title: Text('Períodos en grupos'),
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : null,
+                                    title: Text('Gestionar tutela'),
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'history',
+                                  child: ListTile(
+                                    leading: Icon(Icons.history),
+                                    title: Text('Historial de cambios'),
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'group-periods',
+                                  child: ListTile(
+                                    leading: Icon(Icons.date_range_outlined),
+                                    title: Text('Períodos en grupos'),
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     if (_page > 1 || _hasNext)

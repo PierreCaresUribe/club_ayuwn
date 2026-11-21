@@ -37,6 +37,7 @@ from club.student_history_views import StudentHistoryView
 from club.group_period_views import StudentGroupPeriodsView
 from club.training_session_views import TrainingSessionListView, TrainingSessionDetailView, TrainingSessionCancelView
 from club.attendance_views import AttendanceView, AttendanceCorrectionView, AttendanceHistoryView
+from club.evaluation_views import EvaluationListView, EvaluationDetailView, EvaluationCorrectionView, EvaluationHistoryView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -44,6 +45,10 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path("api/alumnas/<int:student_id>/evaluaciones/", EvaluationListView.as_view(), name="api-student-evaluations"),
+    path("api/evaluaciones/<uuid:evaluation_id>/", EvaluationDetailView.as_view(), name="api-evaluation-detail"),
+    path("api/evaluaciones/<uuid:evaluation_id>/corregir/", EvaluationCorrectionView.as_view(), name="api-evaluation-correction"),
+    path("api/evaluaciones/<uuid:evaluation_id>/historial/", EvaluationHistoryView.as_view(), name="api-evaluation-history"),
     path("api/entrenamientos/<uuid:session_id>/asistencia/", AttendanceView.as_view(), name="api-session-attendance"),
     path("api/asistencias/<uuid:record_id>/corregir/", AttendanceCorrectionView.as_view(), name="api-attendance-correction"),
     path("api/asistencias/<uuid:record_id>/historial/", AttendanceHistoryView.as_view(), name="api-attendance-history"),
