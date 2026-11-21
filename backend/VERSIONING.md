@@ -78,7 +78,7 @@ git push origin main
 git push origin mvp-asistencia-verificado-v1
 ```
 
-## Punto actual: mvp-evaluaciones-verificado-v1
+## Punto anterior: mvp-evaluaciones-verificado-v1
 
 Conserva el código desplegado en `f14dab1` y la documentación de su verificación.
 Incluye registro de evaluaciones numéricas, corrección de nota propia con
@@ -95,6 +95,25 @@ administración. Conserva los bloques anteriores.
 ```powershell
 git push origin main
 git push origin mvp-evaluaciones-verificado-v1
+```
+
+## Punto actual: mvp-categorias-docentes-verificado-v1
+
+Conserva el código desplegado en `4a40fb7` y la documentación de su verificación.
+Incluye decisión docente explícita de categoría, motivo e historial autorizado,
+sin cambiar grupo, matrícula o evaluaciones. Administración y apoderados
+consultan sin edición deportiva ordinaria. Conserva los bloques anteriores.
+
+Evidencia: 50 pruebas enfocadas de backend, 78 pruebas de widget informadas
+por Pierre, ensayo de `club.0017_category_change_commands` en rama temporal,
+verificación de migración/privilegios/HTTPS/ruta nueva en producción y pruebas
+manuales con Natalia, Camila y administración. La discrepancia entre Live y
+la versión servida dejó de observarse después de desplegar sin caché; no se
+estableció su causa exacta. No declara cerrado todo el MVP ni HU07.
+
+```powershell
+git push origin main
+git push origin mvp-categorias-docentes-verificado-v1
 ```
 
 ## Recuperación segura

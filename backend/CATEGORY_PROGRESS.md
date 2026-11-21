@@ -86,8 +86,30 @@ La aplicación y la suite de 78 pruebas de widget compilan. Las siete pruebas
 nuevas cubren consulta, validación y envío mínimo, conflicto, reintento
 incierto, denegación/expiración, categoría inicial pendiente y paginación
 restringida al host configurado. Pierre ejecutó la suite nativa y confirmó
-las 78 pruebas aprobadas. El despliegue y la comprobación manual de este
-bloque siguen pendientes.
+las 78 pruebas aprobadas.
+
+Después del despliegue de `4a40fb7` se verificaron en producción la migración
+`0017_category_change_commands`, permisos y secuencia del rol operativo,
+unicidad del recibo y salud HTTPS 200. La ruta nueva rechazó el acceso anónimo
+con 401 y `no-store`. Se conservaron nueve UUID de alumnas, cinco marcas de
+asistencia y la evaluación existente. La comprobación fue de solo lectura.
+
+Durante el despliegue, Render llegó a mostrar Live mientras la ruta nueva
+respondía 404 y faltaba la migración en la base correcta. Tras reiniciar no
+se confirmó el cambio; después de «Clear build cache & deploy» se verificaron
+la migración y la ruta. No se determinó la causa exacta. El indicador Live
+por sí solo no sustituye la comprobación funcional de una nueva versión.
+
+Pierre confirmó con Natalia el cambio Intermedio→Preparación de Emilia,
+motivo e historial, conservando Grupo Mañana y la evaluación 6,0. También
+confirmó consulta sin modificación con Camila y administración, motivo
+visible para administración y etiqueta «Administración» en los registros
+administrativos. Las pruebas de backend verifican denegaciones ante llamadas
+directas; la comprobación manual de botones no las sustituye.
+
+La etiqueta `mvp-categorias-docentes-verificado-v1` identifica este bloque
+comprobado y conserva los puntos anteriores, sin declarar cerradas todas
+las historias del MVP.
 
 Este bloque no implementa escalas cualitativas, corrección de nota ajena,
 promedios, pagos ni notificaciones push. No declara cerrado todo el MVP ni
