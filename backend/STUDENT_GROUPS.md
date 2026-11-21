@@ -21,6 +21,13 @@ del servidor. Los eventos anteriores sin motivo siguen siendo consultables;
 no se les atribuye un motivo inventado. Los permisos docentes se recalculan con
 el grupo actual y asignaciones vigentes, y la tutela mantiene sus facultades.
 
+Este historial administrativo es exclusivo del Súper Admin. Decisión de Pierre:
+si en el futuro se autoriza una vista para otros perfiles, las acciones de
+Administración se mostrarán como «Administración», sin exponer `admin_demo` u
+otro identificador de la cuenta administrativa. La auditoría interna conservará
+la cuenta responsable. Esta regla de presentación no concede acceso nuevo al
+historial ni elimina la trazabilidad interna.
+
 Flutter muestra el campo del motivo al elegir un grupo distinto y lo limpia
 al cambiar nuevamente la selección. Una ficha desactualizada conserva la
 respuesta de conflicto existente y exige recargar antes de continuar.
@@ -31,8 +38,8 @@ autorización, pérdida de acceso de la docente del grupo anterior, conservació
 de otras relaciones, revisión desactualizada y rollback por fallo de auditoría.
 Se ejecutaron en PostgreSQL temporal y no modificaron la base local de la app.
 La suite de 42 pruebas de widget compila. Pierre ejecutó la suite nativa e
-informó «42 all tests passed». La comprobación manual del traslado desplegado
-sigue pendiente.
+informó «42 all tests passed». Tras desplegar `3735d94`, confirmó la comprobación
+manual: el traslado requiere motivo, queda en el historial y conserva la categoría.
 
 Este incremento no agrega tablas ni migraciones. Conserva el historial de
 cambios, pero todavía no modela pertenencias con intervalos históricos no
