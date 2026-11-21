@@ -16,6 +16,7 @@ from accounts.pending_registration_views import StrictInputSerializer
 from .models import Enrollment, EnrollmentStatus, Guardianship, Student, StudentChange, TeachingAssignment, TrainingGroup
 from .student_categories import category_data, category_options
 from .enrollments import enrollment_data, require_current_enrollment
+from .group_periods import transfer_group
 from .student_identity import (IdentityFieldsMixin, PROFILE_FIELDS, check_identity, lock_identity_writes,
                                private_profile_data, profile_values, record_profile_changes)
 
@@ -172,6 +173,8 @@ class StudentDetailView(APIView):
             reason = data.get("group_change_reason", "").strip()
             if not reason:
                 raise serializers.ValidationError({"group_change_reason": "Explica el motivo del cambio de grupo."})
+            enrollment = Enrollment.objects.select_for_update().get(student=student, ends_at__isnull=True)
+            transfer_group(actor, student, enrollment, group, at=timezone.now(), reason=reason)
             changes["group"] = {
                 "before": (
                     {"id": student.current_group_id, "name": student.current_group.name}

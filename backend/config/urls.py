@@ -34,6 +34,7 @@ from club.teaching_assignment_views import (
 )
 from club.student_registration_views import StudentRegistrationView
 from club.student_history_views import StudentHistoryView
+from club.group_period_views import StudentGroupPeriodsView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -52,6 +53,7 @@ urlpatterns = [
     path("api/accounts/registro/", PendingAccountRegistrationView.as_view(), name="api-account-registration"),
     path("api/accounts/<int:user_id>/codigo-activacion/", ActivationCodeReissueView.as_view(), name="api-account-activation-code"),
     path("api/alumnas/<int:student_id>/historial/", StudentHistoryView.as_view(), name="api-student-history"),
+    path("api/alumnas/<int:student_id>/periodos-grupo/", StudentGroupPeriodsView.as_view(), name="api-student-group-periods"),
     path("api/alumnas/<int:student_id>/categoria-inicial/", StudentInitialCategoryView.as_view(), name="api-student-initial-category"),
     path("api/alumnas/<int:student_id>/retirar/", StudentWithdrawalView.as_view(), name="api-student-withdrawal"),
     path("api/alumnas/<int:student_id>/reingreso/", StudentReentryView.as_view(), name="api-student-reentry"),

@@ -41,7 +41,7 @@ La suite de 42 pruebas de widget compila. Pierre ejecutó la suite nativa e
 informó «42 all tests passed». Tras desplegar `3735d94`, confirmó la comprobación
 manual: el traslado requiere motivo, queda en el historial y conserva la categoría.
 
-Este incremento no agrega tablas ni migraciones. Conserva el historial de
-cambios, pero todavía no modela pertenencias con intervalos históricos no
-superpuestos. Ese requisito de HU03 y el instante de elegibilidad para futuras
-asistencias siguen pendientes. No se declara terminada HU03.
+El incremento del motivo no agregó tablas ni migraciones. El siguiente
+incremento `STUDENT_GROUP_PERIODS.md` agrega los intervalos históricos de
+pertenencia sin superposición. La elegibilidad para futuras asistencias sigue
+pendiente de decisión y no se declara terminada HU03.

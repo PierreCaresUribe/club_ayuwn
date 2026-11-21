@@ -1,7 +1,8 @@
-"""HU03 enrollment summaries and guards; suspension and re-entry remain pending."""
+"""HU03 enrollment summaries and guards; suspension policy remains pending."""
 from rest_framework.exceptions import APIException
 from config.time_display import format_club_datetime
 from .models import Enrollment, EnrollmentChange, EnrollmentStatus
+from .group_periods import open_group_period
 
 
 class EnrollmentConflict(APIException):
@@ -20,6 +21,8 @@ def create_initial_enrollment(actor, student):
         effective_at=enrollment.starts_at, reason="Alta inicial de la alumna",
         origin=EnrollmentChange.Origin.REGISTRATION,
     )
+    open_group_period(actor, student, enrollment, at=enrollment.starts_at,
+                      reason="Alta inicial de la alumna", origin="registration")
     return enrollment
 
 

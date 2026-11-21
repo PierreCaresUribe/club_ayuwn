@@ -13,6 +13,7 @@ from accounts.models import User, UserRole
 from accounts.pending_registration_views import StrictInputSerializer
 from accounts.views import IsClubSuperAdmin
 from .enrollments import EnrollmentConflict
+from .group_periods import close_group_period
 from .guardianship_views import pending_guardianships, revoke_guardianship
 from .models import Enrollment, EnrollmentChange, EnrollmentStatus, Student, StudentChange
 
@@ -62,6 +63,7 @@ class StudentWithdrawalView(APIView):
         if enrollment.starts_at > now:
             raise EnrollmentConflict("La matrícula todavía no ha comenzado.")
         before = enrollment.status
+        close_group_period(actor, student, enrollment, at=now, reason=data["reason"])
         enrollment.status = EnrollmentStatus.FINALIZED
         enrollment.ends_at = now
         enrollment.save(update_fields=["status", "ends_at"])

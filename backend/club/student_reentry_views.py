@@ -14,6 +14,7 @@ from accounts.models import User, UserRole
 from accounts.pending_registration_views import StrictInputSerializer
 from accounts.views import IsClubSuperAdmin
 from .enrollments import EnrollmentConflict
+from .group_periods import open_group_period
 from .guardianship_views import lock_active_guardian, pending_guardianships, record_guardianship_creation
 from .models import (Enrollment, EnrollmentChange, EnrollmentStatus, Guardianship, GuardianshipKind,
                      ReentryConfirmation, Student, StudentCategory, StudentChange, TeachingAssignment, TrainingGroup)
@@ -144,6 +145,7 @@ class StudentReentryView(APIView):
             setattr(student, field, value)
         student.save(update_fields=["current_group", "category", "revision", *PROFILE_FIELDS])
         enrollment = Enrollment.objects.create(student=student, starts_at=now)
+        open_group_period(actor, student, enrollment, at=now, reason=data["reason"], origin="reentry")
         link = Guardianship.objects.create(student=student, guardian=guardian, kind=GuardianshipKind.PRIMARY, starts_at=now, can_view=True)
         record_guardianship_creation(actor, link)
         ReentryConfirmation.objects.create(enrollment=enrollment, previous_enrollment=last, guardianship=link,

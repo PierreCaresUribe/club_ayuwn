@@ -2,6 +2,8 @@ import uuid
 
 from django.conf import settings
 from django.contrib.postgres.functions import RandomUUID
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import BigIntegerRangeField, DateTimeRangeField, RangeOperators
 from django.db import models
 from django.utils import timezone
 from .identity_validation import name_key
@@ -83,6 +85,42 @@ class Enrollment(models.Model):
                 | models.Q(status__in=["habilitada", "suspendida"], ends_at__isnull=True),
                 name="club_enrollment_valid_period",
             ),
+        ]
+
+
+class StudentGroupPeriod(models.Model):
+    class Origin(models.TextChoices):
+        INITIALIZATION = "initialization", "Inicialización del prototipo"
+        REGISTRATION = "registration", "Alta"
+        TRANSFER = "transfer", "Traslado"
+        REENTRY = "reentry", "Reingreso"
+
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="group_periods")
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="group_periods")
+    group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT, related_name="student_periods")
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    origin = models.CharField(max_length=14, choices=Origin.choices)
+    opened_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="opened_student_group_periods")
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="closed_student_group_periods")
+    start_reason = models.CharField(max_length=300)
+    end_reason = models.CharField(max_length=300, default="", blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["student"], condition=models.Q(ends_at__isnull=True), name="club_one_open_group_period"),
+            models.CheckConstraint(condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F("starts_at")), name="club_group_period_dates"),
+            models.CheckConstraint(condition=models.Q(origin="initialization", opened_by__isnull=True)
+                | models.Q(origin__in=["registration", "transfer", "reentry"], opened_by__isnull=False), name="club_group_period_author"),
+            models.CheckConstraint(condition=~models.Q(start_reason=""), name="club_group_period_reason"),
+            models.CheckConstraint(condition=models.Q(ends_at__isnull=True, closed_by__isnull=True, end_reason="")
+                | (models.Q(ends_at__isnull=False, closed_by__isnull=False) & ~models.Q(end_reason="")), name="club_group_period_closure"),
+            # Both expressions are built-in range types: no btree_gist extension.
+            ExclusionConstraint(name="club_group_period_no_overlap", expressions=[
+                (models.Func(models.F("student_id"), models.F("student_id"), models.Value("[]"), function="INT8RANGE", output_field=BigIntegerRangeField()), RangeOperators.OVERLAPS),
+                (models.Func(models.F("starts_at"), models.F("ends_at"), models.Value("[)"), function="TSTZRANGE", output_field=DateTimeRangeField()), RangeOperators.OVERLAPS),
+            ]),
         ]
 
 

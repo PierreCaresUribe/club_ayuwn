@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import AuthSession, User, UserRole
 from accounts.tokens import issue_access_token
-from .models import Enrollment, Guardianship, Notice, Student, TeachingAssignment, TrainingGroup
+from .models import Enrollment, Guardianship, Notice, Student, StudentGroupPeriod, TeachingAssignment, TrainingGroup
 
 
 class NoticeFixtures:
@@ -24,6 +24,12 @@ class NoticeFixtures:
         self.student = Student.objects.create(display_name="Emilia Rojas Solís", current_group=self.a, birth_date=date(2014,6,10), contact_phone="+56900000000")
         self.second = Student.objects.create(display_name="Sofía Pérez Muñoz", current_group=self.b, birth_date=date(2015,7,11), contact_phone="+56900000001")
         Enrollment.objects.bulk_create([Enrollment(student=self.student), Enrollment(student=self.second)])
+        StudentGroupPeriod.objects.bulk_create([
+            StudentGroupPeriod(student_id=item.student_id, enrollment=item,
+                group_id=self.student.current_group_id if item.student_id == self.student.pk else self.second.current_group_id,
+                starts_at=item.starts_at, opened_by=self.root, origin="registration", start_reason="Datos ficticios de prueba")
+            for item in Enrollment.objects.all()
+        ])
         self.link = Guardianship.objects.create(student=self.student, guardian=self.guardian, kind="primary", can_view=True)
         Guardianship.objects.create(student=self.second, guardian=self.other, kind="primary", can_view=True)
         self.assignment = TeachingAssignment.objects.create(teacher=self.teacher, group=self.a, starts_at=timezone.now() - timedelta(days=1))

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'guardianship_page.dart';
 import 'student_edit_page.dart';
 import 'student_history_page.dart';
+import 'student_group_periods_page.dart';
 import 'student_registration_page.dart';
 import 'api_config.dart';
 
@@ -295,6 +296,18 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload(page: _page);
   }
 
+  Future<void> _showGroupPeriods(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StudentGroupPeriodsPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (mounted && expired == true) Navigator.of(context).pop(true);
+  }
+
   Future<void> _manageGuardian(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -433,6 +446,8 @@ class _StudentsPageState extends State<StudentsPage> {
                                       _manageGuardian(student);
                                     } else if (action == 'history') {
                                       _showHistory(student);
+                                    } else if (action == 'group-periods') {
+                                      _showGroupPeriods(student);
                                     }
                                   },
                                   itemBuilder: (context) => [
@@ -460,6 +475,16 @@ class _StudentsPageState extends State<StudentsPage> {
                                       child: ListTile(
                                         leading: Icon(Icons.history),
                                         title: Text('Historial de cambios'),
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'group-periods',
+                                      child: ListTile(
+                                        leading: Icon(
+                                          Icons.date_range_outlined,
+                                        ),
+                                        title: Text('Períodos en grupos'),
                                         contentPadding: EdgeInsets.zero,
                                       ),
                                     ),

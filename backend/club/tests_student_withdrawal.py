@@ -9,7 +9,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import Enrollment, EnrollmentChange, Guardianship, GuardianshipChange, Student, StudentChange
+from .models import Enrollment, EnrollmentChange, Guardianship, GuardianshipChange, Student, StudentChange, StudentGroupPeriod
 from .tests_student_categories import CategoryFixtures
 
 
@@ -151,6 +151,8 @@ class StudentWithdrawalTests(WithdrawalFixtures, TestCase):
             self.assertEqual(self.client_for(person).get(path).status_code, 403)
 
     def test_missing_enrollment_does_not_grant_ordinary_access(self):
+        # Deliberately incomplete isolated fixture; real periods protect enrollment deletion.
+        StudentGroupPeriod.objects.filter(student=self.student).delete()
         Enrollment.objects.filter(student=self.student).delete()
         for person in (self.teacher, self.guardian):
             self.assertEqual(self.client_for(person).get(f"/api/alumnas/{self.student.pk}/").status_code, 403)
