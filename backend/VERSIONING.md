@@ -61,7 +61,7 @@ git push origin main
 git push origin mvp-entrenamientos-verificado-v1
 ```
 
-## Punto actual: mvp-asistencia-verificado-v1
+## Punto anterior: mvp-asistencia-verificado-v1
 
 Conserva el código desplegado en `cfabaad` y la documentación de su verificación.
 Incluye registro íntegro de asistencia, correcciones con motivo por cualquier
@@ -76,6 +76,25 @@ reemplazo temporal se revocó conservando las asignaciones habituales y datos.
 ```powershell
 git push origin main
 git push origin mvp-asistencia-verificado-v1
+```
+
+## Punto actual: mvp-evaluaciones-verificado-v1
+
+Conserva el código desplegado en `f14dab1` y la documentación de su verificación.
+Incluye registro de evaluaciones numéricas, corrección de nota propia con
+motivo e historial autorizado. Administración y apoderados solo consultan;
+la corrección de notas ajenas y el cambio docente de categoría no forman
+parte de este bloque. No declara terminadas HU05 o HU07.
+
+Evidencia: 36 pruebas enfocadas de backend, 71 pruebas de widget informadas por
+Pierre, ensayo de `club.0016_evaluations` en rama temporal y comprobación de
+migración, privilegios y HTTPS en producción. Pierre verificó registro,
+corrección e historial con Natalia y consulta sin edición con Camila y
+administración. Conserva los bloques anteriores.
+
+```powershell
+git push origin main
+git push origin mvp-evaluaciones-verificado-v1
 ```
 
 ## Recuperación segura
