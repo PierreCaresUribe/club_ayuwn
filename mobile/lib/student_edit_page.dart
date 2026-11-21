@@ -39,6 +39,7 @@ class StudentEditPage extends StatefulWidget {
 class _StudentEditPageState extends State<StudentEditPage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _groupReason = TextEditingController();
   final _identity = StudentIdentityControllers();
   final _review = DuplicateReviewState();
   DateTime? _today;
@@ -58,6 +59,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
       !_busy && !_needsReload && !_isWithdrawn && _pendingWithdrawal == null;
   List<_Group> _groups = [];
   int? _group;
+  int? _loadedGroup;
   int? _revision;
   bool _busy = false;
   bool _loaded = false;
@@ -84,6 +86,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
     _identity.dispose();
     _review.reason.dispose();
     _name.dispose();
+    _groupReason.dispose();
     _client.close();
     super.dispose();
   }
@@ -252,6 +255,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
         _today = DateTime.tryParse(body['today'] as String? ?? '');
         _review.clear();
         _group = groupId as int?;
+        _loadedGroup = _group;
+        _groupReason.clear();
         _groups = choices;
         _revision = revision;
         _categoryName = categoryName as String?;
@@ -374,6 +379,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
           'display_name': _name.text.trim(),
           'group_id': group,
           'revision': revision,
+          if (_group != _loadedGroup)
+            'group_change_reason': _groupReason.text.trim(),
           ..._identity.payload,
           ..._review.payload,
         },
@@ -617,10 +624,36 @@ class _StudentEditPageState extends State<StudentEditPage> {
                                 ],
                                 onChanged: !_canEdit
                                     ? null
-                                    : (id) => setState(() => _group = id),
+                                    : (id) => setState(() {
+                                        if (id != _group) _groupReason.clear();
+                                        _group = id;
+                                      }),
                                 validator: (id) =>
                                     id == null ? 'Selecciona un grupo.' : null,
                               ),
+                              if (_group != _loadedGroup) ...[
+                                const SizedBox(height: 16),
+                                TextFormField(
+                                  key: const ValueKey(
+                                    'student-group-change-reason',
+                                  ),
+                                  controller: _groupReason,
+                                  enabled: _canEdit,
+                                  minLines: 2,
+                                  maxLines: 4,
+                                  maxLength: 300,
+                                  decoration: InputDecoration(
+                                    labelText: 'Motivo del cambio de grupo',
+                                    helperText: 'Explica por qué se realiza el traslado.',
+                                    errorText:
+                                        _fieldErrors['group_change_reason'],
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.trim().isEmpty
+                                      ? 'Explica el motivo del cambio de grupo.'
+                                      : null,
+                                ),
+                              ],
                               const SizedBox(height: 16),
                               const Text(
                                 'La apoderada y sus facultades se conservan al guardar. '

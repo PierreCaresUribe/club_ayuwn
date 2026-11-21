@@ -1,0 +1,40 @@
+# HU03 — Motivo del traslado de grupo
+
+El traslado administrativo de grupo requiere un motivo explícito de hasta
+300 caracteres. Es el fundamento registrado por Administración, no una
+aprobación docente automática ni una validación del contenido del motivo.
+La categoría deportiva es independiente y no cambia mediante esta operación.
+
+`PATCH /api/alumnas/<id>/` admite `group_change_reason`. Solo se exige cuando
+el grupo enviado es distinto del guardado, incluyendo una asignación inicial
+si una ficha antigua carece de grupo. Guardar otros datos sin cambiar de grupo
+no requiere ese motivo ni crea un evento de traslado.
+
+Se conservan los controles existentes: Administración activa, matrícula no
+finalizada, revisión vigente, validación de datos de ficha y transacción atómica.
+Si el motivo falta o contiene solo espacios se rechaza el cambio completo.
+El cliente no puede imponer responsable o fecha. Si falla la auditoría también
+se revierte el cambio de grupo. Se conservan matrícula, UUID, categoría y tutelas.
+
+El historial muestra grupo anterior, grupo nuevo, motivo, responsable e instante
+del servidor. Los eventos anteriores sin motivo siguen siendo consultables;
+no se les atribuye un motivo inventado. Los permisos docentes se recalculan con
+el grupo actual y asignaciones vigentes, y la tutela mantiene sus facultades.
+
+Flutter muestra el campo del motivo al elegir un grupo distinto y lo limpia
+al cambiar nuevamente la selección. Una ficha desactualizada conserva la
+respuesta de conflicto existente y exige recargar antes de continuar.
+
+Pasaron 24 pruebas de backend enfocadas: las 18 de datos de ficha y seis nuevas
+de traslado. Incluyen motivo obligatorio, historial, límites de entrada,
+autorización, pérdida de acceso de la docente del grupo anterior, conservación
+de otras relaciones, revisión desactualizada y rollback por fallo de auditoría.
+Se ejecutaron en PostgreSQL temporal y no modificaron la base local de la app.
+La suite de 42 pruebas de widget compila. Pierre ejecutó la suite nativa e
+informó «42 all tests passed». La comprobación manual del traslado desplegado
+sigue pendiente.
+
+Este incremento no agrega tablas ni migraciones. Conserva el historial de
+cambios, pero todavía no modela pertenencias con intervalos históricos no
+superpuestos. Ese requisito de HU03 y el instante de elegibilidad para futuras
+asistencias siguen pendientes. No se declara terminada HU03.

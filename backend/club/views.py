@@ -97,6 +97,7 @@ class StudentListView(APIView):
 
 class StudentEditSerializer(IdentityFieldsMixin, StrictInputSerializer):
     revision = serializers.IntegerField(min_value=0)
+    group_change_reason = serializers.CharField(required=False, allow_blank=True, max_length=300)
     display_name = serializers.CharField(max_length=150, required=False)
     group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
 
@@ -168,12 +169,16 @@ class StudentDetailView(APIView):
         if name != student.display_name:
             changes["display_name"] = {"before": student.display_name, "after": name}
         if group != student.current_group:
+            reason = data.get("group_change_reason", "").strip()
+            if not reason:
+                raise serializers.ValidationError({"group_change_reason": "Explica el motivo del cambio de grupo."})
             changes["group"] = {
                 "before": (
                     {"id": student.current_group_id, "name": student.current_group.name}
                     if student.current_group else None
                 ),
                 "after": {"id": group.pk, "name": group.name},
+                "reason": reason,
             }
         if changes:
             student.display_name = name
