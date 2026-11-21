@@ -63,8 +63,7 @@ concurrencia, rechazo de superposiciones, límites adyacentes, rollback, reingre
 retiro, permisos e inicialización sin fechas inventadas. La aplicación local
 quedó sin cambios y el PostgreSQL temporal de pruebas se retiró al finalizar.
 La suite de 46 pruebas de widget compila. Pierre ejecutó la suite nativa e
-informó «46 all tests passed». La prueba manual del incremento desplegado
-sigue pendiente.
+informó «46 all tests passed».
 
 El ensayo de migración en una rama temporal de Neon pasó: creó nueve
 instantáneas técnicas, conservó fichas y datos de contacto, matrículas, tutelas,
@@ -72,6 +71,15 @@ categorías, confirmación de reingreso y tres avisos. El rol operativo pudo
 cerrar y abrir períodos, y PostgreSQL rechazó un período cerrado superpuesto.
 Se revirtieron esas escrituras de prueba. Las huellas de producción quedaron
 iguales; allí no se aplicó la migración durante el ensayo.
+
+Tras desplegar `25b95a0`, la consulta SQL de solo lectura confirmó la migración,
+nueve períodos iniciales y conservación de identidades, matrículas y datos de
+ficha. Pierre comprobó después el traslado de Emilia de Tarde a Mañana. Su
+captura muestra el período anterior cerrado y el nuevo vigente, ambos con
+límite visible `21/11/2026 00:10:09`, responsable y motivo «prueba de periodos».
+La inicialización técnica anterior permanece identificada como tal. Esta es
+evidencia manual con Súper Admin; no se atribuye una prueba manual con otros
+roles ni un nuevo retiro/reingreso a esa captura.
 
 El instante exacto que determinará elegibilidad para asistencia durante cambios
 de matrícula sigue pendiente de decisión en HU04. `membership_at()` consulta
