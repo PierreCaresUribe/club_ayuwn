@@ -10,6 +10,7 @@ import 'accounts_page.dart';
 import 'account_activation_page.dart';
 import 'api_config.dart';
 import 'notices_page.dart';
+import 'training_sessions_page.dart';
 
 void main() {
   try {
@@ -394,6 +395,16 @@ class _LoginPageState extends State<LoginPage> {
               : () => _openPage((token) => NoticesPage(accessToken: token)),
           icon: const Icon(Icons.campaign_outlined),
           label: const Text('Avisos del club'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _loading
+              ? null
+              : () => _openPage(
+                  (token) => TrainingSessionsPage(accessToken: token),
+                ),
+          icon: const Icon(Icons.event_outlined),
+          label: const Text('Entrenamientos'),
         ),
         if (_canManageGuardianships) ...[
           const SizedBox(height: 12),

@@ -308,6 +308,7 @@ class Notice(models.Model):
     group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT, null=True, blank=True)
     title = models.CharField(max_length=120)
     body = models.TextField(max_length=2000)
+    is_urgent = models.BooleanField(default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     withdrawn_at = models.DateTimeField(null=True, blank=True, editable=False)
     withdrawn_by = models.ForeignKey(
@@ -334,3 +335,68 @@ class Notice(models.Model):
                 name="club_notice_withdrawal_order",
             ),
         ]
+
+
+class TrainingSession(models.Model):
+    class Status(models.TextChoices):
+        SCHEDULED = "scheduled", "Programado"
+        CANCELLED = "cancelled", "Cancelado"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    group = models.ForeignKey(TrainingGroup, on_delete=models.PROTECT, related_name="training_sessions")
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_training_sessions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.SCHEDULED)
+    revision = models.PositiveIntegerField(default=0)
+    # Reserved for the attendance transaction; ordinary clients cannot write it.
+    attendance_confirmed_at = models.DateTimeField(null=True, editable=False)
+    cancelled_at = models.DateTimeField(null=True, editable=False)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="cancelled_training_sessions")
+    cancellation_reason = models.CharField(max_length=300, default="", blank=True)
+    cancellation_notice = models.OneToOneField(Notice, on_delete=models.PROTECT, null=True, related_name="cancelled_session")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(ends_at__gt=models.F("starts_at")), name="club_session_valid_times"),
+            models.UniqueConstraint(fields=["group", "starts_at", "ends_at"], condition=models.Q(status="scheduled"), name="club_session_unique_scheduled"),
+            models.CheckConstraint(condition=models.Q(status="scheduled", cancelled_at__isnull=True,
+                cancelled_by__isnull=True, cancellation_reason="", cancellation_notice__isnull=True)
+                | (models.Q(status="cancelled", cancelled_at__isnull=False, cancelled_by__isnull=False,
+                            cancellation_notice__isnull=False, attendance_confirmed_at__isnull=True)
+                   & ~models.Q(cancellation_reason="")), name="club_session_cancellation_complete"),
+        ]
+
+
+class TrainingSessionChange(models.Model):
+    session = models.ForeignKey(TrainingSession, on_delete=models.PROTECT, related_name="changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=9, choices=[("created", "Creación"), ("cancelled", "Cancelación")])
+    effective_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    changes = models.JSONField()
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(action__in=["created", "cancelled"]), name="club_session_change_action")]
+
+
+class TrainingSessionCommand(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    session = models.ForeignKey(TrainingSession, on_delete=models.PROTECT, related_name="commands")
+    action = models.CharField(max_length=9, choices=[("created", "Creación"), ("cancelled", "Cancelación")])
+    payload_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["actor", "request_id"], name="club_session_unique_command")]
+
+
+class CancellationRecipient(models.Model):
+    notice = models.ForeignKey(Notice, on_delete=models.PROTECT, related_name="cancellation_recipients")
+    guardian = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notice", "guardian", "student"], name="club_cancellation_unique_recipient")]

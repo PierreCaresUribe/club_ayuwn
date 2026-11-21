@@ -16,6 +16,7 @@ typedef _Notice = ({
   String date,
   String? body,
   bool canWithdraw,
+  bool urgent,
 });
 
 class _Failure implements Exception {
@@ -80,6 +81,7 @@ _Notice _parseNotice(dynamic value) {
       date: date,
       body: body,
       canWithdraw: value['can_withdraw'] == true,
+      urgent: value['is_urgent'] == true,
     );
   }
   throw const FormatException();
@@ -231,6 +233,11 @@ class _NoticesPageState extends State<NoticesPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (notice.urgent)
+                const Chip(
+                  label: Text('Urgente'),
+                  avatar: Icon(Icons.priority_high),
+                ),
               Text(
                 'Destinatarios: ${notice.destination}\n${notice.author} · ${notice.date}',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -432,12 +439,19 @@ class _NoticesPageState extends State<NoticesPage> {
                             horizontal: 16,
                             vertical: 10,
                           ),
-                          leading: const Icon(Icons.campaign_outlined),
+                          leading: Icon(
+                            item.urgent
+                                ? Icons.priority_high
+                                : Icons.campaign_outlined,
+                            color: item.urgent
+                                ? Theme.of(context).colorScheme.error
+                                : null,
+                          ),
                           title: Text(item.title),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
-                              'Destinatarios: ${item.destination}\n${item.author} · ${item.date}',
+                              '${item.urgent ? 'Urgente\n' : ''}Destinatarios: ${item.destination}\n${item.author} · ${item.date}',
                             ),
                           ),
                           trailing: const Icon(Icons.chevron_right),

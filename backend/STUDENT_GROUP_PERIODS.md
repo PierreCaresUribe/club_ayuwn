@@ -81,9 +81,11 @@ La inicialización técnica anterior permanece identificada como tal. Esta es
 evidencia manual con Súper Admin; no se atribuye una prueba manual con otros
 roles ni un nuevo retiro/reingreso a esa captura.
 
-El instante exacto que determinará elegibilidad para asistencia durante cambios
-de matrícula sigue pendiente de decisión en HU04. `membership_at()` consulta
-un instante indicado por quien lo llama; no define esa política ni otorga acceso.
+Pierre resolvió RC01 mediante DEC-ENT-02: la elegibilidad de asistencia utiliza
+la matrícula habilitada y el grupo en el inicio programado del entrenamiento.
+`TRAINING_SESSIONS.md` registra esa decisión del prototipo y la corrección del
+identificador (VP03 de REQUISITOS4 es recuperación de acceso). `membership_at()`
+consulta el instante indicado por quien lo llama y no concede permisos docentes.
 La suspensión por causas distintas de deuda y el procedimiento de directiva
 para consultar historia de alumnas retiradas siguen pendientes. HU03 no se
 declara cerrada en su totalidad.

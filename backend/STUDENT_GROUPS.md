@@ -43,5 +43,6 @@ manual: el traslado requiere motivo, queda en el historial y conserva la categor
 
 El incremento del motivo no agregó tablas ni migraciones. El siguiente
 incremento `STUDENT_GROUP_PERIODS.md` agrega los intervalos históricos de
-pertenencia sin superposición. La elegibilidad para futuras asistencias sigue
-pendiente de decisión y no se declara terminada HU03.
+pertenencia sin superposición. La decisión posterior DEC-ENT-02 de
+`TRAINING_SESSIONS.md` resuelve RC01 usando el inicio programado de la clase.
+No se declara terminada HU03.

@@ -35,6 +35,7 @@ from club.teaching_assignment_views import (
 from club.student_registration_views import StudentRegistrationView
 from club.student_history_views import StudentHistoryView
 from club.group_period_views import StudentGroupPeriodsView
+from club.training_session_views import TrainingSessionListView, TrainingSessionDetailView, TrainingSessionCancelView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -42,6 +43,9 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path("api/entrenamientos/", TrainingSessionListView.as_view(), name="api-training-sessions"),
+    path("api/entrenamientos/<uuid:session_id>/", TrainingSessionDetailView.as_view(), name="api-training-session"),
+    path("api/entrenamientos/<uuid:session_id>/cancelar/", TrainingSessionCancelView.as_view(), name="api-training-session-cancel"),
     path("api/avisos/", NoticeListView.as_view(), name="api-notices"),
     path("api/avisos/opciones/", NoticeOptionsView.as_view(), name="api-notice-options"),
     path("api/avisos/<uuid:notice_id>/retirar/", NoticeWithdrawView.as_view(), name="api-notice-withdraw"),

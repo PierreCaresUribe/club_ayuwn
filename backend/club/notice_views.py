@@ -38,7 +38,12 @@ def readable_notices(user):
     if user.role == UserRole.TEACHER:
         groups = active_assignments(user, timezone.now()).values("group_id")
     elif user.role == UserRole.GUARDIAN:
-        groups = readable_students(user).values("current_group_id")
+        students = readable_students(user)
+        groups = students.values("current_group_id")
+        ordinary = Q(cancelled_session__isnull=True) & (Q(scope=Notice.Scope.GENERAL) | Q(group_id__in=groups))
+        cancellations = Q(cancellation_recipients__guardian=user,
+                          cancellation_recipients__student_id__in=students.values('pk'))
+        return Notice.objects.filter(ordinary | cancellations).distinct()
     else:
         raise PermissionDenied("No tienes permiso para consultar avisos.")
     return Notice.objects.filter(Q(scope=Notice.Scope.GENERAL) | Q(group_id__in=groups))
@@ -56,6 +61,7 @@ def require_current_teaching_assignment(actor, group_id):
 def notice_data(notice, user):
     return {
         "id": str(notice.pk), "title": notice.title, "body": notice.body,
+        "is_urgent": notice.is_urgent,
         "scope": notice.scope, "group_id": notice.group_id,
         "group_name": notice.group.name if notice.group_id else None,
         "author_name": (
