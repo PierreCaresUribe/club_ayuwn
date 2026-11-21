@@ -88,7 +88,19 @@ operativo, historial y unicidad alumna/clase con rollback de los datos ficticios
 La base de producción no se modificó durante el ensayo.
 
 La aplicación y la suite de 63 pruebas de widget compilan. Pierre ejecutó la
-suite nativa e informó «63 all tests passed». La comprobación manual tras
-despliegue sigue pendiente. No se generó APK de distribución ni se modificaron
-los informes 1/2. HU04 conserva otros pendientes
-de integración, métricas y comprobación; no se declara cerrada en su totalidad.
+suite nativa e informó «63 all tests passed».
+
+Tras desplegar `cfabaad`, se comprobaron migración, privilegios, conservación
+de datos y salud HTTPS. Pierre confirmó el rechazo de una lista incompleta,
+confirmación íntegra por Natalia, corrección de Emilia Ausente→Presente e
+historial. Después confirmó la corrección Presente→Ausente por Fernanda con
+reemplazo vigente, consulta limitada de Camila y supervisión sin escritura del
+Súper Admin. SQL corroboró que Natalia sigue siendo la autora original y que
+la corrección de Fernanda permanece en la historia.
+
+El reemplazo de prueba de Fernanda en Grupo Mañana se revocó al finalizar,
+conservando sus otras asignaciones y la marca de asistencia. Una consulta
+posterior con su cuenta recibió 403 para esa asistencia. Las sesiones usadas
+por la comprobación automática se cerraron. No se generó APK de distribución
+ni se modificaron los informes 1/2. HU04 conserva otros pendientes de
+integración y métricas; no se declara cerrada en su totalidad.

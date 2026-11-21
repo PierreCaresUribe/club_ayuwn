@@ -42,7 +42,7 @@ git push origin main
 git push origin mvp-fichas-grupos-verificado-v1
 ```
 
-## Punto actual: mvp-entrenamientos-verificado-v1
+## Punto anterior: mvp-entrenamientos-verificado-v1
 
 Conserva el código desplegado en `b3c57f2` y la documentación de su prueba manual.
 Incluye creación y consulta autorizadas de entrenamientos, cancelación con
@@ -59,6 +59,23 @@ Publicar este punto:
 ```powershell
 git push origin main
 git push origin mvp-entrenamientos-verificado-v1
+```
+
+## Punto actual: mvp-asistencia-verificado-v1
+
+Conserva el código desplegado en `cfabaad` y la documentación de su verificación.
+Incluye registro íntegro de asistencia, correcciones con motivo por cualquier
+docente vigente del grupo según CA04.12 e historial autorizado, manteniendo
+los bloques anteriores. No declara terminadas HU04 o HU08.
+
+Evidencia: 47 pruebas enfocadas de backend, 63 pruebas de widget informadas por
+Pierre, ensayo de `club.0015_attendance`, comprobaciones SQL/HTTPS y pruebas
+manuales con docente original, reemplazante, apoderada y Súper Admin. El
+reemplazo temporal se revocó conservando las asignaciones habituales y datos.
+
+```powershell
+git push origin main
+git push origin mvp-asistencia-verificado-v1
 ```
 
 ## Recuperación segura
