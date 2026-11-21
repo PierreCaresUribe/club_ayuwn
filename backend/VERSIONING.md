@@ -1,0 +1,57 @@
+# Versiones verificadas y recuperación del código
+
+El repositorio GitHub `PierreCaresUribe/club_ayuwn` conserva el historial de
+commits publicados. Render usa ese mismo repositorio como origen; subir para
+Render también guarda el código en GitHub. Un commit local aún no publicado
+no está respaldado en GitHub.
+
+## Puntos de recuperación
+
+Después de verificar un bloque de dos o tres funcionalidades relacionadas:
+
+1. Guardar un commit descriptivo con el cambio y su evidencia de pruebas.
+2. Publicarlo en GitHub y desplegarlo en Render cuando corresponda.
+3. Completar la comprobación manual.
+4. Crear una etiqueta anotada, descriptiva y única para ese estado comprobado.
+5. Publicar la etiqueta explícitamente en GitHub. `git push origin main` por sí
+   solo no publica todas las etiquetas locales.
+
+No mover una etiqueta ya publicada a otro commit: crear otra versión con un
+nombre diferente. Los commits intermedios siguen disponibles aunque no tengan
+etiqueta propia. No hace falta crear otra copia del repositorio por versión.
+
+## Punto actual: mvp-fichas-grupos-verificado-v1
+
+Identifica el código desplegado y comprobado en `25b95a0`, junto con la
+documentación posterior de su comprobación. Incluye fichas, matrículas,
+tutelas, reingreso, datos de contacto, RUN opcional, traslados con motivo y
+períodos de grupo sin superposición. No significa que toda HU03 o todo el MVP
+estén terminados.
+
+Evidencia: 132 pruebas enfocadas de backend, 46 pruebas de widget ejecutadas
+por Pierre, ensayo de `club.0013_student_group_periods` en rama temporal de
+Neon y comprobación manual del traslado de Emilia con período anterior
+cerrado y nuevo vigente. El código de autenticación, cuentas y avisos existente
+forma parte de la instantánea; no se afirma que todos los controles futuros de
+esas historias estén implementados o que se hayan vuelto a probar manualmente.
+
+Para publicar este punto desde la raíz del repositorio:
+
+```powershell
+git push origin main
+git push origin mvp-fichas-grupos-verificado-v1
+```
+
+## Recuperación segura
+
+Consultar el historial o abrir una rama desde la etiqueta permite revisar y
+recuperar el código sin borrar versiones posteriores. No ejecutar por rutina
+`reset --hard`, forzar `main` ni eliminar migraciones o datos para volver atrás.
+Antes de desplegar código antiguo se comprueba su compatibilidad con el esquema
+de la base; una etiqueta de Git no revierte PostgreSQL automáticamente.
+
+Las etiquetas no contienen las filas de Neon, contraseñas, archivos `.env`,
+credenciales ni copias cifradas privadas. La recuperación completa requiere
+también un respaldo de datos compatible y los secretos del entorno guardados
+por separado. Las ramas temporales de ensayo con caducidad no sustituyen una
+copia independiente de la base de datos.
