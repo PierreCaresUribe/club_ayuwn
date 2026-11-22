@@ -11,6 +11,7 @@ import 'account_activation_page.dart';
 import 'api_config.dart';
 import 'notices_page.dart';
 import 'training_sessions_page.dart';
+import 'absence_notices_page.dart';
 
 void main() {
   try {
@@ -405,6 +406,16 @@ class _LoginPageState extends State<LoginPage> {
                 ),
           icon: const Icon(Icons.event_outlined),
           label: const Text('Entrenamientos'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _loading
+              ? null
+              : () => _openPage(
+                  (token) => AbsenceNoticesPage(accessToken: token),
+                ),
+          icon: const Icon(Icons.event_note_outlined),
+          label: const Text('Avisos de ausencia'),
         ),
         if (_canManageGuardianships) ...[
           const SizedBox(height: 12),

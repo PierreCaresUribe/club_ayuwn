@@ -3,13 +3,14 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Case, CharField, Count, Exists, OuterRef, Q, Subquery, Value, When, Window
 from django.utils import timezone
+from django.db.models.functions import TruncDate
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.utils.urls import replace_query_param
 from config.time_display import club_timezone, format_club_datetime, time_context
 from .evaluations import authorized_student
-from .models import AttendanceRecord, EnrollmentChange, StudentGroupPeriod, TrainingSession
+from .models import AbsenceNotice, AttendanceRecord, EnrollmentChange, StudentGroupPeriod, TrainingSession
 from .notice_views import active_assignments
 from .student_categories import category_data
 from accounts.models import UserRole
@@ -55,7 +56,8 @@ def student_sessions(user, student, start, end, now):
     rows = rows.annotate(eligible=Exists(periods), has_mark=Exists(records),
         mark_status=Subquery(records.values('status')[:1]), mark_id=Subquery(records.values('pk')[:1])
         ).filter(Q(eligible=True) | Q(has_mark=True))
-    return rows.annotate(bucket=Case(
+    notices=AbsenceNotice.objects.filter(student=student,from_date__lte=OuterRef('class_day'),to_date__gte=OuterRef('class_day'))
+    return rows.annotate(class_day=TruncDate('starts_at',tzinfo=club_timezone()),has_absence_notice=Exists(notices),bucket=Case(
         When(status='cancelled',then=Value('cancelled')),
         When(starts_at__gt=now,then=Value('future')),
         When(attendance_confirmed_at__isnull=False,mark_status='present',then=Value('present')),
@@ -97,5 +99,6 @@ def progress_response(request, student_id):
         'results':[{'id':str(row.pk),'group_name':row.group.name,'starts_at_display':format_club_datetime(row.starts_at),
             'ends_at_display':format_club_datetime(row.ends_at),'status':row.bucket,'status_name':LABELS[row.bucket],
             'included_in_percentage':row.bucket in ('present','absent'),
+            'has_absence_notice':row.has_absence_notice,
             'attendance_id':str(row.mark_id) if row.mark_id else None} for row in rows],
         'consulted_at_display':format_club_datetime(now), **time_context(now)})

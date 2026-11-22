@@ -11,6 +11,7 @@ from .student_identity import command_digest
 from .training_sessions import (SessionConflict, eligible_periods, lock_for_attendance, public_actor,
                                 readable_sessions, replay, session_data)
 from .views import readable_students
+from .absence_notices import session_notices
 
 
 def readable_session(user, session_id):
@@ -63,6 +64,16 @@ def roster_data(session, user):
     elif now > deadline: message = 'Terminó el plazo ordinario de registro: dos horas después del término.'
     elif not periods: message = 'No hay alumnas elegibles registradas para el inicio de esta clase. Revisa los datos con Administración.'
     else: message = 'Sin confirmar: una marca pendiente no significa ausencia.'
+    notices=session_notices(user,session,[item['student_id'] for item in items])
+    for item in items:
+        context=notices[item['student_id']]
+        item['absence_notices']=context['items'];item['absence_notice_count']=context['count']
+        if not context['count']:state,text='none',None
+        elif session.status=='cancelled':state,text='cancelled','Aviso informativo; la clase está cancelada y no genera ausencia.'
+        elif item['status']=='present':state,text='not_applicable','Aviso informativo; la marca actual es Presente.'
+        elif item['status']=='absent':state,text='applicable','Aviso asociado a ausencia registrada; la marca sigue siendo Ausente.'
+        else:state,text='pending','Aviso informativo; la asistencia sigue sin confirmar.'
+        item['absence_notice_state']=state;item['absence_notice_message']=text
     return {'session':session_data(session,user),'confirmed':submission is not None,
         'confirmed_at_display':format_club_datetime(submission.confirmed_at) if submission else None,
         'author_name':public_actor(submission.author) if submission else None,

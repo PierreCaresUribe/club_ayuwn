@@ -8,6 +8,7 @@ import 'api_config.dart';
 import 'attendance_page.dart';
 import 'category_progress_page.dart';
 import 'evaluations_page.dart';
+import 'absence_notices_page.dart';
 
 const _states = [
   'present',
@@ -302,6 +303,20 @@ class _StudentProgressPageState extends State<StudentProgressPage> {
                           icon: const Icon(Icons.trending_up),
                           label: const Text('Historial de categoría'),
                         ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('progress-absence-notices'),
+                          onPressed: _busy
+                              ? null
+                              : () => _open(
+                                  AbsenceNoticesPage(
+                                    accessToken: widget.accessToken,
+                                    initialStudentId: widget.studentId,
+                                    clientFactory: widget.clientFactory,
+                                  ),
+                                ),
+                          icon: const Icon(Icons.event_note_outlined),
+                          label: const Text('Avisos de ausencia'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 20),
@@ -437,6 +452,13 @@ class _StudentProgressPageState extends State<StudentProgressPage> {
                               row['status_name'],
                               style: theme.textTheme.titleMedium,
                             ),
+                            if (row['has_absence_notice'] == true)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Hay aviso de ausencia. No cambia la marca docente.',
+                                ),
+                              ),
                             if (!row['included_in_percentage'])
                               const Padding(
                                 padding: EdgeInsets.only(top: 8),

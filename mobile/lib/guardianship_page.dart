@@ -30,7 +30,7 @@ class _RequestFailed implements Exception {
 class _GuardianshipPageState extends State<GuardianshipPage> {
   static const _labels = {
     'can_view': 'Consultar ficha',
-    'can_justify_absence': 'Justificar ausencias',
+    'can_justify_absence': 'Avisar ausencias',
     'can_pay': 'Realizar pagos',
   };
 

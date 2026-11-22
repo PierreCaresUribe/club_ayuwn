@@ -521,3 +521,37 @@ class CategoryChangeCommand(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["actor", "request_id"], name="club_unique_category_command")]
+
+
+class AbsenceNotice(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="absence_notices")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    guardianship = models.ForeignKey(Guardianship, on_delete=models.PROTECT)
+    from_date = models.DateField()
+    to_date = models.DateField()
+    reason = models.CharField(max_length=300, default="", blank=True)
+    source = models.CharField(max_length=3, default="app", editable=False)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(to_date__gte=models.F("from_date")), name="club_absence_valid_dates"),
+            models.CheckConstraint(condition=models.Q(source="app"), name="club_absence_app_source"),
+            models.UniqueConstraint(fields=["author", "request_id"], name="club_absence_unique_request"),
+            models.UniqueConstraint(fields=["author", "student", "from_date", "to_date"], name="club_absence_unique_period"),
+        ]
+        indexes = [models.Index(fields=["student", "from_date", "to_date"], name="club_absence_student_dates")]
+
+
+class AbsenceNoticeEvent(models.Model):
+    notice = models.OneToOneField(AbsenceNotice, on_delete=models.PROTECT, related_name="registration_event")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=10, default="registered", editable=False)
+    effective_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(action="registered"), name="club_absence_event_action")]

@@ -40,6 +40,7 @@ from club.attendance_views import AttendanceView, AttendanceCorrectionView, Atte
 from club.evaluation_views import EvaluationListView, EvaluationDetailView, EvaluationCorrectionView, EvaluationHistoryView
 from club.category_progress_views import CategoryProgressView
 from club.student_progress_views import StudentProgressView
+from club.absence_notice_views import AbsenceNoticeListView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -47,6 +48,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path("api/ausencias/", AbsenceNoticeListView.as_view(), name="api-absence-notices"),
     path("api/alumnas/<int:student_id>/progreso/", StudentProgressView.as_view(), name="api-student-progress"),
     path("api/alumnas/<int:student_id>/categoria/", CategoryProgressView.as_view(), name="api-student-category-progress"),
     path("api/alumnas/<int:student_id>/evaluaciones/", EvaluationListView.as_view(), name="api-student-evaluations"),

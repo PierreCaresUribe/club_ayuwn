@@ -157,7 +157,35 @@ class _AttendancePageState extends State<AttendancePage> {
             (row['id'] != null && row['id'] is! String) ||
             (row['revision'] != null && row['revision'] is! int))
           throw const FormatException();
-        records.add(row);
+        final notices = row['absence_notices'] ?? [];
+        if (notices is! List ||
+            (row['absence_notice_count'] != null &&
+                row['absence_notice_count'] is! int) ||
+            (row['absence_notice_message'] != null &&
+                row['absence_notice_message'] is! String))
+          throw const FormatException();
+        for (final notice in notices) {
+          if (notice is! Map ||
+              notice['periods'] is! List ||
+              [
+                'id',
+                'author_name',
+                'reported_at_display',
+                'timing_name',
+              ].any((key) => notice[key] is! String))
+            throw const FormatException();
+          for (final period in notice['periods']) {
+            if (period is! Map ||
+                period['from_date_display'] is! String ||
+                period['to_date_display'] is! String)
+              throw const FormatException();
+          }
+        }
+        records.add({
+          ...row,
+          'absence_notices': notices,
+          'absence_notice_count': row['absence_notice_count'] ?? notices.length,
+        });
       }
       if (data['can_confirm'] == true &&
           (data['roster_token'] is! String || records.isEmpty))
@@ -372,6 +400,56 @@ class _AttendancePageState extends State<AttendancePage> {
                                     : null,
                               ),
                             ),
+                          if ((row['absence_notices'] as List).isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .secondaryContainer,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Avisos de ausencia: ${row['absence_notice_count']}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (row['absence_notice_message'] !=
+                                      null) ...[
+                                    const SizedBox(height: 8),
+                                    Text(row['absence_notice_message']),
+                                  ],
+                                  for (final notice
+                                      in row['absence_notices']) ...[
+                                    const SizedBox(height: 12),
+                                    for (final period in notice['periods'])
+                                      Text(
+                                        '${period['from_date_display']} – ${period['to_date_display']}',
+                                      ),
+                                    Text(
+                                      '${notice['timing_name']} · ${notice['author_name']}',
+                                    ),
+                                    Text(
+                                      'Avisado: ${notice['reported_at_display']}',
+                                    ),
+                                  ],
+                                  if ((row['absence_notice_count'] as int) >
+                                      (row['absence_notices'] as List).length)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        'Se muestran los tres avisos más recientes.',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (row['id'] != null) ...[
                             const SizedBox(height: 8),
                             Text('Registro inicial: ${row['author_name']}'),
