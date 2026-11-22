@@ -117,11 +117,25 @@ nueve fichas, permisos, historia, notas, asistencias y avisos existentes. Las
 tablas nuevas quedaron vacías y no se otorgó facultad de justificar. Se
 comprobaron permisos de almacenamiento del rol operativo y restricciones con
 rollback; eso no sustituye las pruebas de autorización de la API. Las huellas
-de producción no cambiaron y allí todavía no se aplicó esta migración.
+de producción no cambiaron durante el ensayo. Posteriormente se verificó
+la migración aplicada en producción y los privilegios del rol operativo.
 
 La aplicación y la suite de 96 pruebas de widget compilan. Las diez nuevas
 comprueban creación sin motivo, permisos, fechas del servidor, selección,
 reintentos, duplicado, limpieza, paginación y contexto sin alterar asistencia
 ni porcentaje. Pierre ejecutó la suite nativa y confirmó las 96 pruebas
-aprobadas. El despliegue y las pruebas manuales siguen pendientes. El bloque
-no declara cerradas todas las integraciones HU08/HU07.
+aprobadas. Pierre confirmó el despliegue de `638fc7e` y las comprobaciones
+manuales con Camila, Natalia y administración.
+
+Camila registró cuatro avisos para Emilia: posterior (21/11/2026), del mismo
+día (22/11/2026), combinado (01/11–30/11/2026) y anticipado (23/11/2026).
+La facultad de avisar fue habilitada explícitamente por administración; no
+se concedió automáticamente. La asistencia permaneció Presente y el resumen
+conservó el 100 %. Natalia consultó sin botón de registro y vio los dos avisos
+correspondientes a la clase del 21/11. Administración consultó los cuatro
+avisos sin poder registrarlos como apoderada.
+
+La sonda HTTPS automática del agente no completó la conexión por timeout;
+no se presenta como prueba aprobada. La comprobación funcional remota fue
+realizada por Pierre desde la aplicación. No se generó una APK nueva.
+El bloque no declara cerradas todas las integraciones HU08/HU07.

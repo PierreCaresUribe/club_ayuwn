@@ -116,7 +116,7 @@ git push origin main
 git push origin mvp-categorias-docentes-verificado-v1
 ```
 
-## Punto actual: mvp-progreso-asistencia-verificado-v1
+## Punto anterior: mvp-progreso-asistencia-verificado-v1
 
 Conserva el código desplegado en `c282c12` y la documentación de su verificación.
 Incluye asistencia por alumna/período, porcentaje con denominador y exclusiones,
@@ -132,6 +132,26 @@ mensual y enlaces. No declara terminada HU07 ni su integración futura con HU08.
 ```powershell
 git push origin main
 git push origin mvp-progreso-asistencia-verificado-v1
+```
+
+## Punto actual: mvp-avisos-ausencia-verificado-v1
+
+Conserva el código desplegado en `638fc7e` y la documentación de su verificación.
+Incluye avisos pasados y futuros con motivo opcional, consulta autorizada e
+información contextual en asistencia y progreso, sin cambiar las marcas ni
+el porcentaje. Conserva los bloques anteriores.
+
+Evidencia: 63 pruebas enfocadas de backend, 96 pruebas de widget informadas
+por Pierre, ensayo de `club.0018_absence_notices` en rama temporal y verificación
+SQL de migración y privilegios en producción. Pierre confirmó cuatro tipos
+de aviso con Camila, consulta docente y administrativa sin registro, dos avisos
+en la clase del 21/11 y conservación de Presente y 100 %. La sonda HTTPS
+automática terminó en timeout; la prueba funcional remota fue manual.
+No declara terminadas todas las integraciones HU08/HU07.
+
+```powershell
+git push origin main
+git push origin mvp-avisos-ausencia-verificado-v1
 ```
 
 ## Recuperación segura
