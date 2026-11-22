@@ -100,7 +100,19 @@ nuevas comprueban resumen, ausencia de porcentaje sin marcas, alcance docente,
 filtro con fecha del servidor, paginación global, limpieza por error/sesión,
 enlaces existentes revalidados y denegación al abrir una clase.
 Pierre ejecutó la suite nativa y confirmó las 86 pruebas aprobadas.
-El despliegue y la comprobación manual de este bloque siguen pendientes.
+Tras desplegar `c282c12`, salud HTTPS respondió 200 y la ruta nueva rechazó
+el acceso anónimo con 401 y `no-store`. Las consultas con administración,
+docente y apoderada respondieron 200; una alumna ajena a Camila recibió 403.
+Los contadores confirmados coincidieron con una consulta SQL independiente
+de solo lectura. No se alteraron datos deportivos/administrativos y se
+cerraron las sesiones creadas por esa comprobación.
+
+Pierre confirmó en el emulador con Camila la consulta de Emilia: una presente,
+cero ausentes, una cancelada y 100 % sobre una clase confirmada, excluyendo
+la cancelada. También confirmó el filtro «Este mes» y los enlaces de
+evaluaciones e historial de categoría. Las comprobaciones de otros roles
+en este despliegue se hicieron por API; no se atribuyen a una prueba manual.
+La etiqueta `mvp-progreso-asistencia-verificado-v1` identifica este bloque.
 
 No hay cambios de modelos ni migraciones nuevas en este bloque. No se necesitó
 otra rama de Neon ni alterar la base remota para preparar la consulta.

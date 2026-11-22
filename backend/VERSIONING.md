@@ -97,7 +97,7 @@ git push origin main
 git push origin mvp-evaluaciones-verificado-v1
 ```
 
-## Punto actual: mvp-categorias-docentes-verificado-v1
+## Punto anterior: mvp-categorias-docentes-verificado-v1
 
 Conserva el código desplegado en `4a40fb7` y la documentación de su verificación.
 Incluye decisión docente explícita de categoría, motivo e historial autorizado,
@@ -114,6 +114,24 @@ estableció su causa exacta. No declara cerrado todo el MVP ni HU07.
 ```powershell
 git push origin main
 git push origin mvp-categorias-docentes-verificado-v1
+```
+
+## Punto actual: mvp-progreso-asistencia-verificado-v1
+
+Conserva el código desplegado en `c282c12` y la documentación de su verificación.
+Incluye asistencia por alumna/período, porcentaje con denominador y exclusiones,
+historial paginado y acceso integrado a evaluaciones/categorías. No requiere
+migraciones nuevas y conserva los bloques anteriores.
+
+Evidencia: 45 pruebas enfocadas de backend, 86 pruebas de widget informadas
+por Pierre, verificación HTTPS y consultas API por los tres roles, denegación
+de alumna ajena y contraste de contadores con SQL de solo lectura. Pierre
+verificó con Camila resumen de Emilia, exclusión de clase cancelada, filtro
+mensual y enlaces. No declara terminada HU07 ni su integración futura con HU08.
+
+```powershell
+git push origin main
+git push origin mvp-progreso-asistencia-verificado-v1
 ```
 
 ## Recuperación segura
