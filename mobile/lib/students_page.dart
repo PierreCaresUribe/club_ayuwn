@@ -12,6 +12,7 @@ import 'student_registration_page.dart';
 import 'api_config.dart';
 import 'evaluations_page.dart';
 import 'category_progress_page.dart';
+import 'student_progress_page.dart';
 
 typedef _Student = ({
   int id,
@@ -357,6 +358,23 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload(page: _page);
   }
 
+  Future<void> _showProgress(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StudentProgressPage(
+          studentId: student.id,
+          accessToken: widget.accessToken,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (expired == true) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    _reload(page: _page);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -470,7 +488,9 @@ class _StudentsPageState extends State<StudentsPage> {
                             tooltip: 'Opciones de alumna',
                             enabled: !_busy,
                             onSelected: (action) {
-                              if (action == 'category-progress') {
+                              if (action == 'progress') {
+                                _showProgress(student);
+                              } else if (action == 'category-progress') {
                                 _showCategoryProgress(student);
                               } else if (action == 'evaluations') {
                                 _showEvaluations(student);
@@ -485,6 +505,14 @@ class _StudentsPageState extends State<StudentsPage> {
                               }
                             },
                             itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'progress',
+                                child: ListTile(
+                                  leading: Icon(Icons.insights_outlined),
+                                  title: Text('Progreso y asistencia'),
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
                               const PopupMenuItem(
                                 value: 'category-progress',
                                 child: ListTile(
