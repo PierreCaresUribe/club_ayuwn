@@ -555,3 +555,49 @@ class AbsenceNoticeEvent(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(action="registered"), name="club_absence_event_action")]
+
+
+class MonthlyTariff(models.Model):
+    """Configuration for exactly one calendar month; never an issued debt."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    month = models.DateField()
+    group = models.ForeignKey(TrainingGroup, null=True, on_delete=models.PROTECT)
+    student = models.ForeignKey(Student, null=True, on_delete=models.PROTECT)
+    # NULL is a removed individual override; zero is an active full scholarship.
+    amount = models.PositiveIntegerField(null=True)
+    revision = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(month__day=1), name="club_tariff_month_start"),
+            models.CheckConstraint(condition=(models.Q(group__isnull=False, student__isnull=True, amount__gt=0)
+                & models.Q(amount__isnull=False)) | models.Q(group__isnull=True, student__isnull=False), name="club_tariff_target_amount"),
+            models.CheckConstraint(condition=models.Q(amount__isnull=True) | models.Q(amount__gte=0, amount__lte=2147483647), name="club_tariff_clp_range"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1), name="club_tariff_revision"),
+            models.UniqueConstraint(fields=["group", "month"], name="club_tariff_group_month"),
+            models.UniqueConstraint(fields=["student", "month"], name="club_tariff_student_month"),
+        ]
+
+
+class TariffChange(models.Model):
+    tariff = models.ForeignKey(MonthlyTariff, on_delete=models.PROTECT, related_name="changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+    revision = models.PositiveIntegerField()
+    before_amount = models.PositiveIntegerField(null=True)
+    after_amount = models.PositiveIntegerField(null=True)
+    reason = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["actor", "request_id"], name="club_tariff_change_request"),
+            models.UniqueConstraint(fields=["tariff", "revision"], name="club_tariff_change_revision"),
+            models.CheckConstraint(condition=~models.Q(reason=""), name="club_tariff_change_reason"),
+            models.CheckConstraint(condition=(models.Q(before_amount__isnull=True, after_amount__isnull=False)
+                | models.Q(before_amount__isnull=False, after_amount__isnull=True)
+                | (models.Q(before_amount__isnull=False, after_amount__isnull=False)
+                   & ~models.Q(before_amount=models.F("after_amount")))), name="club_tariff_change_transition"),
+        ]

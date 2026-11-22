@@ -12,6 +12,7 @@ import 'api_config.dart';
 import 'notices_page.dart';
 import 'training_sessions_page.dart';
 import 'absence_notices_page.dart';
+import 'tariffs_page.dart';
 
 void main() {
   try {
@@ -418,6 +419,14 @@ class _LoginPageState extends State<LoginPage> {
           label: const Text('Avisos de ausencia'),
         ),
         if (_canManageGuardianships) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _loading
+                ? null
+                : () => _openPage((token) => TariffsPage(accessToken: token)),
+            icon: const Icon(Icons.price_change_outlined),
+            label: const Text('Tarifas mensuales'),
+          ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _loading

@@ -41,6 +41,7 @@ from club.evaluation_views import EvaluationListView, EvaluationDetailView, Eval
 from club.category_progress_views import CategoryProgressView
 from club.student_progress_views import StudentProgressView
 from club.absence_notice_views import AbsenceNoticeListView
+from club.tariff_views import TariffListView, TariffOptionsView, TariffTargetView, TariffHistoryView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -48,6 +49,10 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path("api/tarifas/", TariffListView.as_view(), name="api-tariffs"),
+    path("api/tarifas/opciones/", TariffOptionsView.as_view(), name="api-tariff-options"),
+    path("api/tarifas/destino/<str:kind>/<int:target_id>/", TariffTargetView.as_view(), name="api-tariff-target"),
+    path("api/tarifas/<uuid:tariff_id>/historial/", TariffHistoryView.as_view(), name="api-tariff-history"),
     path("api/ausencias/", AbsenceNoticeListView.as_view(), name="api-absence-notices"),
     path("api/alumnas/<int:student_id>/progreso/", StudentProgressView.as_view(), name="api-student-progress"),
     path("api/alumnas/<int:student_id>/categoria/", CategoryProgressView.as_view(), name="api-student-category-progress"),
