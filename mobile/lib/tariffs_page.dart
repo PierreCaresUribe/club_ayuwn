@@ -22,6 +22,118 @@ String _money(Object? amount) {
   return '\$$digits CLP';
 }
 
+const _months = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+String _monthName(String value) {
+  final parts = value.split('-');
+  final month = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  return month == null || month < 1 || month > 12
+      ? value
+      : '${_months[month - 1]} de ${parts[0]}';
+}
+
+Future<String?> _chooseMonth(BuildContext context, String value) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _MonthPicker(value: value),
+    );
+
+class _MonthPicker extends StatefulWidget {
+  const _MonthPicker({required this.value});
+  final String value;
+  @override
+  State<_MonthPicker> createState() => _MonthPickerState();
+}
+
+class _MonthPickerState extends State<_MonthPicker> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _year;
+  late int _month;
+  @override
+  void initState() {
+    super.initState();
+    _year = TextEditingController(text: widget.value.substring(0, 4));
+    _month = int.parse(widget.value.substring(5));
+  }
+
+  @override
+  void dispose() {
+    _year.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Elegir mes y año'),
+    content: SizedBox(
+      width: 360,
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: _month,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Mes'),
+              items: [
+                for (var i = 1; i <= 12; i++)
+                  DropdownMenuItem(value: i, child: Text(_months[i - 1])),
+              ],
+              onChanged: (value) => setState(() => _month = value!),
+            ),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: _year,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              decoration: const InputDecoration(labelText: 'Año'),
+              validator: (value) {
+                final year = int.tryParse(value ?? '');
+                return year == null || year < 1900 || year > 9999
+                    ? 'Ingresa un año válido.'
+                    : null;
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (_form.currentState!.validate())
+            Navigator.pop(
+              context,
+              '${_year.text}-${_month.toString().padLeft(2, '0')}',
+            );
+        },
+        child: const Text('Usar este mes'),
+      ),
+    ],
+  );
+}
+
 String _message(Object error) {
   if (error is _Failure) {
     if (error.status == 403)
@@ -165,19 +277,9 @@ class _TariffsPageState extends State<TariffsPage> {
   }
 
   Future<void> _pickMonth() async {
-    final current = DateTime.parse('$_month-01');
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(9999, 12, 31),
-      helpText: 'Elige el mes de vigencia',
-    );
+    final selected = await _chooseMonth(context, _month!);
     if (!mounted || selected == null) return;
-    setState(
-      () => _month =
-          '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}',
-    );
+    setState(() => _month = selected);
     await _load();
   }
 
@@ -236,6 +338,7 @@ class _TariffsPageState extends State<TariffsPage> {
         tariff: contextData?['tariff'],
         preview: contextData?['preview'],
         pending: pending,
+        onSavedMonth: (month) => _month = month,
         remember: (body) {
           _pending = Map<String, Object?>.unmodifiable(body);
           _pendingName = target!['name'];
@@ -287,12 +390,16 @@ class _TariffsPageState extends State<TariffsPage> {
                 },
         ),
         const SizedBox(height: 12),
-        TextButton.icon(
+        OutlinedButton.icon(
           onPressed: _busy || _month == null || _pending != null
               ? null
               : _pickMonth,
           icon: const Icon(Icons.calendar_month),
-          label: Text('Mes: ${_month ?? 'Cargando…'}'),
+          label: Text(
+            _month == null
+                ? 'Cargando mes…'
+                : 'Filtrar por mes: ${_monthName(_month!)}',
+          ),
         ),
         TextField(
           controller: _search,
@@ -359,7 +466,7 @@ class _TariffsPageState extends State<TariffsPage> {
                   const SizedBox(height: 10),
                   Text(_money(row['amount'])),
                   const SizedBox(height: 8),
-                  Text('Vigencia: ${row['month']}'),
+                  Text('Vigencia: ${_monthName(row['month'])}'),
                   Wrap(
                     spacing: 12,
                     children: [
@@ -531,6 +638,7 @@ class _TariffEditor extends StatefulWidget {
     required this.month,
     required this.remember,
     required this.clear,
+    required this.onSavedMonth,
     this.tariff,
     this.preview,
     this.pending,
@@ -542,6 +650,7 @@ class _TariffEditor extends StatefulWidget {
   final Map<String, Object?>? pending;
   final void Function(Map<String, Object?>) remember;
   final VoidCallback clear;
+  final ValueChanged<String> onSavedMonth;
   @override
   State<_TariffEditor> createState() => _TariffEditorState();
 }
@@ -550,12 +659,17 @@ class _TariffEditorState extends State<_TariffEditor> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _amount, _reason;
   Map<String, Object?>? _body;
+  Map<String, dynamic>? _tariff, _preview;
+  late String _month;
   bool _remove = false, _busy = false, _blocked = false;
   String? _error;
   @override
   void initState() {
     super.initState();
     _body = widget.pending;
+    _month = widget.month;
+    _tariff = widget.tariff;
+    _preview = widget.preview;
     final amount = widget.pending != null
         ? widget.pending!['amount']
         : widget.tariff?['amount'];
@@ -573,14 +687,52 @@ class _TariffEditorState extends State<_TariffEditor> {
     super.dispose();
   }
 
+  Future<void> _changeMonth() async {
+    final selected = await _chooseMonth(context, _month);
+    if (!mounted || selected == null || selected == _month) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.call(
+        'GET',
+        '/api/tarifas/destino/${widget.kind}/${widget.target['id']}/?month=$selected',
+      );
+      if (result['month'] != selected ||
+          (result['tariff'] != null && !_validRow(result['tariff'])))
+        throw const FormatException();
+      if (!mounted) return;
+      setState(() {
+        _month = selected;
+        _tariff = result['tariff'];
+        _preview = result['preview'];
+        _amount.text = _tariff?['amount']?.toString() ?? '';
+        _reason.clear();
+        _remove = false;
+      });
+    } catch (error) {
+      if (mounted)
+        setState(() {
+          _error = _message(error);
+          _blocked = true;
+          _tariff = null;
+          _preview = null;
+          _amount.clear();
+        });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _save() async {
     if (_busy || _blocked || !_form.currentState!.validate()) return;
     _body ??= {
       'request_id': newRequestId(),
-      'month': widget.month,
+      'month': _month,
       'kind': widget.kind,
       'target_id': widget.target['id'],
-      'revision': widget.tariff?['revision'] ?? 0,
+      'revision': _tariff?['revision'] ?? 0,
       'amount': _remove ? null : int.parse(_amount.text),
       'reason': _reason.text.trim(),
     };
@@ -594,6 +746,7 @@ class _TariffEditorState extends State<_TariffEditor> {
       if (!_validRow(result['tariff']) || result['receipt'] is! Map)
         throw const FormatException();
       widget.clear();
+      widget.onSavedMonth(_body!['month'] as String);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted)
@@ -627,11 +780,20 @@ class _TariffEditorState extends State<_TariffEditor> {
               children: [
                 Text(widget.target['name']),
                 const SizedBox(height: 8),
-                Text('Mes: ${widget.month}'),
-                if (widget.preview != null) ...[
+                const Text('Mes de vigencia'),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy || _blocked || _body != null
+                      ? null
+                      : _changeMonth,
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(_monthName(_month)),
+                ),
+                if (_busy) const LinearProgressIndicator(),
+                if (_preview != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Referencia con grupo actual: ${widget.preview!['amount'] == null ? 'Sin tarifa' : _money(widget.preview!['amount'])}. No es un cobro emitido.',
+                    'Referencia con grupo actual: ${_preview!['amount'] == null ? 'Sin tarifa' : _money(_preview!['amount'])}. No es un cobro emitido.',
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -659,7 +821,7 @@ class _TariffEditorState extends State<_TariffEditor> {
                   const Text(
                     r'$0 representa una beca completa. No genera un pago electrónico de $0.',
                   ),
-                  if (widget.tariff?['amount'] != null || _remove)
+                  if (_tariff?['amount'] != null || _remove)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _remove,

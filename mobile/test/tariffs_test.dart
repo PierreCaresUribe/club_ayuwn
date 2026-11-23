@@ -103,6 +103,107 @@ Future<void> _newIndividual(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Elegir vigencia dentro del formulario consulta revisión del nuevo mes y actualiza el filtro tras guardar',
+    (tester) async {
+      Map<String, dynamic>? posted;
+      final consulted = <String?>[];
+      await _open(tester, (request) async {
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({
+            'tariff': {..._row(amount: 55000, revision: 5), 'month': '2027-12'},
+            'receipt': {'amount': 55000},
+          }, 201);
+        }
+        if (request.url.path.contains('destino')) {
+          final month = request.url.queryParameters['month'];
+          consulted.add(month);
+          return _json({
+            'month': month,
+            'tariff': {
+              ..._row(
+                amount: month == '2027-12' ? 45000 : 30000,
+                revision: month == '2027-12' ? 4 : 1,
+              ),
+              'month': month,
+            },
+          });
+        }
+        return _json({
+          ..._list(rows: [_row()]),
+          'month': request.url.queryParameters['month'] ?? '2026-11',
+        });
+      });
+      await _tap(tester, find.text('Modificar'));
+      await _tap(tester, find.text('Noviembre de 2026'));
+      await _tap(tester, find.byType(DropdownButtonFormField<int>));
+      await _tap(tester, find.text('Diciembre').last);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Año'), '2027');
+      await _tap(tester, find.text('Usar este mes'));
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Monto mensual en CLP'),
+            )
+            .controller!
+            .text,
+        '45000',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Monto mensual en CLP'),
+        '55000',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Motivo del cambio'),
+        'Actualización para diciembre',
+      );
+      await _tap(tester, find.text('Guardar tarifa'));
+      expect(consulted, ['2026-11', '2027-12']);
+      expect(posted!['month'], '2027-12');
+      expect(posted!['revision'], 4);
+      expect(find.text('Filtrar por mes: Diciembre de 2027'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Cancelar elección del mes conserva monto y revisión del formulario',
+    (tester) async {
+      Map<String, dynamic>? posted;
+      var targetQueries = 0;
+      await _open(tester, (request) async {
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({
+            'tariff': _row(amount: 35000, revision: 2),
+            'receipt': {'amount': 35000},
+          }, 201);
+        }
+        if (request.url.path.contains('destino')) {
+          targetQueries++;
+          return _target(row: _row());
+        }
+        return _json(_list(rows: [_row()]));
+      });
+      await _tap(tester, find.text('Modificar'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Monto mensual en CLP'),
+        '35000',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Motivo del cambio'),
+        'Cambio de monto',
+      );
+      await _tap(tester, find.text('Noviembre de 2026'));
+      await tester.enterText(find.widgetWithText(TextFormField, 'Año'), '2027');
+      await _tap(tester, find.text('Cancelar'));
+      await _tap(tester, find.text('Guardar tarifa'));
+      expect(targetQueries, 1);
+      expect(posted!['month'], '2026-11');
+      expect(posted!['revision'], 1);
+      expect(posted!['amount'], 35000);
+    },
+  );
+  testWidgets(
     'Configura beca cero como monto individual con mes del servidor',
     (tester) async {
       Map<String, dynamic>? posted;
@@ -237,6 +338,14 @@ void main() {
       await _tap(tester, find.text('Guardar tarifa'));
       await _tap(tester, find.text('Cerrar'));
       await _tap(tester, find.text('Reintentar envío pendiente'));
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Noviembre de 2026'),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(
         tester
             .widget<TextFormField>(

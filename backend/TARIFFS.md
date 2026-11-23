@@ -77,7 +77,12 @@ Rutas:
 
 Flutter añade Tarifas mensuales solo al menú administrativo. Permite elegir
 mes, buscar, configurar grupo/excepción, registrar beca, retirar excepción y
-consultar historial. Un envío incierto conserva cuerpo y UUID en RAM al cerrar
+consultar historial. La vigencia se elige dentro del formulario por mes y año,
+sin pedir un día. El control del listado se identifica como filtro de consulta.
+Cambiar la vigencia del formulario consulta de nuevo el monto y la revisión
+de ese mes; al guardar, el listado muestra el mes guardado. Cancelar la elección
+conserva los datos anteriores. Un envío incierto bloquea cambios de vigencia y
+conserva cuerpo y UUID en RAM al cerrar
 y reabrir el formulario; no permite reemplazarlo silenciosamente. Un conflicto
 exige actualizar. Una denegación retira datos visibles y una sesión vencida
 propaga el cierre de sesión. No hay persistencia sensible ni nueva APK.
@@ -95,11 +100,18 @@ CREATEDB al usuario de aplicación y la base local de uso quedó intacta.
 almacenamiento con el rol operativo, beca cero y restricciones, revirtiendo
 los registros sintéticos. Se preservaron nueve alumnas, matrículas, tutelas,
 historial deportivo y cuatro avisos de ausencia. Las huellas de producción no
-cambiaron; la migración de este bloque aún no se aplicó allí. La rama temporal
+cambiaron durante el ensayo. Después del despliegue informado por Pierre se
+verificaron en producción la migración aplicada y los privilegios del rol
+operativo mediante consultas de solo lectura. La rama temporal
 no sustituye un respaldo independiente de los datos.
 
-La app y la suite de 104 pruebas de widget compilan; ocho pruebas nuevas cubren
+Pierre ejecutó y aprobó las 104 pruebas de widget del bloque inicial; ocho nuevas cubren
 beca cero, cancelación, retirada, reintento incierto, conflicto, denegación,
-paginación segura y expiración. Su ejecución nativa queda pendiente de Pierre;
-compilar no equivale a ejecutar. Después corresponden publicación, despliegue
-y comprobación manual de tarifas con admin_demo y denegación por otros roles.
+paginación segura y expiración. Confirmó el funcionamiento del flujo
+administrativo y solicitó integrar el mes en el formulario.
+
+La revisión de interfaz añade dos pruebas para cambio de vigencia con revisión
+correcta y cancelación sin alterar datos. La suite de 106 pruebas compila;
+la ejecución nativa de las diez pruebas de tarifas actualizadas y la revisión
+visual quedan pendientes. Compilar no equivale a ejecutar. Este ajuste no cambia
+API, esquema ni datos y no requiere otro despliegue de Render para probarlo.
