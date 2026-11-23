@@ -608,6 +608,8 @@ class _ExtraFormState extends State<_ExtraForm> {
                         ),
                       ],
                       Text(_suggestion!['message']),
+                      if (_suggestion!['basis_label'] is String)
+                        Text(_suggestion!['basis_label']),
                       if (_suggestion!['amount'] is int &&
                           _suggestion!['amount'] > 0)
                         OutlinedButton(

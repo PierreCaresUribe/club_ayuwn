@@ -25,10 +25,21 @@ el POST conserva el importe manual confirmado, aunque sea distinto.
 
 Django calcula la orientación por días calendario inclusivos desde el ingreso
 hasta fin de mes, según tarifa individual/grupal conocida de ese período,
-redondeando una vez al peso con `ROUND_HALF_UP`. No usa el reloj del móvil ni
-el grupo actual para inventar un historial desconocido. Si faltan datos,
-existe ya un cobro de ingreso/ordinaria o hay una matrícula ambigua, no ofrece
-un importe. Esto no bloquea un monto manual autorizado cuando el registro
+redondeando una vez al peso con `ROUND_HALF_UP`. La tarifa normal se configura
+una vez por grupo/mes; las excepciones individuales son solo para casos
+particulares. No se exige una excepción por cada alumna para obtener referencia.
+
+Si consta el grupo al ingresar, usa ese grupo. Cuando ese historial es
+incompleto, puede orientar usando la tarifa del **grupo actual**, identificada
+expresamente como referencia actual, sin reconstruir ni cambiar períodos
+deportivos. Esta alternativa solo pertenece a la sugerencia opcional; no
+cambia las reglas temporales de emisión ordinaria ni crea deuda. Si falta la
+tarifa grupal, el mensaje nombra el grupo y pide configurar su monto una vez,
+sin recomendar crear excepciones para todas las alumnas.
+
+No usa el reloj del móvil. Si no hay grupo o tarifa de referencia, existe ya
+un cobro de ingreso/ordinaria o hay una matrícula ambigua, no ofrece un
+importe. Esto no bloquea un monto manual autorizado cuando el registro
 sea válido; las prohibiciones de duplicar conceptos/ingresos siguen aplicándose.
 Una referencia cero no genera un cobro ni obliga a elegir otro importe.
 
@@ -124,13 +135,15 @@ siguiente paso de despliegue. No debe confundirse esto con un cron ya funcionand
 
 ## Verificación y pendientes
 
-Pasaron 67 pruebas enfocadas: 20 de extraordinarios, 25 de ordinarias y 22 de
+Pasaron 69 pruebas enfocadas: 22 de extraordinarios, 25 de ordinarias y 22 de
 tarifas, con nueve casos de concurrencia en total. Incluyen importe manual sin
 prorrateo, inmediato/mes siguiente, calendarios, independencia de conceptos,
 permisos, duplicados, reversión de transacción ante fallo de auditoría,
 conservación de una cuota histórica, bloqueo del ingreso duplicado y simulación/
 repetición de la generación ordinaria, sugerencia opcional, monto manual
-distinto, permisos y calendario/redondeo de referencia. La base local de uso quedó intacta.
+distinto, permisos y calendario/redondeo de referencia, prioridad del grupo
+histórico y referencia actual identificada sin alterar historial. La base local
+de uso quedó intacta.
 
 `club.0021_extraordinary_charges` pasó en la rama temporal de Neon
 `br-small-night-bd7re3tf`, con caducidad 24/11/2026 20:49:22 UTC. Se verificaron

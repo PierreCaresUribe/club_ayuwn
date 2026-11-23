@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.db import IntegrityError,close_old_connections,connections,transaction
 from django.test import TestCase,TransactionTestCase
 from config.time_display import club_timezone
-from .models import ExtraordinaryCharge,ExtraordinaryChargeEvent,MonthlyCharge,StudentGroupPeriod,Enrollment
+from .models import ExtraordinaryCharge,ExtraordinaryChargeEvent,MonthlyCharge,MonthlyTariff,StudentGroupPeriod,Enrollment
 from .extraordinary_charges import collection_dates,extraordinary_data
 from .tests_monthly_charges import ChargeFixtures
 
@@ -166,10 +166,29 @@ class EntrySuggestionTests(ExtraFixtures,TestCase):
         for person in (self.teacher,self.guardian):self.assertEqual(self.suggestion(person).status_code,403)
         self.assertEqual(self.suggestion()['Cache-Control'],'no-store')
 
-    def test_missing_historical_group_does_not_invent_suggestion_or_block_authorized_manual_amount(self):
+    def test_missing_historical_group_uses_labeled_current_group_reference_without_changing_history(self):
         StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=datetime(2026,11,18,tzinfo=club_timezone()))
-        self.assertIsNone(self.suggestion().data['amount'])
+        before=list(StudentGroupPeriod.objects.filter(student=self.student).values())
+        result=self.suggestion().data
+        self.assertEqual(result['amount'],15000)
+        self.assertEqual(result['basis'],'current_group_reference')
+        self.assertIn('historial de ingreso incompleto',result['basis_label'])
+        self.assertFalse(MonthlyCharge.objects.exists())
+        self.assertEqual(list(StudentGroupPeriod.objects.filter(student=self.student).values()),before)
         self.assertEqual(self.register(amount=12999).status_code,201)
+
+    def test_missing_group_tariff_names_the_group_instead_of_requiring_individual_exceptions(self):
+        MonthlyTariff.objects.filter(group=self.a).update(month=date(2026,10,1))
+        result=self.suggestion().data
+        self.assertIsNone(result['amount']);self.assertIn(self.a.name,result['message'])
+        self.assertIn('no hace falta una excepción individual',result['message'])
+
+    def test_known_group_at_entry_has_priority_over_current_group_for_reference(self):
+        self.student.current_group=self.b;self.student.save(update_fields=['current_group'])
+        self.configure(target_id=self.b.pk,amount=45000)
+        result=self.suggestion().data
+        self.assertEqual(result['amount'],15000);self.assertEqual(result['basis'],'historical_group')
+        self.assertIn(self.a.name,result['basis_label'])
 
     def test_individual_tariff_takes_priority_and_zero_reference_does_not_create_charge(self):
         self.individual(amount=24000)

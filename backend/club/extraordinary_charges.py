@@ -44,15 +44,21 @@ def entry_suggestion(user, student_id, period):
         return unavailable('No consta un ingreso parcial vigente en ese mes. Revisa el concepto y el monto autorizado.')
     tariff=MonthlyTariff.objects.filter(student=student,month=period,amount__isnull=False).first()
     source='student'
+    basis='individual';basis_label='Tarifa individual excepcional del mes'
     if tariff is None:
-        membership=StudentGroupPeriod.objects.filter(student=student,enrollment=enrollment,starts_at__lte=enrollment.starts_at).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=enrollment.starts_at)).first()
-        if membership is None:return unavailable('Falta historial del grupo al ingresar. No se inventa una sugerencia; puedes usar un monto autorizado.')
-        tariff=MonthlyTariff.objects.filter(group_id=membership.group_id,month=period).first();source='group'
+        membership=StudentGroupPeriod.objects.filter(student=student,enrollment=enrollment,starts_at__lte=enrollment.starts_at).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=enrollment.starts_at)).select_related('group').first()
+        group=membership.group if membership else student.current_group
+        if group is None:return unavailable('No hay grupo de referencia ni tarifa configurada para orientar el monto. Puedes usar el importe autorizado.')
+        basis='historical_group' if membership else 'current_group_reference'
+        basis_label=(f'Tarifa de {group.name} al ingresar' if membership else f'Referencia con {group.name}, grupo actual; historial de ingreso incompleto')
+        tariff=MonthlyTariff.objects.filter(group_id=group.pk,month=period).first();source='group'
+        if tariff is None:return unavailable(f'Falta configurar la tarifa de {group.name} para {period.strftime("%m/%Y")}. Configura el monto del grupo una sola vez; no hace falta una excepción individual.')
     if tariff is None:return unavailable('Falta la tarifa del mes para orientar el monto. Puedes registrar el importe autorizado.')
     covered=days-entered.day+1
     amount=int((Decimal(tariff.amount)*covered/days).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
     return {'amount':amount,'is_binding':False,'base_amount':tariff.amount,'covered_days':covered,
         'days_in_month':days,'source':source,'period':period.strftime('%Y-%m'),
+        'basis':basis,'basis_label':basis_label,
         'message':'Sugerencia por días calendario; no obliga a usar ese monto. Administración confirma el importe autorizado.' if amount>0 else 'La referencia es cero. No se sugiere generar un cobro; cualquier importe distinto debe estar autorizado.'}
 
 
