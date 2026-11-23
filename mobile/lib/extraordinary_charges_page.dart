@@ -206,7 +206,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
-          'Cada concepto conserva su monto y período por separado. Administración registra el importe autorizado; no se calcula un proporcional.',
+          'Cada concepto conserva su monto y período por separado. Administración decide el importe autorizado y puede consultar una sugerencia opcional para ingresos parciales.',
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
