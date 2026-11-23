@@ -363,6 +363,10 @@ class _ExtraFormState extends State<_ExtraForm> {
   late String _period;
   String _purpose = 'entry', _timing = 'immediate';
   Map<String, Object?>? _body;
+  Map<String, dynamic>? _suggestion;
+  String? _suggestionError;
+  bool _loadingSuggestion = false;
+  int _suggestionEpoch = 0;
   String? _error;
   bool _busy = false, _blocked = false;
   @override
@@ -381,11 +385,67 @@ class _ExtraFormState extends State<_ExtraForm> {
 
   @override
   void dispose() {
+    _suggestionEpoch++;
     _concept.dispose();
     _amount.dispose();
     _reason.dispose();
     _day.dispose();
     super.dispose();
+  }
+
+  void _clearSuggestion() {
+    _suggestionEpoch++;
+    _suggestion = null;
+    _suggestionError = null;
+    _loadingSuggestion = false;
+  }
+
+  Future<void> _loadSuggestion() async {
+    if (_busy ||
+        _blocked ||
+        _body != null ||
+        _purpose != 'entry' ||
+        _loadingSuggestion)
+      return;
+    final epoch = ++_suggestionEpoch;
+    final period = _period;
+    setState(() {
+      _loadingSuggestion = true;
+      _suggestion = null;
+      _suggestionError = null;
+    });
+    try {
+      final data = await widget.call(
+        'GET',
+        '/api/alumnas/${widget.target['id']}/cobros-extraordinarios/sugerencia/?period=$period',
+      );
+      if (data['is_binding'] != false ||
+          data['message'] is! String ||
+          (data['amount'] != null &&
+              (data['amount'] is! int ||
+                  data['base_amount'] is! int ||
+                  data['covered_days'] is! int ||
+                  data['days_in_month'] is! int)))
+        throw const FormatException();
+      if (mounted &&
+          epoch == _suggestionEpoch &&
+          _period == period &&
+          _body == null)
+        setState(() => _suggestion = data);
+    } catch (error) {
+      if (mounted && epoch == _suggestionEpoch && _body == null)
+        setState(() {
+          _suggestionError =
+              error is _Failure && [403, 404].contains(error.status)
+              ? _message(error)
+              : 'No pudimos consultar la sugerencia. Puedes continuar con el monto autorizado.';
+          if (error is _Failure && [403, 404].contains(error.status))
+            _blocked = true;
+        });
+    } finally {
+      if (mounted && epoch == _suggestionEpoch)
+        setState(() => _loadingSuggestion = false);
+    }
   }
 
   Future<void> _save() async {
@@ -431,6 +491,7 @@ class _ExtraFormState extends State<_ExtraForm> {
     setState(() {
       _busy = true;
       _error = null;
+      _clearSuggestion();
     });
     try {
       final data = await widget.call(
@@ -491,7 +552,10 @@ class _ExtraFormState extends State<_ExtraForm> {
                       ),
                     ],
                     onChanged: enabled
-                        ? (value) => setState(() => _purpose = value!)
+                        ? (value) => setState(() {
+                            _purpose = value!;
+                            _clearSuggestion();
+                          })
                         : null,
                   ),
                   const SizedBox(height: 16),
@@ -514,13 +578,50 @@ class _ExtraFormState extends State<_ExtraForm> {
                               _period,
                             );
                             if (mounted && month != null)
-                              setState(() => _period = month);
+                              setState(() {
+                                _period = month;
+                                _clearSuggestion();
+                              });
                           }
                         : null,
                     icon: const Icon(Icons.calendar_month),
                     label: Text(billingMonthName(_period)),
                   ),
                   const SizedBox(height: 16),
+                  if (_purpose == 'entry') ...[
+                    TextButton.icon(
+                      onPressed: enabled && !_loadingSuggestion
+                          ? _loadSuggestion
+                          : null,
+                      icon: const Icon(Icons.calculate_outlined),
+                      label: const Text('Ver monto orientativo'),
+                    ),
+                    if (_loadingSuggestion) const LinearProgressIndicator(),
+                    if (_suggestionError != null) Text(_suggestionError!),
+                    if (_suggestion != null) ...[
+                      if (_suggestion!['amount'] != null) ...[
+                        Text(
+                          'Monto orientativo: ${_money(_suggestion!['amount'])}',
+                        ),
+                        Text(
+                          '${_money(_suggestion!['base_amount'])} × ${_suggestion!['covered_days']}/${_suggestion!['days_in_month']} días',
+                        ),
+                      ],
+                      Text(_suggestion!['message']),
+                      if (_suggestion!['amount'] is int &&
+                          _suggestion!['amount'] > 0)
+                        OutlinedButton(
+                          onPressed: enabled
+                              ? () => setState(
+                                  () => _amount.text =
+                                      '${_suggestion!['amount']}',
+                                )
+                              : null,
+                          child: const Text('Usar monto sugerido'),
+                        ),
+                    ],
+                    const SizedBox(height: 12),
+                  ],
                   TextFormField(
                     controller: _amount,
                     enabled: enabled,

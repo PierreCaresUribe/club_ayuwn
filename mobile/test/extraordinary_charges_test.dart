@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:club_ayuwn/extraordinary_charges_page.dart';
@@ -123,6 +124,93 @@ Future<void> _confirm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Sugerencia no sobrescribe lo escrito y usarla permite editar libremente el importe final',
+    (tester) async {
+      final suggestion = Completer<http.Response>();
+      Map<String, dynamic>? posted;
+      await _open(tester, (request) async {
+        if (request.url.path.contains('sugerencia')) return suggestion.future;
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({
+            'charge': {..._row(), 'amount': posted!['amount']},
+          }, 201);
+        }
+        return _json(_list());
+      });
+      await _form(tester);
+      await tester.ensureVisible(find.text('Ver monto orientativo'));
+      await tester.tap(find.text('Ver monto orientativo'));
+      await tester.pump();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+        '13000',
+      );
+      suggestion.complete(
+        _json({
+          'amount': 15000,
+          'base_amount': 30000,
+          'covered_days': 15,
+          'days_in_month': 30,
+          'is_binding': false,
+          'message': 'Referencia opcional.',
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+            )
+            .controller!
+            .text,
+        '13000',
+      );
+      await _tap(tester, find.text('Usar monto sugerido'));
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+            )
+            .controller!
+            .text,
+        '15000',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+        '14000',
+      );
+      await _confirm(tester);
+      expect(posted!['amount'], 14000);
+      expect(posted!.containsKey('suggested_amount'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'Sugerencia no disponible permite registrar el monto manual autorizado',
+    (tester) async {
+      Map<String, dynamic>? posted;
+      await _open(tester, (request) async {
+        if (request.url.path.contains('sugerencia'))
+          return _json({
+            'amount': null,
+            'is_binding': false,
+            'message': 'No hay datos suficientes para recomendar un importe.',
+          });
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({'charge': _row()}, 201);
+        }
+        return _json(_list());
+      });
+      await _form(tester);
+      await _tap(tester, find.text('Ver monto orientativo'));
+      expect(find.text('Usar monto sugerido'), findsNothing);
+      await _confirm(tester);
+      expect(posted!['amount'], 12000);
+    },
+  );
   testWidgets(
     'Registro inmediato envía monto manual sin cálculo proporcional y requiere confirmación',
     (tester) async {

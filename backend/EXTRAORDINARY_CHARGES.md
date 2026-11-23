@@ -5,7 +5,7 @@
 El 23/11/2026 Pierre aprobó reemplazar el proporcional automático de un ingreso
 a mitad de mes por un monto fijado por Súper Admin según lo autorizado por la
 directiva. Se exige concepto, período, motivo y monto CLP entero positivo. No
-se calcula ni sugiere un proporcional. También admite otros conceptos
+se impone un proporcional. También admite otros conceptos
 autorizados. Es una decisión del MVP, sin atribuir validación institucional
 definitiva y sin modificar informes académicos.
 
@@ -14,6 +14,30 @@ individual → grupal y sus vencimientos. Un ingreso posterior al primer día de
 mes exige extraordinario en ese primer período; no se cobra automáticamente
 ni un proporcional ni el mes completo. Desde el siguiente mes puede emitirse
 su ordinaria según la tarifa configurada.
+
+## Referencia opcional aprobada posteriormente
+
+Pierre pidió conservar el proporcional como **sugerencia editable**, sin volver
+a imponerlo al cobro. El formulario ofrece «Ver monto orientativo» y, si hay
+datos suficientes, «Usar monto sugerido». Consultar nunca cambia el importe
+escrito. Usar la referencia lo copia al campo y permite editarlo nuevamente;
+el POST conserva el importe manual confirmado, aunque sea distinto.
+
+Django calcula la orientación por días calendario inclusivos desde el ingreso
+hasta fin de mes, según tarifa individual/grupal conocida de ese período,
+redondeando una vez al peso con `ROUND_HALF_UP`. No usa el reloj del móvil ni
+el grupo actual para inventar un historial desconocido. Si faltan datos,
+existe ya un cobro de ingreso/ordinaria o hay una matrícula ambigua, no ofrece
+un importe. Esto no bloquea un monto manual autorizado cuando el registro
+sea válido; las prohibiciones de duplicar conceptos/ingresos siguen aplicándose.
+Una referencia cero no genera un cobro ni obliga a elegir otro importe.
+
+`GET /api/alumnas/<id>/cobros-extraordinarios/sugerencia/?period=YYYY-MM` es
+solo administrativo y no crea deuda ni eventos de emisión. La respuesta
+indica `is_binding=false`. La sugerencia no es un campo obligatorio ni un
+importe validado como mínimo/máximo por el registro. Se descartan respuestas
+tardías al cambiar período/tipo o comenzar un envío; nunca sobrescriben el
+monto manual. El monto definitivo mantiene motivo, actor y auditoría.
 
 ## Registro, fechas y conceptos separados
 
@@ -100,12 +124,13 @@ siguiente paso de despliegue. No debe confundirse esto con un cron ya funcionand
 
 ## Verificación y pendientes
 
-Pasaron 61 pruebas enfocadas: 14 de extraordinarios, 25 de ordinarias y 22 de
+Pasaron 67 pruebas enfocadas: 20 de extraordinarios, 25 de ordinarias y 22 de
 tarifas, con nueve casos de concurrencia en total. Incluyen importe manual sin
 prorrateo, inmediato/mes siguiente, calendarios, independencia de conceptos,
 permisos, duplicados, reversión de transacción ante fallo de auditoría,
 conservación de una cuota histórica, bloqueo del ingreso duplicado y simulación/
-repetición de la generación ordinaria. La base local de uso quedó intacta.
+repetición de la generación ordinaria, sugerencia opcional, monto manual
+distinto, permisos y calendario/redondeo de referencia. La base local de uso quedó intacta.
 
 `club.0021_extraordinary_charges` pasó en la rama temporal de Neon
 `br-small-night-bd7re3tf`, con caducidad 24/11/2026 20:49:22 UTC. Se verificaron
@@ -114,8 +139,11 @@ sintéticos. Se preservaron exactamente las cuotas emitidas y el resto de los
 datos de demostración. Las huellas de producción no cambiaron; no se aplicó
 allí esta migración durante el ensayo. La rama temporal no sustituye un respaldo.
 
-La suite de 123 pruebas de widget compila, con ocho pruebas nuevas de
-extraordinarios y una de conservación visual de cuota anterior. La ejecución
-nativa enfocada de 17 pruebas y el despliegue/prueba manual quedan pendientes.
+La suite de 125 pruebas de widget compila, con diez pruebas nuevas de
+extraordinarios y una de conservación visual de cuota anterior. Las dos
+adicionales verifican que la respuesta tardía no sobrescribe el monto, que
+usar la sugerencia permite volver a editarlo y que se puede continuar sin
+referencia disponible. La ejecución nativa enfocada de 19 pruebas y el
+despliegue/prueba manual quedan pendientes.
 Flow, el pago conjunto, correcciones financieras y el programador periódico
 no se declaran completados por este bloque.

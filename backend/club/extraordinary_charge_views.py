@@ -2,8 +2,11 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.response import Response
 from accounts.models import UserRole
+from accounts.views import IsClubSuperAdmin
+from rest_framework.permissions import IsAuthenticated
 from accounts.pending_registration_views import StrictInputSerializer
-from .extraordinary_charges import collection_dates, extraordinary_data, register_extraordinary
+from .extraordinary_charges import collection_dates, extraordinary_data, register_extraordinary, entry_suggestion
+from .notice_views import NoticeBaseView
 from .models import ExtraordinaryCharge
 from .monthly_charge_views import ChargeQuery, MonthlyChargeListView
 from .monthly_charges import financial_students
@@ -21,6 +24,19 @@ class ExtraordinaryInput(StrictInputSerializer):
     timing=serializers.ChoiceField(choices=['immediate','next_month'])
     due_day=serializers.IntegerField(min_value=1,max_value=31,default=5)
     expected_collection_month=MonthField()
+
+
+class SuggestionQuery(StrictInputSerializer):
+    period=MonthField()
+
+
+class EntrySuggestionView(NoticeBaseView):
+    permission_classes=[IsAuthenticated,IsClubSuperAdmin]
+    http_method_names=['get','head','options']
+
+    def get(self,request,student_id):
+        query=SuggestionQuery(data=request.query_params);query.is_valid(raise_exception=True)
+        return Response(entry_suggestion(request.user,student_id,query.validated_data['period']))
 
 
 class ExtraordinaryChargeListView(MonthlyChargeListView):

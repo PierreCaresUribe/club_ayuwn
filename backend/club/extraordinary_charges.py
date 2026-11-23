@@ -2,10 +2,13 @@
 import unicodedata
 from calendar import monthrange
 from datetime import date
+from datetime import datetime, time, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.db.models import Q
 from django.utils import timezone
-from .models import ExtraordinaryCharge, ExtraordinaryChargeEvent, MonthlyCharge, Student
+from .models import ExtraordinaryCharge, ExtraordinaryChargeEvent, MonthlyCharge, MonthlyTariff, Enrollment, Student, StudentGroupPeriod
 from .monthly_charges import billing_now, locked_root
 from .student_identity import command_digest
 from .tariffs import lock_financial_writes
@@ -18,6 +21,39 @@ def collection_dates(timing, due_day, *, today=None):
     if timing == 'immediate': return today.replace(day=1), today
     month = date(today.year + (today.month == 12), 1 if today.month == 12 else today.month + 1, 1)
     return month, month.replace(day=min(due_day,monthrange(month.year,month.month)[1]))
+
+
+@transaction.atomic
+def entry_suggestion(user, student_id, period):
+    """Optional orientation only; register_extraordinary never enforces this amount."""
+    lock_financial_writes(); locked_root(user)
+    student=get_object_or_404(Student.objects.select_for_update(),pk=student_id)
+    unavailable=lambda message:{'amount':None,'is_binding':False,'message':message}
+    if MonthlyCharge.objects.filter(student=student,month=period).exists() or ExtraordinaryCharge.objects.filter(student=student,period=period,purpose='entry').exists():
+        return unavailable('Ya existe un cobro de ingreso o una mensualidad para ese período. Consulta el registro antes de crear otro.')
+    today=timezone.localdate(billing_now(),club_timezone())
+    if period>today.replace(day=1):return unavailable('Consulta el ingreso cuando la matrícula haya comenzado.')
+    days=monthrange(period.year,period.month)[1]
+    start=datetime.combine(period,time.min,tzinfo=club_timezone())
+    end=datetime.combine(period.replace(day=days)+timedelta(days=1),time.min,tzinfo=club_timezone())
+    enrollments=list(Enrollment.objects.filter(student=student,starts_at__lt=end).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=start)))
+    if len(enrollments)!=1 or enrollments[0].status!='habilitada':
+        return unavailable('La matrícula del período requiere revisión. Puedes registrar únicamente el monto autorizado.')
+    enrollment=enrollments[0];entered=timezone.localdate(enrollment.starts_at,club_timezone())
+    if entered<=period or entered>today:
+        return unavailable('No consta un ingreso parcial vigente en ese mes. Revisa el concepto y el monto autorizado.')
+    tariff=MonthlyTariff.objects.filter(student=student,month=period,amount__isnull=False).first()
+    source='student'
+    if tariff is None:
+        membership=StudentGroupPeriod.objects.filter(student=student,enrollment=enrollment,starts_at__lte=enrollment.starts_at).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=enrollment.starts_at)).first()
+        if membership is None:return unavailable('Falta historial del grupo al ingresar. No se inventa una sugerencia; puedes usar un monto autorizado.')
+        tariff=MonthlyTariff.objects.filter(group_id=membership.group_id,month=period).first();source='group'
+    if tariff is None:return unavailable('Falta la tarifa del mes para orientar el monto. Puedes registrar el importe autorizado.')
+    covered=days-entered.day+1
+    amount=int((Decimal(tariff.amount)*covered/days).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
+    return {'amount':amount,'is_binding':False,'base_amount':tariff.amount,'covered_days':covered,
+        'days_in_month':days,'source':source,'period':period.strftime('%Y-%m'),
+        'message':'Sugerencia por días calendario; no obliga a usar ese monto. Administración confirma el importe autorizado.' if amount>0 else 'La referencia es cero. No se sugiere generar un cobro; cualquier importe distinto debe estar autorizado.'}
 
 
 def extraordinary_data(row, user, *, today=None):

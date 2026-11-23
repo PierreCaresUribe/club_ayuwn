@@ -141,3 +141,55 @@ class ExtraordinaryConcurrencyTests(ExtraFixtures,TransactionTestCase):
     def test_concurrent_new_requests_cannot_duplicate_same_entry_or_concept(self):
         self.assertEqual(self.together(lambda:self.register(),lambda:self.register()),[201,409])
         self.assertEqual(ExtraordinaryCharge.objects.count(),1)
+
+
+class EntrySuggestionTests(ExtraFixtures,TestCase):
+    def setUp(self):
+        self.prepare()
+        entry=datetime(2026,11,16,12,tzinfo=club_timezone())
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(starts_at=entry)
+        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=entry)
+        self.path=f'/api/alumnas/{self.student.pk}/cobros-extraordinarios/sugerencia/'
+
+    def suggestion(self,person=None,period='2026-11'):
+        return self.client_for(person or self.root).get(self.path,{'period':period})
+
+    def test_suggested_proportional_is_optional_and_actual_manual_amount_can_differ(self):
+        response=self.suggestion();self.assertEqual(response.status_code,200)
+        self.assertEqual(response.data['amount'],15000);self.assertFalse(response.data['is_binding'])
+        self.assertEqual((response.data['covered_days'],response.data['days_in_month']),(15,30))
+        self.assertFalse(ExtraordinaryCharge.objects.exists());self.assertFalse(MonthlyCharge.objects.exists())
+        self.assertEqual(self.register(amount=12000).status_code,201)
+        self.assertEqual(ExtraordinaryCharge.objects.get().amount,12000)
+
+    def test_only_active_superadmin_can_consult_suggestion(self):
+        for person in (self.teacher,self.guardian):self.assertEqual(self.suggestion(person).status_code,403)
+        self.assertEqual(self.suggestion()['Cache-Control'],'no-store')
+
+    def test_missing_historical_group_does_not_invent_suggestion_or_block_authorized_manual_amount(self):
+        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=datetime(2026,11,18,tzinfo=club_timezone()))
+        self.assertIsNone(self.suggestion().data['amount'])
+        self.assertEqual(self.register(amount=12999).status_code,201)
+
+    def test_individual_tariff_takes_priority_and_zero_reference_does_not_create_charge(self):
+        self.individual(amount=24000)
+        self.assertEqual(self.suggestion().data['amount'],12000)
+        self.assertEqual(self.suggestion().data['source'],'student')
+        self.individual(amount=0,revision=1)
+        self.assertEqual(self.suggestion().data['amount'],0)
+        self.assertFalse(ExtraordinaryCharge.objects.exists())
+
+    def test_rounding_is_reference_only_and_leap_month_uses_actual_calendar(self):
+        self.configure(revision=1,amount=3)
+        self.assertEqual(self.suggestion().data['amount'],2)
+        entered=datetime(2024,2,15,12,tzinfo=club_timezone())
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(starts_at=entered)
+        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=entered)
+        self.configure(month='2024-02',amount=1000)
+        result=self.suggestion(period='2024-02').data
+        self.assertEqual((result['amount'],result['days_in_month']),(517,29))
+
+    def test_existing_entry_is_not_recommended_again_and_get_never_changes_its_amount(self):
+        self.register(amount=12000)
+        self.assertIsNone(self.suggestion().data['amount'])
+        self.assertEqual(ExtraordinaryCharge.objects.get().amount,12000)

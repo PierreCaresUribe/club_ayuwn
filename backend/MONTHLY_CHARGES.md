@@ -122,7 +122,7 @@ No hay caché sensible persistente ni nueva APK.
 ## Evidencia
 
 La evidencia de 47 pruebas y del despliegue de `0020` descrita abajo corresponde
-al bloque anterior. La sustitución de reglas, 61 pruebas enfocadas actualizadas,
+al bloque anterior. La sustitución de reglas, 67 pruebas enfocadas actualizadas,
 la migración `0021` y sus verificaciones se registran en
 `EXTRAORDINARY_CHARGES.md`; no debe interpretarse el prorrateo histórico como
 política vigente.
