@@ -601,3 +601,48 @@ class TariffChange(models.Model):
                 | (models.Q(before_amount__isnull=False, after_amount__isnull=False)
                    & ~models.Q(before_amount=models.F("after_amount")))), name="club_tariff_change_transition"),
         ]
+
+
+class MonthlyCharge(models.Model):
+    """Issued financial snapshot. A zero amount is non-payable, never a payment."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name='monthly_charges')
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT)
+    month = models.DateField()
+    group = models.ForeignKey(TrainingGroup, null=True, on_delete=models.PROTECT)
+    tariff = models.ForeignKey(MonthlyTariff, on_delete=models.PROTECT)
+    tariff_revision = models.PositiveIntegerField()
+    base_amount = models.PositiveIntegerField()
+    amount = models.PositiveIntegerField()
+    covered_from = models.DateField()
+    covered_days = models.PositiveSmallIntegerField()
+    days_in_month = models.PositiveSmallIntegerField()
+    due_day = models.PositiveSmallIntegerField()
+    nominal_due_date = models.DateField()
+    due_date = models.DateField()
+    snapshot = models.JSONField()
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['student','month'], name='club_charge_student_month'),
+            models.UniqueConstraint(fields=['issued_by','request_id'], name='club_charge_issue_request'),
+            models.CheckConstraint(condition=models.Q(month__day=1), name='club_charge_month_start'),
+            models.CheckConstraint(condition=models.Q(amount__gte=0, amount__lte=models.F('base_amount'), base_amount__lte=2147483647), name='club_charge_amount'),
+            models.CheckConstraint(condition=models.Q(covered_days__gte=1, covered_days__lte=models.F('days_in_month'), days_in_month__gte=28, days_in_month__lte=31), name='club_charge_days'),
+            models.CheckConstraint(condition=models.Q(covered_from__gte=models.F('month')), name='club_charge_covered_start'),
+            models.CheckConstraint(condition=models.Q(due_day__gte=1, due_day__lte=31, due_date__gte=models.F('nominal_due_date'), nominal_due_date__gte=models.F('month')), name='club_charge_due'),
+        ]
+
+
+class MonthlyChargeEvent(models.Model):
+    charge = models.OneToOneField(MonthlyCharge, on_delete=models.PROTECT, related_name='issue_event')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=6, default='issued', editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(action='issued'), name='club_charge_event_issued')]

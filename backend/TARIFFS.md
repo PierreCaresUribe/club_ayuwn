@@ -8,8 +8,9 @@ representa beca completa, no ausencia de configuración. Son decisiones del
 MVP, sin atribuir aprobación institucional definitiva al club. No se modifican
 los informes 1 y 2.
 
-Este bloque configura montos e historial. No emite mensualidades, genera deuda,
-calcula prorrateo, decide vencimientos ni procesa pagos. Tampoco suspende
+Este bloque configura montos e historial. Por sí mismo no emite mensualidades, genera deuda,
+calcula prorrateo, decide vencimientos ni procesa pagos. El incremento de emisión
+se documenta en `MONTHLY_CHARGES.md`. Tampoco suspende
 matrícula, cuentas o acceso deportivo. Flow queda para un bloque posterior.
 
 ## Datos y prioridad
@@ -47,9 +48,11 @@ y apoderados reciben denegación, incluso con facultad tutelar de pago. No se
 exponen asuntos financieros en sus pantallas deportivas. La futura consulta
 de deudas bajo `can_pay` será un contrato separado.
 
-Cada escritura exige motivo, UUID de petición y revisión esperada. Se bloquea
-el grupo/alumna para serializar tanto creación inicial como modificaciones,
-y se vuelve a comprobar el rol administrativo bajo bloqueo de usuario.
+Cada escritura exige motivo, UUID de petición y revisión esperada. Tarifas y
+emisión comparten un bloqueo transaccional financiero antes de bloquear usuario
+y grupo/alumna. Esto serializa creación, modificaciones y emisión, incluyendo
+la aparición o retirada de una excepción individual durante una emisión.
+Se vuelve a comprobar el rol administrativo bajo bloqueo de usuario.
 Configuración y `TariffChange` se guardan en una transacción. La auditoría
 conserva actor real, antes/después, revisión, motivo y hora del servidor; el
 nombre presentado es Administración. No admite edición/borrado por la API.

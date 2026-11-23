@@ -13,6 +13,7 @@ import 'notices_page.dart';
 import 'training_sessions_page.dart';
 import 'absence_notices_page.dart';
 import 'tariffs_page.dart';
+import 'monthly_charges_page.dart';
 
 void main() {
   try {
@@ -85,6 +86,7 @@ class _LoginPageState extends State<LoginPage> {
   String? _error;
   String? _accessToken;
   bool _canManageGuardianships = false;
+  bool _canConsultMonthlyCharges = false;
 
   @override
   void dispose() {
@@ -103,6 +105,7 @@ class _LoginPageState extends State<LoginPage> {
 
     String? token;
     var canManageGuardianships = false;
+    var canConsultMonthlyCharges = false;
     String? error;
     final client = widget.clientFactory?.call() ?? http.Client();
     try {
@@ -123,6 +126,10 @@ class _LoginPageState extends State<LoginPage> {
         if (body case {'access': final String access} when access.isNotEmpty) {
           token = access;
           canManageGuardianships = body['role'] == 'super_admin';
+          canConsultMonthlyCharges = [
+            'super_admin',
+            'guardian',
+          ].contains(body['role']);
         } else {
           error = 'El servidor no devolvió un token de acceso.';
         }
@@ -148,6 +155,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _accessToken = token;
       _canManageGuardianships = canManageGuardianships;
+      _canConsultMonthlyCharges = canConsultMonthlyCharges;
       _error = error;
       _loading = false;
     });
@@ -179,6 +187,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _accessToken = null;
       _canManageGuardianships = false;
+      _canConsultMonthlyCharges = false;
       _error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
     });
   }
@@ -194,6 +203,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _accessToken = null;
       _canManageGuardianships = false;
+      _canConsultMonthlyCharges = false;
       _loading = true;
       _closingSession = true;
       _error = null;
@@ -418,6 +428,18 @@ class _LoginPageState extends State<LoginPage> {
           icon: const Icon(Icons.event_note_outlined),
           label: const Text('Avisos de ausencia'),
         ),
+        if (_canConsultMonthlyCharges) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _loading
+                ? null
+                : () => _openPage(
+                    (token) => MonthlyChargesPage(accessToken: token),
+                  ),
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const Text('Mensualidades'),
+          ),
+        ],
         if (_canManageGuardianships) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(

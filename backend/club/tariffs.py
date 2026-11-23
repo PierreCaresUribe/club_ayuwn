@@ -1,5 +1,5 @@
 """HU09 configuration only. No invoices, balances or payment orders are created."""
-from django.db import transaction
+from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
@@ -31,15 +31,23 @@ def effective_tariff(student, month):
     return {'amount': None, 'source': 'missing', 'tariff_id': None, 'revision': None}
 
 
+def lock_financial_writes():
+    # Small MVP: serialize configuration and issuance before taking row locks.
+    # This also protects absence/creation of an individual override during issue.
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_advisory_xact_lock(%s)', [792420180517])
+
+
 @transaction.atomic
 def configure_tariff(user, data):
+    lock_financial_writes()
+    actor = User.objects.select_for_update(no_key=True).filter(pk=user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
+    if actor is None:
+        raise PermissionDenied('Solo Administración puede configurar tarifas.')
     kind = data['kind']
     target_model = Student if kind == 'student' else TrainingGroup
     # Parent lock serializes first creation as well as updates by different admins.
     target = get_object_or_404(target_model.objects.select_for_update(), pk=data['target_id'])
-    actor = User.objects.select_for_update(no_key=True).filter(pk=user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
-    if actor is None:
-        raise PermissionDenied('Solo Administración puede configurar tarifas.')
     previous = TariffChange.objects.select_related('tariff__student', 'tariff__group').filter(actor=actor, request_id=data['request_id']).first()
     if previous:
         if previous.payload_digest != command_digest(data):

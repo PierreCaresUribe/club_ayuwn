@@ -51,6 +51,25 @@ Future<String?> _chooseMonth(BuildContext context, String value) =>
       builder: (_) => _MonthPicker(value: value),
     );
 
+Future<String?> selectBillingMonth(BuildContext context, String value) =>
+    _chooseMonth(context, value);
+String billingMonthName(String value) => _monthName(value);
+
+Future<Map<String, dynamic>?> selectBillingTarget(
+  BuildContext context, {
+  required Future<Map<String, dynamic>> Function(
+    String,
+    String, [
+    Map<String, Object?>?,
+  ])
+  call,
+  required String Function(int, String) path,
+  required String title,
+}) => showDialog<Map<String, dynamic>>(
+  context: context,
+  builder: (_) => _TargetPicker(call: call, path: path, title: title),
+);
+
 class _MonthPicker extends StatefulWidget {
   const _MonthPicker({required this.value});
   final String value;

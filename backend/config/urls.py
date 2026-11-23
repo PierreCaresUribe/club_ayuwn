@@ -42,6 +42,7 @@ from club.category_progress_views import CategoryProgressView
 from club.student_progress_views import StudentProgressView
 from club.absence_notice_views import AbsenceNoticeListView
 from club.tariff_views import TariffListView, TariffOptionsView, TariffTargetView, TariffHistoryView
+from club.monthly_charge_views import MonthlyChargeListView, MonthlyChargeOptionsView, MonthlyChargePreviewView, MonthlyChargeIssueView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -49,6 +50,10 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/mensualidades/', MonthlyChargeListView.as_view(), name='api-monthly-charges'),
+    path('api/mensualidades/opciones/', MonthlyChargeOptionsView.as_view(), name='api-monthly-charge-options'),
+    path('api/alumnas/<int:student_id>/mensualidades/vista-previa/', MonthlyChargePreviewView.as_view(), name='api-monthly-charge-preview'),
+    path('api/alumnas/<int:student_id>/mensualidades/emitir/', MonthlyChargeIssueView.as_view(), name='api-monthly-charge-issue'),
     path("api/tarifas/", TariffListView.as_view(), name="api-tariffs"),
     path("api/tarifas/opciones/", TariffOptionsView.as_view(), name="api-tariff-options"),
     path("api/tarifas/destino/<str:kind>/<int:target_id>/", TariffTargetView.as_view(), name="api-tariff-target"),
