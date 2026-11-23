@@ -87,7 +87,7 @@ y reabrir el formulario; no permite reemplazarlo silenciosamente. Un conflicto
 exige actualizar. Una denegación retira datos visibles y una sesión vencida
 propaga el cierre de sesión. No hay persistencia sensible ni nueva APK.
 
-## Evidencia y siguiente comprobación
+## Evidencia y límites
 
 Pasaron 50 pruebas enfocadas en PostgreSQL temporal: 22 de tarifas y 28 de
 avisos de ausencia. Incluyen permisos, beca cero, retirada, prioridad, meses,
@@ -110,8 +110,15 @@ beca cero, cancelación, retirada, reintento incierto, conflicto, denegación,
 paginación segura y expiración. Confirmó el funcionamiento del flujo
 administrativo y solicitó integrar el mes en el formulario.
 
-La revisión de interfaz añade dos pruebas para cambio de vigencia con revisión
-correcta y cancelación sin alterar datos. La suite de 106 pruebas compila;
-la ejecución nativa de las diez pruebas de tarifas actualizadas y la revisión
-visual quedan pendientes. Compilar no equivale a ejecutar. Este ajuste no cambia
-API, esquema ni datos y no requiere otro despliegue de Render para probarlo.
+La revisión de interfaz `79638cd` añade dos pruebas para cambio de vigencia con
+revisión correcta y cancelación sin alterar datos. La suite de 106 pruebas
+compila; Pierre ejecutó las diez pruebas de tarifas actualizadas y confirmó
+su aprobación. No se afirma que se ejecutara otra vez la suite completa de
+106 después de este ajuste. También confirmó visualmente el formulario y el
+funcionamiento administrativo de tarifas, excepciones, beca e historial.
+
+El backend desplegado corresponde a `012cf8c`; el ajuste Flutter se probó en
+el emulador y no requiere cambios de API, esquema o datos. La comprobación
+manual de este bloque se realizó con Administración; las denegaciones a
+docentes y apoderados están cubiertas por las pruebas automatizadas. No se
+generó una nueva APK ni se declaran terminadas emisión, vencimientos o pagos.

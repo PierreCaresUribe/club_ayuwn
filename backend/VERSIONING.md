@@ -134,7 +134,7 @@ git push origin main
 git push origin mvp-progreso-asistencia-verificado-v1
 ```
 
-## Punto actual: mvp-avisos-ausencia-verificado-v1
+## Punto anterior: mvp-avisos-ausencia-verificado-v1
 
 Conserva el código desplegado en `638fc7e` y la documentación de su verificación.
 Incluye avisos pasados y futuros con motivo opcional, consulta autorizada e
@@ -152,6 +152,27 @@ No declara terminadas todas las integraciones HU08/HU07.
 ```powershell
 git push origin main
 git push origin mvp-avisos-ausencia-verificado-v1
+```
+
+## Punto actual: mvp-tarifas-verificado-v1
+
+Conserva el backend desplegado en `012cf8c`, la interfaz ajustada en `79638cd`
+y la documentación de su verificación. Incluye tarifas por grupo y mes,
+excepciones por alumna con beca de cero pesos, retirada de excepción,
+prioridad individual/grupal e historial administrativo. Conserva los bloques
+anteriores. No emite mensualidades ni procesa pagos y no declara cerrada HU09.
+
+Evidencia: 50 pruebas enfocadas de backend, 104 pruebas de widget iniciales
+informadas por Pierre y diez pruebas de tarifas actualizadas tras el ajuste
+de interfaz. La suite ampliada de 106 compila, sin afirmar una nueva ejecución
+completa. Se ensayó `club.0019_monthly_tariffs` en rama temporal y se verificaron
+migración y privilegios en producción mediante SQL de solo lectura. Pierre
+confirmó el flujo administrativo y la selección de vigencia en el formulario.
+Las denegaciones de otros roles se comprobaron de forma automatizada.
+
+```powershell
+git push origin main
+git push origin mvp-tarifas-verificado-v1
 ```
 
 ## Recuperación segura
