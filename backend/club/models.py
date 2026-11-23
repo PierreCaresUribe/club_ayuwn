@@ -646,3 +646,43 @@ class MonthlyChargeEvent(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(action='issued'), name='club_charge_event_issued')]
+
+
+class ExtraordinaryCharge(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name='extraordinary_charges')
+    concept = models.CharField(max_length=120)
+    concept_key = models.CharField(max_length=360, editable=False)
+    purpose = models.CharField(max_length=5, choices=[('entry','Ingreso parcial'),('other','Otro concepto')])
+    period = models.DateField()
+    amount = models.PositiveIntegerField()
+    reason = models.CharField(max_length=300)
+    timing = models.CharField(max_length=10, choices=[('immediate','Inmediato'),('next_month','Mes siguiente')])
+    collection_month = models.DateField()
+    due_date = models.DateField()
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['issued_by','request_id'], name='club_extra_charge_request'),
+            models.UniqueConstraint(fields=['student','period','concept_key'], name='club_extra_charge_concept_period'),
+            models.UniqueConstraint(fields=['student','period'], condition=models.Q(purpose='entry'), name='club_extra_charge_one_entry'),
+            models.CheckConstraint(condition=models.Q(amount__gt=0,amount__lte=2147483647), name='club_extra_charge_amount'),
+            models.CheckConstraint(condition=models.Q(period__day=1, collection_month__day=1, due_date__gte=models.F('collection_month')), name='club_extra_charge_dates'),
+            models.CheckConstraint(condition=models.Q(timing__in=['immediate','next_month']), name='club_extra_charge_timing'),
+            models.CheckConstraint(condition=models.Q(purpose__in=['entry','other']), name='club_extra_charge_purpose'),
+            models.CheckConstraint(condition=~models.Q(concept='') & ~models.Q(concept_key='') & ~models.Q(reason=''), name='club_extra_charge_text'),
+        ]
+
+
+class ExtraordinaryChargeEvent(models.Model):
+    charge = models.OneToOneField(ExtraordinaryCharge, on_delete=models.PROTECT, related_name='issue_event')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=6, default='issued', editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(action='issued'),name='club_extra_event_issued')]

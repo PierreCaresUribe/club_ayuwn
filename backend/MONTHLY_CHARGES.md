@@ -1,12 +1,13 @@
-# HU09 — Vista previa, emisión y consulta de mensualidades
+# HU09 — Mensualidades ordinarias y conservación de cuotas anteriores
 
 ## Decisiones aprobadas para el MVP
 
-Pierre aprobó expresamente tres reglas de diseño: ingreso a mitad de mes
-proporcional por días calendario, cinco días desde emisión efectiva tardía y
-tarifa del nuevo grupo desde el mes siguiente a un traslado. La excepción
-individual del mes mantiene prioridad. No son confirmaciones institucionales
-definitivas y no se modifican los informes 1 y 2.
+El 23/11/2026 Pierre sustituyó expresamente el prorrateo automático por cobros
+extraordinarios con monto manual autorizado (`EXTRAORDINARY_CHARGES.md`). Las
+mensualidades ordinarias toman la tarifa mensual completa. Se conservan las
+reglas de cinco días desde emisión tardía, tarifa del nuevo grupo desde el mes
+siguiente y prioridad de excepción individual. Son decisiones del prototipo,
+sin atribuir aprobación institucional definitiva ni modificar los informes 1/2.
 
 Este incremento implementa emisión **supervisada por Administración**, por
 alumna/período, con vista previa y confirmación. No configura todavía un
@@ -14,18 +15,19 @@ programador periódico en Render, emisión masiva, recordatorios o Flow. El
 servicio transaccional es la base para recuperar cuotas faltantes sin duplicar;
 la ejecución programada se incorporará separadamente. No se mueve dinero.
 
-## Cálculo y vencimiento
+## Cálculo y vencimiento vigentes
 
-- Días incluidos: desde la fecha local de inicio de matrícula, inclusive,
-  hasta el último día del mes. Matrícula previa al mes: mes completo.
-- Fórmula: monto mensual seleccionado × días incluidos ÷ días del mes.
-  `Decimal` y `ROUND_HALF_UP` redondean una sola vez al peso entero más cercano;
-  medio peso sube. Se consideran meses de 28, 29, 30 y 31 días.
+- Matrícula iniciada después del primer día local del mes: no se emite una
+  ordinaria en ese período, ni proporcional ni completa. Administración debe
+  registrar el ingreso como extraordinario con su monto autorizado. La
+  ordinaria puede comenzar el mes siguiente.
+- Matrícula previa al mes o iniciada el primer día: importe mensual completo
+  de la tarifa aplicable, sin división por días ni cálculo proporcional.
 - Grupo: el vigente al inicio local del mes o, para un ingreso posterior, en
   el instante de inicio de esa matrícula. Un traslado posterior no cambia la
   base del mes actual. No se usa sin más el grupo actual de la ficha.
 - La excepción individual activa de ese mes, incluido cero, reemplaza el
-  monto grupal antes de aplicar la proporción. No hay arrastre de tarifas
+  monto grupal. No hay arrastre de tarifas
   hacia meses sin configuración.
 - Día normal configurable del 1 al 31 **en la vista previa de cada emisión**,
   inicialmente 5. Si el mes es más corto, se toma su último día. Es un dato
@@ -35,12 +37,24 @@ la ejecución programada se incorporará separadamente. No se mueve dinero.
   Vencida empieza después de terminar la fecha de vencimiento, sin mora
   retroactiva, intereses automáticos ni suspensión deportiva/de cuenta.
 
-Ejemplo: tarifa de 30.000, ingreso el 16/11, emisión el 22/11 y día normal 5:
-30.000 × 15/30 = 15.000 CLP; vencimiento 27/11.
+Ejemplo: una alumna ingresa el 16/11. Django no calcula el monto de noviembre;
+si la directiva autoriza 12.000, Administración registra un extraordinario por
+12.000. La ordinaria de diciembre tomará su tarifa configurada de diciembre.
 
 Una base cero queda registrada como **Beca completa**, sin deuda exigible ni
-orden electrónica de cero pesos. Si una base positiva muy pequeña redondea a
-cero, se informa **Sin cobro por redondeo**, sin presentarla como beca.
+orden electrónica de cero pesos.
+
+## Cuotas emitidas bajo la regla sustituida
+
+La consulta de solo lectura encontró una cuota proporcional ya emitida. No se
+recalcula, elimina ni convierte en extraordinario. Sus importes, vencimientos,
+referencias, auditoría e instantánea se conservan. La interfaz identifica ese
+cálculo como anterior. Corregirlo requiere una futura operación autorizada y
+auditada; no se habilita edición libre.
+
+Las instantáneas nuevas usan versión 2 sin prorrateo; una vista previa antigua
+sin emitir no puede continuar con la regla anterior. El reintento exacto de una
+emisión ya completada sigue devolviendo su recibo histórico.
 
 ## Casos que se bloquean antes de emitir
 
@@ -106,6 +120,12 @@ actualizar; una denegación borra datos visibles y expiración propaga salida.
 No hay caché sensible persistente ni nueva APK.
 
 ## Evidencia
+
+La evidencia de 47 pruebas y del despliegue de `0020` descrita abajo corresponde
+al bloque anterior. La sustitución de reglas, 61 pruebas enfocadas actualizadas,
+la migración `0021` y sus verificaciones se registran en
+`EXTRAORDINARY_CHARGES.md`; no debe interpretarse el prorrateo histórico como
+política vigente.
 
 Pasaron 47 pruebas enfocadas en PostgreSQL temporal: 25 de mensualidades y
 22 de tarifas, incluidos siete casos de concurrencia entre ambos módulos.

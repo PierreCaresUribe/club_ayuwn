@@ -43,6 +43,7 @@ from club.student_progress_views import StudentProgressView
 from club.absence_notice_views import AbsenceNoticeListView
 from club.tariff_views import TariffListView, TariffOptionsView, TariffTargetView, TariffHistoryView
 from club.monthly_charge_views import MonthlyChargeListView, MonthlyChargeOptionsView, MonthlyChargePreviewView, MonthlyChargeIssueView
+from club.extraordinary_charge_views import ExtraordinaryChargeListView
 from club.student_category_views import StudentInitialCategoryView
 from club.student_withdrawal_views import StudentWithdrawalView
 from club.student_reentry_views import StudentReentryView
@@ -50,6 +51,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/cobros-extraordinarios/',ExtraordinaryChargeListView.as_view(),name='api-extraordinary-charges'),
     path('api/mensualidades/', MonthlyChargeListView.as_view(), name='api-monthly-charges'),
     path('api/mensualidades/opciones/', MonthlyChargeOptionsView.as_view(), name='api-monthly-charge-options'),
     path('api/alumnas/<int:student_id>/mensualidades/vista-previa/', MonthlyChargePreviewView.as_view(), name='api-monthly-charge-preview'),

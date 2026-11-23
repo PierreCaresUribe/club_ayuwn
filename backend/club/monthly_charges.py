@@ -1,7 +1,6 @@
 """Supervised HU09 issuance: server calculation, immutable debt, no money movement."""
 from calendar import monthrange
 from datetime import datetime, time, timedelta
-from decimal import Decimal, ROUND_HALF_UP
 
 from django.core import signing
 from django.db import transaction
@@ -39,6 +38,7 @@ def charge_data(row, *, today=None):
     today = today or timezone.localdate(timezone=club_timezone())
     state = 'no_charge' if row.amount == 0 else 'overdue' if today > row.due_date else 'pending'
     label = ('Beca completa' if row.base_amount == 0 else 'Sin cobro por redondeo') if state == 'no_charge' else 'Vencida' if state == 'overdue' else 'Pendiente'
+    legacy_prorated = row.covered_days != row.days_in_month or row.amount != row.base_amount
     return {'id': str(row.pk), 'student_id': row.student_id, 'student_name': row.student.display_name,
         'month': row.month.strftime('%Y-%m'), 'base_amount': row.base_amount, 'amount': row.amount,
         'source': row.snapshot['source'], 'covered_from': row.covered_from.isoformat(),
@@ -48,7 +48,9 @@ def charge_data(row, *, today=None):
         'late_issue': row.snapshot['late_issue'], 'status': state, 'status_name': label,
         'issued_at_display': format_club_datetime(row.issued_at), 'issuer_name': 'Administración',
         'payable': row.amount > 0, 'can_pay_online': False,
-        'rounding': 'Peso más cercano; medio peso se redondea hacia arriba.'}
+        'calculation_kind': 'legacy_prorated' if legacy_prorated else 'ordinary',
+        'calculation_label': 'Cálculo anterior conservado' if legacy_prorated else 'Tarifa mensual completa',
+        'rounding': 'Regla anterior conservada.' if legacy_prorated else None}
 
 
 def calculation(student, month, due_day, *, now=None):
@@ -71,6 +73,8 @@ def calculation(student, month, due_day, *, now=None):
         raise SessionConflict('El período tiene una suspensión no financiera pendiente de revisar.')
     anchor = max(start_at, enrollment.starts_at)
     covered_from = max(month, timezone.localdate(enrollment.starts_at, tz))
+    if covered_from > month:
+        raise SessionConflict('El ingreso a mitad de mes requiere un cobro extraordinario con monto definido por Administración. La mensualidad ordinaria comienza el mes siguiente.')
     period = StudentGroupPeriod.objects.filter(student=student, enrollment=enrollment,
         starts_at__lte=anchor).filter(Q(ends_at__isnull=True) | Q(ends_at__gt=anchor)).select_related('group').first()
     individual = MonthlyTariff.objects.filter(student=student, month=month).first()
@@ -83,8 +87,8 @@ def calculation(student, month, due_day, *, now=None):
         source = 'group'
     if tariff is None:
         raise SessionConflict('Falta configurar la tarifa de este mes antes de emitir.')
-    covered_days = (end - covered_from).days + 1
-    amount = int((Decimal(tariff.amount) * covered_days / days).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    covered_days = days
+    amount = tariff.amount
     nominal = month.replace(day=min(due_day, days))
     late = today > nominal
     due = today + timedelta(days=5) if late else nominal
@@ -96,7 +100,7 @@ def calculation(student, month, due_day, *, now=None):
         'base_amount': tariff.amount, 'amount': amount, 'covered_from': covered_from.isoformat(),
         'covered_days': covered_days, 'days_in_month': days, 'due_day': due_day,
         'nominal_due_date': nominal.isoformat(), 'due_date': due.isoformat(), 'late_issue': late,
-        'calculated_on': today.isoformat(), 'rounding': 'ROUND_HALF_UP', 'version': 1}
+        'calculated_on': today.isoformat(), 'rounding': 'NOT_APPLICABLE', 'version': 2}
 
 
 def locked_root(user):

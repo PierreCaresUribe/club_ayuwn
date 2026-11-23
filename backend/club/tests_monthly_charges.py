@@ -22,7 +22,7 @@ class ChargeFixtures(TariffFixtures):
         self.now = datetime(2026,11,22,12,tzinfo=club_timezone())
         clock = patch('club.monthly_charges.billing_now', side_effect=lambda: self.now)
         clock.start(); self.addCleanup(clock.stop)
-        self.start = datetime(2026,11,16,12,tzinfo=club_timezone())
+        self.start = datetime(2026,11,1,0,tzinfo=club_timezone())
         Enrollment.objects.filter(student=self.student).update(starts_at=self.start)
         self.enrollment = Enrollment.objects.get(student=self.student)
         StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=self.start)
@@ -42,15 +42,16 @@ class ChargeFixtures(TariffFixtures):
 class MonthlyChargeTests(ChargeFixtures, TestCase):
     def setUp(self): self.prepare()
 
-    def test_midmonth_inclusive_days_and_late_due_are_server_calculated(self):
+    def test_ordinary_full_tariff_and_late_due_are_server_calculated(self):
         preview = self.preview(); self.assertTrue(preview.data['can_issue'])
         result = preview.data['calculation']
-        self.assertEqual((result['base_amount'],result['amount'],result['covered_days'],result['days_in_month']), (30000,15000,15,30))
+        self.assertEqual((result['base_amount'],result['amount'],result['covered_days'],result['days_in_month']), (30000,30000,30,30))
+        self.assertEqual(result['version'],2)
         self.assertEqual(result['due_date'],'2026-11-27'); self.assertTrue(result['late_issue'])
         self.assertFalse(MonthlyCharge.objects.exists())
         response = self.issue(preview.data['preview_token']); self.assertEqual(response.status_code,201)
         row = MonthlyCharge.objects.get(); event = MonthlyChargeEvent.objects.get()
-        self.assertEqual((row.amount,row.due_date,row.issued_by),(15000,date(2026,11,27),self.root))
+        self.assertEqual((row.amount,row.due_date,row.issued_by),(30000,date(2026,11,27),self.root))
         self.assertEqual((event.actor,event.charge),(self.root,row)); self.assertFalse(response.data['charge']['can_pay_online'])
 
     def test_normal_due_day_and_month_end_clamp_use_calendar_days(self):
@@ -60,28 +61,27 @@ class MonthlyChargeTests(ChargeFixtures, TestCase):
         self.assertEqual(self.preview().data['calculation']['due_date'],'2026-11-05')
         self.assertEqual(self.preview(due_day=31).data['calculation']['due_date'],'2026-11-30')
 
-    def test_entire_month_and_leap_february_round_half_up_consistently(self):
-        start = datetime(2024,2,29,12,tzinfo=club_timezone())
+    def test_entire_month_and_leap_february_keep_configured_full_tariff(self):
+        start = datetime(2024,2,1,0,tzinfo=club_timezone())
         Enrollment.objects.filter(pk=self.enrollment.pk).update(starts_at=start)
         StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=start)
         self.configure(month='2024-02',amount=1000)
         result = calculation(self.student,date(2024,2,1),5,now=self.now)
-        self.assertEqual((result['covered_days'],result['days_in_month'],result['amount']),(1,29,34))
+        self.assertEqual((result['covered_days'],result['days_in_month'],result['amount']),(29,29,1000))
         self.configure(month='2026-12',amount=30001)
         result = calculation(self.student,date(2026,12,1),5,now=datetime(2026,12,1,12,tzinfo=club_timezone()))
         self.assertEqual((result['covered_days'],result['amount']),(31,30001))
         self.configure(month='2026-11',revision=1,amount=3)
         self.assertEqual(calculation(self.student,date(2026,11,1),5,now=self.now)['amount'],3)
 
-    def test_half_peso_rounds_up_and_small_positive_base_can_round_to_zero_without_claiming_scholarship(self):
-        self.configure(revision=1,amount=1)
-        self.assertEqual(self.preview().data['calculation']['amount'],1)
-        last = datetime(2026,11,30,12,tzinfo=club_timezone())
-        self.now = last
-        Enrollment.objects.filter(pk=self.enrollment.pk).update(starts_at=last)
-        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=last)
-        response = self.issue(); self.assertEqual(response.data['charge']['amount'],0)
-        self.assertEqual(response.data['charge']['status_name'],'Sin cobro por redondeo')
+    def test_midmonth_entry_never_prorates_or_emits_full_ordinary_fee(self):
+        entry=datetime(2026,11,16,12,tzinfo=club_timezone())
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(starts_at=entry)
+        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=entry)
+        self.individual(amount=12000)
+        preview=self.preview().data
+        self.assertFalse(preview['can_issue']);self.assertIn('extraordinario',preview['message'])
+        self.assertFalse(MonthlyCharge.objects.exists())
 
     def test_individual_priority_and_zero_scholarship_are_recorded_without_electronic_order(self):
         self.individual(amount=0)
@@ -107,7 +107,7 @@ class MonthlyChargeTests(ChargeFixtures, TestCase):
         self.configure(revision=1,amount=60000); self.individual(amount=0)
         row.refresh_from_db(); self.assertEqual((row.amount,row.due_date,row.snapshot),before)
         preview = self.preview(due_day=20).data
-        self.assertFalse(preview['can_issue']); self.assertEqual(preview['existing']['amount'],15000)
+        self.assertFalse(preview['can_issue']); self.assertEqual(preview['existing']['amount'],30000)
 
     def test_stale_tariff_or_student_revision_or_midnight_requires_new_preview(self):
         token = self.preview().data['preview_token']; self.configure(revision=1,amount=50000)
@@ -251,7 +251,7 @@ class ChargeConcurrencyTests(ChargeFixtures,TransactionTestCase):
         token=self.preview().data['preview_token']
         result=self.together(lambda:self.issue(token),lambda:self.configure(revision=1,amount=60000))
         self.assertIn(result,([201,201],[201,409]))
-        if MonthlyCharge.objects.exists():self.assertEqual(MonthlyCharge.objects.get().amount,15000)
+        if MonthlyCharge.objects.exists():self.assertEqual(MonthlyCharge.objects.get().amount,30000)
 
     def test_withdrawal_and_issue_serialize_without_creating_debt_after_retirement(self):
         token=self.preview().data['preview_token']

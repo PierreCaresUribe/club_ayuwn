@@ -11,14 +11,14 @@ http.Response _json(Object data, [int status = 200]) => http.Response.bytes(
   status,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
-Map<String, dynamic> _charge({int amount = 15000}) => {
+Map<String, dynamic> _charge({int amount = 30000}) => {
   'id': '00000000-0000-4000-8000-000000000001',
   'student_id': 1,
   'student_name': 'Emilia Rojas Solís',
   'month': '2026-11',
   'amount': amount,
   'base_amount': amount == 0 ? 0 : 30000,
-  'covered_days': 15,
+  'covered_days': 30,
   'days_in_month': 30,
   'due_date': '2026-11-27',
   'status_name': amount == 0 ? 'Beca completa' : 'Pendiente',
@@ -37,7 +37,7 @@ Map<String, dynamic> _list({
   'count': rows.length,
   'next': next ? 'https://foreign.invalid/' : null,
 };
-Map<String, dynamic> _preview({int amount = 15000}) => {
+Map<String, dynamic> _preview({int amount = 30000}) => {
   'can_issue': true,
   'existing': null,
   'message': 'Revisa el cálculo antes de emitir.',
@@ -46,7 +46,7 @@ Map<String, dynamic> _preview({int amount = 15000}) => {
     'month': '2026-11-01',
     'amount': amount,
     'base_amount': amount == 0 ? 0 : 30000,
-    'covered_days': 15,
+    'covered_days': 30,
     'days_in_month': 30,
     'due_date': '2026-11-27',
     'source': amount == 0 ? 'student' : 'group',
@@ -123,6 +123,31 @@ Future<void> _start(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Una cuota proporcional anterior conserva importe e identifica su regla histórica',
+    (tester) async {
+      await _open(
+        tester,
+        (request) async => _json(
+          _list(
+            root: false,
+            rows: [
+              {
+                ..._charge(amount: 11000),
+                'covered_days': 11,
+                'calculation_kind': 'legacy_prorated',
+              },
+            ],
+          ),
+        ),
+      );
+      expect(find.text(r'$11.000 CLP'), findsOneWidget);
+      expect(
+        find.textContaining('Cálculo anterior conservado'),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
     'Apoderada consulta cuotas sin poder emitir ni ver controles administrativos',
     (tester) async {
       await _open(tester, (request) async {
@@ -130,7 +155,7 @@ void main() {
         return _json(_list(root: false, rows: [_charge()]));
       });
       expect(find.text('Emilia Rojas Solís'), findsOneWidget);
-      expect(find.text(r'$15.000 CLP'), findsOneWidget);
+      expect(find.text(r'$30.000 CLP'), findsOneWidget);
       expect(find.text('Generar mensualidad'), findsNothing);
       expect(find.text('Vence: 27/11/2026'), findsOneWidget);
     },
@@ -148,7 +173,7 @@ void main() {
         return _defaults(request) ?? _json(_list());
       });
       await _start(tester);
-      expect(find.text(r'$15.000 CLP'), findsOneWidget);
+      expect(find.text(r'$30.000 CLP'), findsOneWidget);
       expect(posted, isNull);
       await _tap(tester, find.text('Emitir mensualidad'));
       expect(posted, isNull);

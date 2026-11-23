@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'request_id.dart';
+import 'extraordinary_charges_page.dart';
 import 'tariffs_page.dart'
     show selectBillingMonth, billingMonthName, selectBillingTarget;
 
@@ -248,6 +249,27 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           onSubmitted: (_) => _load(),
         ),
         const SizedBox(height: 16),
+        if (_loaded) ...[
+          OutlinedButton.icon(
+            onPressed: _busy || _pending != null
+                ? null
+                : () async {
+                    final expired = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => ExtraordinaryChargesPage(
+                          accessToken: widget.accessToken,
+                          clientFactory: widget.clientFactory,
+                        ),
+                      ),
+                    );
+                    if (mounted && expired == true)
+                      Navigator.pop(context, true);
+                  },
+            icon: const Icon(Icons.note_add_outlined),
+            label: const Text('Cobros extraordinarios'),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (_canIssue && _loaded)
           FilledButton.icon(
             onPressed: _busy ? null : _issue,
@@ -328,9 +350,13 @@ class _ChargeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(row['status_name']),
-          Text(
-            'Cálculo: ${_money(row['base_amount'])} × ${row['covered_days']}/${row['days_in_month']} días',
-          ),
+          if (row['calculation_kind'] == 'legacy_prorated' ||
+              row['covered_days'] != row['days_in_month'])
+            Text(
+              'Cálculo anterior conservado: ${_money(row['base_amount'])} × ${row['covered_days']}/${row['days_in_month']} días',
+            )
+          else
+            Text('Tarifa mensual completa: ${_money(row['base_amount'])}'),
           if (row['amount'] > 0) Text('Vence: ${_date(row['due_date'])}'),
           if (row['late_issue'] == true && row['amount'] > 0)
             const Text('Incluye cinco días desde la emisión tardía.'),
@@ -586,7 +612,7 @@ class _IssueDialogState extends State<_IssueDialog> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${_money(calc['base_amount'])} × ${calc['covered_days']}/${calc['days_in_month']} días',
+                      'Tarifa mensual completa: ${_money(calc['base_amount'])}',
                     ),
                     Text(
                       calc['source'] == 'student'
@@ -605,10 +631,6 @@ class _IssueDialogState extends State<_IssueDialog> {
                             ? 'Beca completa: sin cobro.'
                             : 'Sin cobro por redondeo.',
                       ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Redondeo al peso más cercano. Medio peso se redondea hacia arriba.',
-                    ),
                   ],
                   if (_error != null)
                     Padding(
