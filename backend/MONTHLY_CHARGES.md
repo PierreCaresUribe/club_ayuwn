@@ -1,5 +1,9 @@
 # HU09 — Mensualidades ordinarias y conservación de cuotas anteriores
 
+La vista consolidada de mensualidades y extraordinarios para apoderados se
+documenta en `GUARDIAN_STATEMENT.md`. No exige navegar a otra bandeja para
+descubrir extraordinarios.
+
 ## Decisiones aprobadas para el MVP
 
 El 23/11/2026 Pierre sustituyó expresamente el prorrateo automático por cobros

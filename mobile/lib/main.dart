@@ -437,7 +437,9 @@ class _LoginPageState extends State<LoginPage> {
                     (token) => MonthlyChargesPage(accessToken: token),
                   ),
             icon: const Icon(Icons.receipt_long_outlined),
-            label: const Text('Mensualidades'),
+            label: Text(
+              _canManageGuardianships ? 'Mensualidades' : 'Mis cobros',
+            ),
           ),
         ],
         if (_canManageGuardianships) ...[

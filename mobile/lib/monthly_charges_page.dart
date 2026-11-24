@@ -40,9 +40,13 @@ bool _validCharge(dynamic row) =>
     row['student_name'] is String &&
     row['month'] is String &&
     row['amount'] is int &&
-    row['base_amount'] is int &&
-    row['covered_days'] is int &&
-    row['days_in_month'] is int &&
+    (row['kind'] == 'extraordinary'
+        ? row['concept'] is String &&
+              row['period'] is String &&
+              row['collection_month'] is String
+        : row['base_amount'] is int &&
+              row['covered_days'] is int &&
+              row['days_in_month'] is int) &&
     row['due_date'] is String &&
     row['status_name'] is String &&
     row['issued_at_display'] is String;
@@ -63,6 +67,8 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
   late final http.Client _client;
   final _search = TextEditingController();
   List<Map<String, dynamic>> _rows = [];
+  Map<String, dynamic>? _summary;
+  bool _consolidated = false;
   Map<String, dynamic>? _pending;
   String? _month, _currentMonth, _error;
   bool _busy = false,
@@ -112,6 +118,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if ([403, 404].contains(response.statusCode) && mounted && !_expired) {
       setState(() {
         _rows = [];
+        _summary = null;
         _loaded = false;
         _canIssue = false;
         _pending = null;
@@ -131,6 +138,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
       _busy = true;
       _loaded = false;
       _rows = [];
+      _summary = null;
       _canIssue = false;
       _error = null;
     });
@@ -149,10 +157,22 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           data['can_issue'] is! bool ||
           data['current_month'] is! String)
         throw const FormatException();
+      if (data['can_issue'] == false &&
+          (data['consolidated'] != true ||
+              data['summary'] is! Map ||
+              !['payable_amount', 'overdue_amount', 'scheduled_amount'].every(
+                (key) =>
+                    data['summary'][key] is int && data['summary'][key] >= 0,
+              )))
+        throw const FormatException();
       if (mounted && !_expired)
         setState(() {
           _rows = List<Map<String, dynamic>>.from(data['results']);
           _canIssue = data['can_issue'];
+          _consolidated = data['consolidated'] == true;
+          _summary = _consolidated
+              ? Map<String, dynamic>.from(data['summary'])
+              : null;
           _currentMonth = data['current_month'];
           _next = data['next'] != null;
           _page = page;
@@ -209,21 +229,48 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mensualidades')),
+    appBar: AppBar(title: Text(_consolidated ? 'Mis cobros' : 'Mensualidades')),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
-          'Consulta los montos y vencimientos registrados. Una mensualidad vencida no bloquea entrenamientos.',
+          'Consulta los montos y vencimientos registrados. Los cobros vencidos no bloquean entrenamientos.',
         ),
+        if (_loaded && _summary != null) ...[
+          const SizedBox(height: 16),
+          Card.filled(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Total pendiente actual'),
+                  Text(
+                    _money(_summary!['payable_amount']),
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  if (_summary!['overdue_amount'] > 0)
+                    Text(
+                      'De ese total, vencido: ${_money(_summary!['overdue_amount'])}',
+                    ),
+                  Text(
+                    'Programados para meses siguientes: ${_money(_summary!['scheduled_amount'])}',
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Incluye todos los conceptos de esta consulta.'),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: _busy || _currentMonth == null ? null : _filterMonth,
           icon: const Icon(Icons.calendar_month),
           label: Text(
             _month == null
-                ? 'Filtrar por mes'
-                : 'Mes: ${billingMonthName(_month!)}',
+                ? 'Filtrar por mes de cobro'
+                : 'Mes de cobro: ${billingMonthName(_month!)}',
           ),
         ),
         if (_month != null)
@@ -249,7 +296,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           onSubmitted: (_) => _load(),
         ),
         const SizedBox(height: 16),
-        if (_loaded) ...[
+        if (_loaded && _canIssue) ...[
           OutlinedButton.icon(
             onPressed: _busy || _pending != null
                 ? null
@@ -303,7 +350,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           ),
         if (_loaded && _rows.isEmpty)
           const Text(
-            'No hay mensualidades para esta búsqueda entre las alumnas que puedes consultar.',
+            'No hay cobros para esta búsqueda entre las alumnas que puedes consultar.',
           ),
         for (final row in _rows) _ChargeCard(row: row),
         if (_loaded)
@@ -343,6 +390,11 @@ class _ChargeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(billingMonthName(row['month'])),
+          if (row['kind'] == 'extraordinary') ...[
+            const SizedBox(height: 8),
+            Text(row['concept']),
+            Text('Período del concepto: ${billingMonthName(row['period'])}'),
+          ],
           const SizedBox(height: 12),
           Text(
             _money(row['amount']),
@@ -350,12 +402,13 @@ class _ChargeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(row['status_name']),
-          if (row['calculation_kind'] == 'legacy_prorated' ||
-              row['covered_days'] != row['days_in_month'])
+          if (row['kind'] != 'extraordinary' &&
+              (row['calculation_kind'] == 'legacy_prorated' ||
+                  row['covered_days'] != row['days_in_month']))
             Text(
               'Cálculo anterior conservado: ${_money(row['base_amount'])} × ${row['covered_days']}/${row['days_in_month']} días',
             )
-          else
+          else if (row['kind'] != 'extraordinary')
             Text('Tarifa mensual completa: ${_money(row['base_amount'])}'),
           if (row['amount'] > 0) Text('Vence: ${_date(row['due_date'])}'),
           if (row['late_issue'] == true && row['amount'] > 0)

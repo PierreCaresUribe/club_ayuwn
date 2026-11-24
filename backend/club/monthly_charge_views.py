@@ -43,6 +43,9 @@ class MonthlyChargeListView(NoticeBaseView):
     def get(self, request):
         query = ChargeQuery(data=request.query_params); query.is_valid(raise_exception=True)
         filters = query.validated_data
+        if request.user.role==UserRole.GUARDIAN:
+            from .guardian_statement import guardian_statement
+            return guardian_statement(request,filters)
         students = financial_students(request.user)
         if 'student_id' in filters:
             student = get_object_or_404(students, pk=filters['student_id'])

@@ -108,6 +108,11 @@ al cerrar y reabrir; los campos quedan bloqueados hasta resolverlo. Conflicto
 exige actualizar; denegación retira datos visibles y expiración propaga salida.
 No hay caché sensible persistente, nueva APK ni rediseño visual general.
 
+La consulta del apoderado se unifica posteriormente en **Mis cobros** con las
+ordinarias (`GUARDIAN_STATEMENT.md`). La pantalla separada permanece para
+gestión administrativa; no es un paso que el apoderado deba descubrir para
+ver sus extraordinarios.
+
 ## Conservación y automatización ordinaria
 
 La base de demostración contenía una ordinaria proporcional de la regla

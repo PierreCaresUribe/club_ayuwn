@@ -32,6 +32,16 @@ Map<String, dynamic> _list({
 }) => {
   'results': rows,
   'can_issue': root,
+  if (!root) 'consolidated': true,
+  if (!root)
+    'summary': {
+      'payable_amount': rows.fold<int>(
+        0,
+        (total, row) => total + (row['amount'] as int),
+      ),
+      'overdue_amount': 0,
+      'scheduled_amount': 0,
+    },
   'current_month': '2026-11',
   'default_due_day': 5,
   'count': rows.length,
@@ -123,6 +133,81 @@ Future<void> _start(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Mis cobros muestra extraordinarios junto a mensualidades y separa totales futuros sin menú adicional',
+    (tester) async {
+      await _open(
+        tester,
+        (request) async => _json({
+          ..._list(
+            root: false,
+            rows: [
+              _charge(),
+              {
+                'id': 'extra-current',
+                'kind': 'extraordinary',
+                'student_name': 'Emilia Rojas Solís',
+                'month': '2026-11',
+                'collection_month': '2026-11',
+                'period': '2026-11',
+                'amount': 11000,
+                'concept': 'Ingreso parcial',
+                'due_date': '2026-11-23',
+                'status_name': 'Pendiente',
+                'issued_at_display': '23/11/2026 15:00:00',
+              },
+              {
+                'id': 'extra-future',
+                'kind': 'extraordinary',
+                'student_name': 'Emilia Rojas Solís',
+                'month': '2026-12',
+                'collection_month': '2026-12',
+                'period': '2026-11',
+                'amount': 4000,
+                'concept': 'Torneo de verano',
+                'due_date': '2026-12-05',
+                'status_name': 'Programado',
+                'issued_at_display': '23/11/2026 15:00:00',
+              },
+            ],
+          ),
+          'summary': {
+            'payable_amount': 41000,
+            'overdue_amount': 11000,
+            'scheduled_amount': 4000,
+          },
+        }),
+      );
+      expect(find.text('Mis cobros'), findsOneWidget);
+      expect(find.text('Ingreso parcial'), findsOneWidget);
+      expect(find.text('Torneo de verano'), findsOneWidget);
+      expect(find.text(r'$41.000 CLP'), findsOneWidget);
+      expect(
+        find.text(r'Programados para meses siguientes: $4.000 CLP'),
+        findsOneWidget,
+      );
+      expect(find.text('Cobros extraordinarios'), findsNothing);
+      expect(find.text('Generar mensualidad'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Una denegación elimina tanto el total consolidado como los conceptos anteriores',
+    (tester) async {
+      var reads = 0;
+      await _open(tester, (request) async {
+        reads++;
+        return reads == 1
+            ? _json(_list(root: false, rows: [_charge()]))
+            : _json({'detail': 'denied'}, 403);
+      });
+      expect(find.text('Total pendiente actual'), findsOneWidget);
+      await _tap(tester, find.text('Actualizar'));
+      expect(find.text('Total pendiente actual'), findsNothing);
+      expect(find.text(r'$30.000 CLP'), findsNothing);
+      expect(find.text('Emilia Rojas Solís'), findsNothing);
+    },
+  );
+  testWidgets(
     'Una cuota proporcional anterior conserva importe e identifica su regla histórica',
     (tester) async {
       await _open(
@@ -140,7 +225,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text(r'$11.000 CLP'), findsOneWidget);
+      expect(find.text(r'$11.000 CLP'), findsNWidgets(2));
       expect(
         find.textContaining('Cálculo anterior conservado'),
         findsOneWidget,
@@ -155,7 +240,7 @@ void main() {
         return _json(_list(root: false, rows: [_charge()]));
       });
       expect(find.text('Emilia Rojas Solís'), findsOneWidget);
-      expect(find.text(r'$30.000 CLP'), findsOneWidget);
+      expect(find.text(r'$30.000 CLP'), findsNWidgets(2));
       expect(find.text('Generar mensualidad'), findsNothing);
       expect(find.text('Vence: 27/11/2026'), findsOneWidget);
     },
