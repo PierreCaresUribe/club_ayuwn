@@ -62,7 +62,8 @@ http.Response json(Object data, [int code = 200]) => http.Response.bytes(
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
-  await tester.tap(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder.hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -73,6 +74,7 @@ Future<List<FlowPaymentExit?>> open(
   Map<String, dynamic>? draft,
   ValueChanged<Map<String, dynamic>?>? remember,
 }) async {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   tester.view.physicalSize = const Size(1000, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -227,19 +229,34 @@ void main() {
     'Volver del navegador consulta al servidor y solo muestra pago confirmado',
     (tester) async {
       var checks = 0;
-      await open(tester, (request) async {
-        if (request.url.path.endsWith('/consultar/')) {
-          checks++;
-          return json({
-            'order': order(state: 'paid'),
-            'verification_confirmed': true,
-          });
-        }
-        return json({'order': order()}, 201);
-      });
+      var launches = 0;
+      await open(
+        tester,
+        (request) async {
+          if (request.url.path.endsWith('/consultar/')) {
+            checks++;
+            return json({
+              'order': order(state: 'paid'),
+              'verification_confirmed': true,
+            });
+          }
+          return json({'order': order()}, 201);
+        },
+        launcher: (_) async {
+          launches++;
+          return true;
+        },
+      );
       await submit(tester);
+      expect(
+        launches,
+        1,
+        reason:
+            'La prueba debe abrir el navegador antes de simular su regreso.',
+      );
       expect(find.text('Pagado en pruebas'), findsNothing);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(checks, 1);
@@ -468,6 +485,10 @@ void main() {
   testWidgets('Mis cobros ofrece pago autorizado y recarga al volver', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var loads = 0;
     await tester.pumpWidget(
       MaterialApp(

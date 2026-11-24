@@ -114,13 +114,23 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _waitingBrowser && _active) {
+    if (state == AppLifecycleState.resumed &&
+        _waitingBrowser &&
+        mounted &&
+        !_expired &&
+        !_denied) {
       _waitingBrowser = false;
-      if (_busy) {
-        _resumeQueued = true;
-      } else {
-        _run(_verify);
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_active ||
+            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+          return;
+        if (_busy) {
+          _resumeQueued = true;
+        } else {
+          _run(_verify);
+        }
+      });
+      WidgetsBinding.instance.scheduleFrame();
     }
   }
 
