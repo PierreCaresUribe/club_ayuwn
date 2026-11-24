@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'charge_status_badge.dart';
 import 'request_id.dart';
 import 'tariffs_page.dart'
     show selectBillingMonth, billingMonthName, selectBillingTarget;
@@ -298,7 +299,11 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  Text(row['status_name']),
+                  ChargeStatusBadge(
+                    status: row['status'],
+                    label: row['status_name'],
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     row['timing'] == 'immediate'
                         ? 'Cobro inmediato'

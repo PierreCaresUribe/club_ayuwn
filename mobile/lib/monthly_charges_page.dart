@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'charge_status_badge.dart';
 import 'request_id.dart';
 import 'extraordinary_charges_page.dart';
 import 'flow_payment_page.dart';
@@ -459,7 +460,8 @@ class _ChargeCard extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
-          Text(row['status_name']),
+          ChargeStatusBadge(status: row['status'], label: row['status_name']),
+          const SizedBox(height: 12),
           if (row['kind'] != 'extraordinary' &&
               (row['calculation_kind'] == 'legacy_prorated' ||
                   row['covered_days'] != row['days_in_month']))
