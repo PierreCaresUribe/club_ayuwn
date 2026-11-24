@@ -23,6 +23,7 @@ from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_views import FlowConnectionCheckView
+from club.bank_transfer_views import BankTransferCreateView, BankTransferDetailView
 from club.flow_order_views import (FlowOrderCreateView,FlowOrderDetailView,FlowOrderVerifyView,FlowOrderListView,FlowConfirmationView,flow_return)
 
 from club.guardianship_views import (
@@ -54,6 +55,8 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/cobros/<str:kind>/<uuid:charge_id>/transferencia/',BankTransferCreateView.as_view(),name='api-bank-transfer-create'),
+    path('api/pagos/transferencias/<uuid:transfer_id>/',BankTransferDetailView.as_view(),name='api-bank-transfer-detail'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/orden-flow/',FlowOrderCreateView.as_view(),name='api-flow-order-create'),
     path('api/pagos/flow/ordenes/<uuid:order_id>/',FlowOrderDetailView.as_view(),name='api-flow-order-detail'),
     path('api/pagos/flow/ordenes/',FlowOrderListView.as_view(),name='api-flow-order-list'),

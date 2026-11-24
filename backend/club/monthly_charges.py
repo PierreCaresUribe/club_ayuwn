@@ -35,11 +35,13 @@ def financial_students(user):
 
 
 def charge_data(row, *, today=None):
-    from .flow_payments import credit_exists
+    from .flow_payments import credit_exists, credit_transfer_id
     today = today or timezone.localdate(timezone=club_timezone())
     paid = credit_exists(row,'monthly')
+    transfer_id = credit_transfer_id(row, 'monthly') if paid else None
+    transferred = transfer_id is not None
     state = 'paid' if paid else 'no_charge' if row.amount == 0 else 'overdue' if today > row.due_date else 'pending'
-    label = 'Pagado en pruebas' if paid else ('Beca completa' if row.base_amount == 0 else 'Sin cobro por redondeo') if state == 'no_charge' else 'Vencida' if state == 'overdue' else 'Pendiente'
+    label = ('Pagado · transferencia de prueba' if transferred else 'Pagado en pruebas') if paid else ('Beca completa' if row.base_amount == 0 else 'Sin cobro por redondeo') if state == 'no_charge' else 'Vencida' if state == 'overdue' else 'Pendiente'
     legacy_prorated = row.covered_days != row.days_in_month or row.amount != row.base_amount
     return {'id': str(row.pk), 'student_id': row.student_id, 'student_name': row.student.display_name,
         'month': row.month.strftime('%Y-%m'), 'base_amount': row.base_amount, 'amount': row.amount,
@@ -50,6 +52,8 @@ def charge_data(row, *, today=None):
         'late_issue': row.snapshot['late_issue'], 'status': state, 'status_name': label,
         'issued_at_display': format_club_datetime(row.issued_at), 'issuer_name': 'Administración',
         'payable': row.amount > 0 and not paid, 'can_pay_online': False,'payment_is_test':paid,
+        'payment_method':'bank_transfer' if transferred else 'flow_sandbox' if paid else None,
+        'transfer_id':str(transfer_id) if transferred else None,
         'calculation_kind': 'legacy_prorated' if legacy_prorated else 'ordinary',
         'calculation_label': 'Cálculo anterior conservado' if legacy_prorated else 'Tarifa mensual completa',
         'rounding': 'Regla anterior conservada.' if legacy_prorated else None}

@@ -730,9 +730,38 @@ class FlowOrderEvent(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class BankTransfer(models.Model):
+    """Immutable, manually verified transfer evidence for the academic demo."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    amount = models.PositiveIntegerField()
+    reference = models.CharField(max_length=100)
+    reference_key = models.CharField(max_length=100)
+    received_on = models.DateField()
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    verified_at = models.DateTimeField(auto_now_add=True)
+    is_test = models.BooleanField(default=True, editable=False)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gte=1, amount__lte=2147483647, is_test=True), name='club_transfer_demo_amount'),
+            models.UniqueConstraint(fields=['received_on', 'reference_key', 'amount'], name='club_transfer_operation'),
+            models.UniqueConstraint(fields=['verified_by', 'request_id'], name='club_transfer_request'),
+        ]
+
+
+class BankTransferEvent(models.Model):
+    transfer = models.OneToOneField(BankTransfer, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=20, default='confirmed')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class PaymentCredit(models.Model):
-    """One full, verified sandbox payment applied to one issued concept. No reversal API."""
-    order = models.OneToOneField(FlowOrder, on_delete=models.PROTECT)
+    """One full payment, from Flow or a verified transfer, for one issued concept."""
+    order = models.OneToOneField(FlowOrder, null=True, on_delete=models.PROTECT)
+    transfer = models.OneToOneField(BankTransfer, null=True, on_delete=models.PROTECT, related_name='credit')
     monthly_charge = models.OneToOneField(MonthlyCharge, null=True, on_delete=models.PROTECT, related_name='payment_credit')
     extraordinary_charge = models.OneToOneField(ExtraordinaryCharge, null=True, on_delete=models.PROTECT, related_name='payment_credit')
     amount = models.PositiveIntegerField()
@@ -740,6 +769,8 @@ class PaymentCredit(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=(models.Q(order__isnull=False, transfer__isnull=True) |
+                models.Q(order__isnull=True, transfer__isnull=False)), name='club_credit_one_source'),
             models.CheckConstraint(condition=(models.Q(monthly_charge__isnull=False,extraordinary_charge__isnull=True) |
                 models.Q(monthly_charge__isnull=True,extraordinary_charge__isnull=False)),name='club_credit_one_charge'),
             models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647),name='club_credit_amount'),

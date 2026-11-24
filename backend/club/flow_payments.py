@@ -274,3 +274,9 @@ def credit_exists(row, kind):
     if cached is not None:
         return cached
     return PaymentCredit.objects.filter(**{kind+'_charge_id':row.pk}).exists()
+
+
+def credit_transfer_id(row, kind):
+    if hasattr(row, 'recorded_transfer_id'):
+        return row.recorded_transfer_id
+    return PaymentCredit.objects.filter(**{kind+'_charge_id':row.pk}).values_list('transfer_id',flat=True).first()

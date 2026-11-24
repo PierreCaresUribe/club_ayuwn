@@ -63,15 +63,19 @@ def entry_suggestion(user, student_id, period):
 
 
 def extraordinary_data(row, user, *, today=None):
-    from .flow_payments import credit_exists
+    from .flow_payments import credit_exists, credit_transfer_id
     today = today or timezone.localdate(timezone=club_timezone())
     paid = credit_exists(row,'extraordinary')
+    transfer_id = credit_transfer_id(row,'extraordinary') if paid else None
+    transferred = transfer_id is not None
     state = 'paid' if paid else 'scheduled' if today < row.collection_month else 'overdue' if today > row.due_date else 'pending'
     return {'id':str(row.pk),'kind':'extraordinary','student_id':row.student_id,'student_name':row.student.display_name,
         'concept':row.concept,'purpose':row.purpose,'period':row.period.strftime('%Y-%m'),'amount':row.amount,
         'timing':row.timing,'collection_month':row.collection_month.strftime('%Y-%m'),
         'due_date':row.due_date.isoformat(),'status':state,
-        'status_name':{'paid':'Pagado en pruebas','scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state],
+        'status_name':{'paid':'Pagado · transferencia de prueba' if transferred else 'Pagado en pruebas','scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state],
+        'payment_method':'bank_transfer' if transferred else 'flow_sandbox' if paid else None,
+        'transfer_id':str(transfer_id) if transferred and user.role=='super_admin' else None,
         'reason':row.reason if user.role=='super_admin' else None,
         'issuer_name':'Administración','issued_at_display':format_club_datetime(row.issued_at),
         'payable':today>=row.collection_month and not paid,'can_pay_online':False,'payment_is_test':paid}

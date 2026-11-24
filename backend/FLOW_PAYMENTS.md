@@ -1,9 +1,10 @@
 # HU09 — Órdenes y acreditación verificadas en Flow Sandbox
 
-Estado: backend desplegado y migración aplicada; checkout completo **en Sandbox**
-pendiente. `FLOW_ENABLED=false` debe conservarse hasta preparar la prueba manual.
-`FLOW_MOBILE.md` documenta el incremento posterior de interfaz Flutter, cuya
-ejecución nativa todavía debe comprobarse. No se generó APK de distribución.
+Estado: checkout completo **en Sandbox** verificado el 24/11/2026; un único
+abono de $11.000 CLP y actualización del saldo confirmados. Las pruebas nativas
+de la interfaz Flow están verificadas en `FLOW_MOBILE.md`. No se habilita dinero
+real ni se genera APK de distribución. `BANK_TRANSFERS.md` documenta el incremento
+posterior de transferencias manuales de prueba y sus verificaciones pendientes.
 
 ## Alcance
 

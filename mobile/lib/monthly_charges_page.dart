@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'bank_transfer_dialog.dart';
 import 'request_id.dart';
 import 'extraordinary_charges_page.dart';
 import 'flow_payment_page.dart';
@@ -75,6 +76,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
   bool _consolidated = false;
   Map<String, dynamic>? _pending;
   final Map<String, Map<String, dynamic>> _paymentDrafts = {};
+  final Map<String, Map<String, Object?>> _transferDrafts = {};
   String? _month, _currentMonth, _error;
   bool _busy = false,
       _loaded = false,
@@ -95,6 +97,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     _search.dispose();
     _pending = null;
     _paymentDrafts.clear();
+    _transferDrafts.clear();
     super.dispose();
   }
 
@@ -118,6 +121,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
       _expired = true;
       _pending = null;
       _paymentDrafts.clear();
+      _transferDrafts.clear();
       final route = ModalRoute.of(context);
       Navigator.of(context).popUntil((item) => item == route);
       Navigator.of(context).pop(true);
@@ -130,6 +134,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
         _canIssue = false;
         _pending = null;
         _paymentDrafts.clear();
+        _transferDrafts.clear();
         _error = _message(_Failure(response.statusCode));
       });
     }
@@ -273,6 +278,36 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     await _load(_page);
   }
 
+  Future<void> _transfer(Map<String, dynamic> row) async {
+    if (_busy || _expired || !_canIssue) return;
+    final key = '${row['kind'] ?? 'monthly'}:${row['id']}';
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BankTransferDialog(
+        charge: row,
+        draft: _transferDrafts[key],
+        receiptId: row['transfer_id'] as String?,
+        remember: (value) {
+          if (!mounted || _expired) return;
+          if (value == null) {
+            _transferDrafts.remove(key);
+          } else {
+            _transferDrafts[key] = value;
+          }
+        },
+        call: (method, path, [body]) async {
+          try {
+            return await _request(method, path, body);
+          } on _Failure catch (error) {
+            throw TransferFailure(error.status);
+          }
+        },
+      ),
+    );
+    if (mounted && !_expired && result != null) await _load(_page);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_consolidated ? 'Mis cobros' : 'Mensualidades')),
@@ -402,6 +437,13 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           _ChargeCard(
             row: row,
             guardianView: _consolidated,
+            onTransfer:
+                _canIssue &&
+                    !_busy &&
+                    (row['transfer_id'] is String ||
+                        (row['payable'] == true && row['amount'] > 0))
+                ? () => _transfer(row)
+                : null,
             onPay:
                 _consolidated &&
                     row['can_pay_online'] == true &&
@@ -431,9 +473,15 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
 }
 
 class _ChargeCard extends StatelessWidget {
-  const _ChargeCard({required this.row, this.onPay, this.guardianView = false});
+  const _ChargeCard({
+    required this.row,
+    this.onPay,
+    this.onTransfer,
+    this.guardianView = false,
+  });
   final Map<String, dynamic> row;
   final VoidCallback? onPay;
+  final VoidCallback? onTransfer;
   final bool guardianView;
   @override
   Widget build(BuildContext context) => Card.outlined(
@@ -475,6 +523,23 @@ class _ChargeCard extends StatelessWidget {
             const Text('Incluye cinco días desde la emisión tardía.'),
           const SizedBox(height: 10),
           Text('Emitida: ${row['issued_at_display']} · Administración'),
+          if (onTransfer != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: OutlinedButton.icon(
+                onPressed: onTransfer,
+                icon: Icon(
+                  row['transfer_id'] is String
+                      ? Icons.receipt_long
+                      : Icons.account_balance,
+                ),
+                label: Text(
+                  row['transfer_id'] is String
+                      ? 'Ver transferencia'
+                      : 'Registrar transferencia',
+                ),
+              ),
+            ),
           if (onPay != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -488,7 +553,7 @@ class _ChargeCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                guardianView ? 'El pago de prueba aún no está habilitado.' : 'El pago se inicia desde la cuenta del apoderado autorizado.',
+                guardianView ? 'El pago de prueba aún no está habilitado.' : 'El pago en Flow se inicia desde la cuenta del apoderado autorizado.',
               ),
             ),
         ],

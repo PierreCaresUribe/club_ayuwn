@@ -115,6 +115,12 @@ def grant_runtime_permissions(connection, role):
             cursor.execute(sql.SQL(
                 "REVOKE INSERT, UPDATE, DELETE ON TABLE public.django_migrations FROM {}"
             ).format(identifier))
+        # Payment evidence and allocations are append-only for the web role.
+        for table in ('club_banktransfer', 'club_banktransferevent', 'club_paymentcredit'):
+            cursor.execute('SELECT to_regclass(%s)', ['public.'+table])
+            if cursor.fetchone()[0] is not None:
+                cursor.execute(sql.SQL('REVOKE UPDATE, DELETE ON TABLE {} FROM {}').format(
+                    sql.Identifier('public', table), identifier))
 
 
 def verify_runtime_connection(connection, role):

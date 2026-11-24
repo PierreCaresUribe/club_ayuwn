@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'bank_transfer_dialog.dart';
 import 'request_id.dart';
 import 'tariffs_page.dart'
     show selectBillingMonth, billingMonthName, selectBillingTarget;
@@ -65,6 +66,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
   final _search = TextEditingController();
   List<Map<String, dynamic>> _rows = [];
   Map<String, dynamic>? _pending;
+  final Map<String, Map<String, Object?>> _transferDrafts = {};
   String? _current, _following, _filter, _error;
   bool _busy = false,
       _loaded = false,
@@ -84,6 +86,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
     _client.close();
     _search.dispose();
     _pending = null;
+    _transferDrafts.clear();
     super.dispose();
   }
 
@@ -106,6 +109,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
     if (response.statusCode == 401 && mounted && !_expired) {
       _expired = true;
       _pending = null;
+      _transferDrafts.clear();
       final route = ModalRoute.of(context);
       Navigator.popUntil(context, (item) => item == route);
       Navigator.pop(context, true);
@@ -116,6 +120,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
         _loaded = false;
         _canCreate = false;
         _pending = null;
+        _transferDrafts.clear();
         _error = _message(_Failure(response.statusCode));
       });
     if (![200, 201].contains(response.statusCode))
@@ -167,6 +172,36 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _transfer(Map<String, dynamic> row) async {
+    if (_busy || _expired || !_canCreate) return;
+    final key = row['id'] as String;
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BankTransferDialog(
+        charge: {...row, 'kind': 'extraordinary'},
+        draft: _transferDrafts[key],
+        receiptId: row['transfer_id'] as String?,
+        remember: (value) {
+          if (!mounted || _expired) return;
+          if (value == null) {
+            _transferDrafts.remove(key);
+          } else {
+            _transferDrafts[key] = value;
+          }
+        },
+        call: (method, path, [body]) async {
+          try {
+            return await _request(method, path, body);
+          } on _Failure catch (error) {
+            throw TransferFailure(error.status);
+          }
+        },
+      ),
+    );
+    if (mounted && !_expired && result != null) await _load(_page);
   }
 
   Future<void> _create() async {
@@ -318,6 +353,25 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
                   Text(
                     'Registrado: ${row['issued_at_display']} · Administración',
                   ),
+                  if (_canCreate &&
+                      (row['transfer_id'] is String ||
+                          (row['payable'] == true && row['amount'] > 0)))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _transfer(row),
+                        icon: Icon(
+                          row['transfer_id'] is String
+                              ? Icons.receipt_long
+                              : Icons.account_balance,
+                        ),
+                        label: Text(
+                          row['transfer_id'] is String
+                              ? 'Ver transferencia'
+                              : 'Registrar transferencia',
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
