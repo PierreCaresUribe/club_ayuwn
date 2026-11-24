@@ -1,0 +1,104 @@
+"""Read-only Flow Sandbox boundary. This increment cannot create or credit payments."""
+import hashlib
+import hmac
+import json
+import ssl
+from datetime import date
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
+
+import certifi
+from django.conf import settings
+from django.views.decorators.debug import sensitive_variables
+
+SANDBOX_API = 'https://sandbox.flow.cl/api'
+MAX_RESPONSE = 64 * 1024
+
+
+class FlowError(Exception):
+    """A safe internal code, never an upstream body, URL or credential."""
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+@sensitive_variables('secret', 'parameters', 'text')
+def sign_parameters(parameters, secret):
+    if 's' in parameters:
+        raise ValueError('The signature must not be an input parameter')
+    text = ''.join(key + str(parameters[key]) for key in sorted(parameters))
+    return hmac.new(secret.encode('utf-8'), text.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+def strict_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate response field')
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError('Non-finite JSON number')
+
+
+class FlowSandboxClient:
+    @sensitive_variables('self', 'api_key', 'secret_key')
+    def __init__(self, *, api_key, secret_key, environment, opener=None):
+        if environment != 'sandbox':
+            raise FlowError('sandbox_required')
+        if any(not isinstance(key, str) or not 16 <= len(key) <= 512 or
+               key != key.strip() or any(ord(c) < 33 or ord(c) > 126 for c in key)
+               for key in (api_key, secret_key)) or api_key == secret_key:
+            raise FlowError('not_configured')
+        if secret_key in (settings.SECRET_KEY, settings.JWT_SIGNING_KEY, settings.MONTHLY_JOB_SECRET):
+            raise FlowError('independent_key_required')
+        self.api_key = api_key
+        self.secret_key = secret_key
+        self.opener = opener or build_opener(
+            HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())), NoRedirect())
+
+    @classmethod
+    def from_settings(cls):
+        return cls(api_key=settings.FLOW_API_KEY, secret_key=settings.FLOW_SECRET_KEY,
+                   environment=settings.FLOW_ENVIRONMENT)
+
+    @sensitive_variables('self', 'parameters', 'request', 'payload', 'raw', 'response')
+    def check_connection(self, day):
+        if type(day) is not date:
+            raise ValueError('A server calendar date is required')
+        parameters = {'apiKey': self.api_key, 'date': day.isoformat(), 'start': '0', 'limit': '1'}
+        parameters['s'] = sign_parameters(parameters, self.secret_key)
+        request = Request(SANDBOX_API + '/payment/getTransactions?' + urlencode(parameters),
+                          method='GET', headers={'Accept': 'application/json'})
+        try:
+            with self.opener.open(request, timeout=15) as response:
+                if response.status != 200:
+                    raise FlowError('provider_error')
+                if response.headers.get_content_type() != 'application/json':
+                    raise FlowError('invalid_response')
+                raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise FlowError('invalid_response')
+            payload = json.loads(raw, object_pairs_hook=strict_object, parse_constant=reject_constant)
+            if (not isinstance(payload, dict) or type(payload.get('total')) is not int or
+                    payload['total'] < 0 or type(payload.get('hasMore')) not in (int, bool) or
+                    payload['hasMore'] not in (0, 1) or not isinstance(payload.get('data'), (list, str))):
+                raise FlowError('invalid_response')
+        except HTTPError as error:
+            code = ('redirect_rejected' if 300 <= error.code < 400 else
+                    'provider_rejected' if error.code in (400, 401, 403) else 'provider_error')
+            raise FlowError(code) from None
+        except (URLError, TimeoutError, OSError):
+            raise FlowError('connection_unconfirmed') from None
+        except (ValueError, RecursionError):
+            raise FlowError('invalid_response') from None
+        # Intentionally discard all provider transaction/payer data.
+        return {'connected': True, 'environment': 'sandbox', 'payment_creation_available': False}

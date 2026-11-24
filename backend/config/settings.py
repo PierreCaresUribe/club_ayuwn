@@ -200,3 +200,9 @@ MONTHLY_JOB_ENABLED = os.environ.get('MONTHLY_JOB_ENABLED', 'false').lower() == 
 MONTHLY_JOB_ACTOR = os.environ.get('MONTHLY_JOB_ACTOR', '')
 MONTHLY_JOB_START_MONTH = os.environ.get('MONTHLY_JOB_START_MONTH', '')
 MONTHLY_JOB_DUE_DAY = os.environ.get('MONTHLY_JOB_DUE_DAY', '5')
+
+# This increment only checks the sandbox connection; it cannot create payments.
+FLOW_API_KEY = os.environ.get('FLOW_API_KEY', '')
+FLOW_SECRET_KEY = os.environ.get('FLOW_SECRET_KEY', '')
+FLOW_ENVIRONMENT = os.environ.get('FLOW_ENVIRONMENT', 'sandbox')
+FLOW_ENABLED = os.environ.get('FLOW_ENABLED', 'false').lower() == 'true'

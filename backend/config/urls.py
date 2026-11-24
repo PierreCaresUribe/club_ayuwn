@@ -22,6 +22,7 @@ from accounts.activation_views import AccountActivationView
 from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
+from club.flow_views import FlowConnectionCheckView
 
 from club.guardianship_views import (
     CreateGuardianshipView,
@@ -52,6 +53,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/pagos/flow/comprobar/', FlowConnectionCheckView.as_view(), name='api-flow-connection-check'),
     path('api/jobs/mensualidades/', MonthlyJobView.as_view(), name='api-monthly-job'),
     path('api/alumnas/<int:student_id>/cobros-extraordinarios/sugerencia/',EntrySuggestionView.as_view(),name='api-entry-charge-suggestion'),
     path('api/cobros-extraordinarios/',ExtraordinaryChargeListView.as_view(),name='api-extraordinary-charges'),
