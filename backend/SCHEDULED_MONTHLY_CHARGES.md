@@ -1,13 +1,32 @@
 # Emisión programada de mensualidades ordinarias — HU09
 
-Estado inicial: **preparada, desactivada**. No hay pagos automáticos ni conexión a Flow.
+Estado al 23/11/2026: **configuración habilitada por el usuario** en Render y
+GitHub. Primera ejecución diaria automática pendiente de observar.
+No hay pagos automáticos ni conexión a Flow.
 
 Verificación de este bloque: **49 pruebas, sin omisiones**, en PostgreSQL temporal
 aislado (18 de tarea/cliente, 25 de mensualidades y 6 de consulta unificada).
 Incluyen firmas, caducidad, HTTPS, permisos, repetición, concurrencia, cambio de
 mes en Santiago, simulación sin deudas y rollback. `manage.py check` correcto.
 La base local de la aplicación quedó intacta. Sin migraciones ni cambios Flutter.
-La ejecución real de GitHub → Render y su activación siguen pendientes.
+El usuario comprobó ambas ejecuciones manuales reales de GitHub → Render:
+
+```json
+{"mode":"simulation","month":"2026-11","issued":0,"eligible":0,"existing":1,"review":8,"failed":0}
+{"mode":"apply","month":"2026-11","issued":0,"eligible":0,"existing":1,"review":8,"failed":0}
+```
+
+La consulta posterior de solo lectura en Neon identificó siete ingresos parciales
+y una ficha con historial de matrícula que requiere revisión. La cuota existente
+se conservó. No se alteraron fechas históricas ni tarifas para forzar elegibilidad.
+Estos ensayos prueban la conexión firmada y el tratamiento de cobros existentes
+y casos excluidos; no prueban todavía crear una cuota nueva elegible en remoto.
+La emisión nueva, la concurrencia y el rollback sí están cubiertos por las pruebas
+aisladas. No se declara completada HU09.
+
+Confirmaciones del usuario: secreto independiente configurado en ambos servicios,
+`MONTHLY_JOB_ENABLED=true` desplegado y variable de repositorio
+`MONTHLY_JOB_SCHEDULE_ENABLED=true` guardada. No se conserva el secreto en Git.
 
 ## Funcionamiento
 
