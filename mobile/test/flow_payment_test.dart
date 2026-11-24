@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:club_ayuwn/flow_payment_page.dart';
 import 'package:club_ayuwn/monthly_charges_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -67,6 +68,16 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> lifecycle(WidgetTester tester, AppLifecycleState state) async {
+  // Follow the engine channel so Flutter synthesizes inactive/hidden transitions.
+  tester.binding.channelBuffers.push(
+    SystemChannels.lifecycle.name,
+    const StringCodec().encodeMessage(state.toString()),
+    (_) {},
+  );
+  await tester.pump();
+}
+
 Future<List<FlowPaymentExit?>> open(
   WidgetTester tester,
   Future<http.Response> Function(http.Request) handler, {
@@ -74,7 +85,7 @@ Future<List<FlowPaymentExit?>> open(
   Map<String, dynamic>? draft,
   ValueChanged<Map<String, dynamic>?>? remember,
 }) async {
-  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await lifecycle(tester, AppLifecycleState.resumed);
   tester.view.physicalSize = const Size(1000, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -255,9 +266,9 @@ void main() {
             'La prueba debe abrir el navegador antes de simular su regreso.',
       );
       expect(find.text('Pagado en pruebas'), findsNothing);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await lifecycle(tester, AppLifecycleState.paused);
       await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await lifecycle(tester, AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(checks, 1);
       expect(find.text('Pagado en pruebas'), findsOneWidget);
@@ -395,10 +406,10 @@ void main() {
       await tester.ensureVisible(find.text('Continuar con Flow'));
       await tester.tap(find.text('Continuar con Flow'));
       await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await lifecycle(tester, AppLifecycleState.paused);
       pending.complete(json({'order': order()}, 201));
       await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await lifecycle(tester, AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(launches, 0);
     },
