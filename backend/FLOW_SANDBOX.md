@@ -53,9 +53,14 @@ Los pagos reales y devoluciones quedan fuera de esta comprobación.
 local de la aplicación, que quedó intacta. Proveedor simulado: firma contra vector independiente,
 TLS, rechazo de redirecciones, errores y respuestas malformadas, límites de
 respuesta, privacidad, permisos vigentes y conservación de cuotas.
-La conexión **real** con las claves del usuario en Render se comprobará tras
-publicar y desplegar este bloque. No se presenta el proveedor simulado como
-una conexión real verificada.
+Conexión **real** comprobada por el agente tras el despliegue de `d638b4b`:
+Render respondió `connected=true`, `environment=sandbox` y
+`payment_creation_available=false`, con fecha del servidor
+**24/11/2026 12:10:46** (Santiago). El endpoint ejecutó la consulta autenticada
+real a Flow; las claves permanecieron en Render. La sesión temporal de
+administración usada para la comprobación se revocó al terminar.
+No se crearon órdenes, pagos ni acreditaciones. Esta evidencia complementa
+las 19 pruebas con proveedor simulado; no prueba todavía un pago completo.
 
 Fuentes oficiales consultadas el 24/11/2026:
 [firma y ambientes](https://developers.flow.cl/en/docs/intro),
