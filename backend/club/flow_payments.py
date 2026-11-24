@@ -1,6 +1,7 @@
 """Reserve once, contact Flow outside transactions, verify and credit under one lock."""
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -23,6 +24,7 @@ from .training_sessions import SessionConflict
 
 ORIGIN = 'https://club-ayuwn.onrender.com'
 OPEN_STATES = ('creating','unknown','pending','review')
+EMAIL_REJECTION = 'provider_rejected:h400:f1620'
 
 
 def fingerprint(key):
@@ -67,6 +69,10 @@ def order_data(order, user):
     labels = {'creating':'Creación en curso','unknown':'Creación por confirmar','pending':'Pendiente de pago',
               'review':'Requiere revisión','paid':'Pagado en pruebas','excess':'Pago excedente: requiere conciliación',
               'rejected':'Rechazado por Flow','cancelled':'Anulado por Flow'}
+    if order.state == 'rejected':
+        rejection = order.events.filter(action='creation_rejected').first()
+        if rejection and rejection.code in (EMAIL_REJECTION, 'reviewed_email'):
+            labels['rejected'] = 'Correo no aceptado. Pulsa Nuevo intento e ingresa un correo válido.'
     return {'id':str(order.pk),'kind':'monthly' if order.monthly_charge_id else 'extraordinary',
             'charge_id':str(charge.pk),'amount':order.amount,'currency':'CLP','environment':'sandbox',
             'is_test':True,'state':order.state,'state_name':labels[order.state],
@@ -124,6 +130,52 @@ def failure(order_id, code, *, action='verification_unconfirmed'):
 
 
 @transaction.atomic
+def reject_email_creation(order_id):
+    """A structured 400/1620 rejects creation; a timeout never takes this path."""
+    lock_financial_writes()
+    order = FlowOrder.objects.select_for_update().get(pk=order_id)
+    if (order.state not in ('creating', 'unknown') or order.flow_id is not None or
+            order.token is not None or order.checkout_url or
+            PaymentCredit.objects.filter(**source_filter(order)).exists()):
+        # Preserve an independently verified result, including an early callback.
+        event(order, 'creation_unconfirmed', EMAIL_REJECTION)
+        return order
+    order.state = 'rejected'
+    order.active = False
+    order.save(update_fields=['state', 'active', 'updated_at'])
+    event(order, 'creation_rejected', EMAIL_REJECTION)
+    return order
+
+
+@transaction.atomic
+def review_legacy_email_rejection(user, order_id, evidence_digest):
+    """Explicit admin reconciliation of the legacy sandbox incident, never automatic."""
+    lock_financial_writes()
+    actor = User.objects.select_for_update(no_key=True).filter(
+        pk=user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
+    if actor is None:
+        raise PermissionDenied('La revisión exige un Súper Admin activo.')
+    if not re.fullmatch(r'[0-9a-f]{64}', evidence_digest):
+        raise SessionConflict('La evidencia de revisión no es válida.')
+    order = FlowOrder.objects.select_for_update().get(pk=order_id)
+    if order.state == 'rejected' and order.events.filter(
+            action='creation_rejected', code='reviewed_email').exists():
+        return order
+    first = order.events.exclude(action='reserved').order_by('id').first()
+    if (order.environment != 'sandbox' or order.state != 'unknown' or
+            order.flow_id is not None or order.token is not None or order.checkout_url or
+            PaymentCredit.objects.filter(**source_filter(order)).exists() or first is None or
+            (first.action, first.code) != ('verification_unconfirmed', 'provider_rejected')):
+        raise SessionConflict('Este intento no admite la revisión del incidente antiguo de correo.')
+    order.state = 'rejected'
+    order.active = False
+    order.save(update_fields=['state', 'active', 'updated_at'])
+    event(order, 'admin_email_review', f'actor:{actor.pk}:e:{evidence_digest[:32]}')
+    event(order, 'creation_rejected', 'reviewed_email')
+    return order
+
+
+@transaction.atomic
 def attach_created(order_id, result):
     lock_financial_writes()
     order = FlowOrder.objects.select_for_update().get(pk=order_id)
@@ -156,6 +208,8 @@ def create_order(user, kind, charge_id, data):
     try:
         result = client.create_payment(str(order.pk),order.amount,order.payer_email,callback,ORIGIN+'/pagos/flow/retorno/')
     except FlowError as error:
+        if error.audit_code == EMAIL_REJECTION:
+            return reject_email_creation(order.pk), False
         return failure(order.pk,error.audit_code,action='creation_unconfirmed'),False
     return attach_created(order.pk,result),False
 
@@ -201,6 +255,9 @@ def record_verified(order_id, result, token=None):
 
 
 def verify_order(order, *, token=None):
+    if token is None and order.state == 'rejected' and order.events.filter(
+            action='creation_rejected', code__in=(EMAIL_REJECTION, 'reviewed_email')).exists():
+        return order, True
     try:
         client = FlowSandboxClient.from_settings()
         if fingerprint(client.api_key)!=order.merchant_digest:

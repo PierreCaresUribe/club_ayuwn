@@ -1,5 +1,6 @@
 import json
 import io
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier, Lock
@@ -9,15 +10,19 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 from django.db import IntegrityError, close_old_connections, connections, transaction
+from django.core.management import call_command, CommandError
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework.exceptions import PermissionDenied
 
 from accounts.models import User
 from .flow_client import FlowError, FlowSandboxClient
 from .models import FlowOrder, FlowOrderEvent, PaymentCredit, Guardianship, ExtraordinaryCharge
 from .tests_flow_connection import API_KEY, SECRET, CONFIG, FakeOpener
 from .tests_monthly_charges import ChargeFixtures
+from .flow_payments import review_legacy_email_rejection
+from .training_sessions import SessionConflict
 
 
 class Gateway:
@@ -168,6 +173,104 @@ class FlowPaymentTests(PaymentFixtures,TestCase):
         self.assertIsNone(response.data['order']['checkout_url'])
         self.assertNotIn(row.payer_email,str(response.data))
         self.assertEqual(len(self.gateway.calls),1)
+
+    def test_explicit_email_creation_rejection_allows_corrected_email_with_new_receipt(self):
+        self.gateway.error=FlowError('provider_rejected',http_status=400,provider_code='1620')
+        request=str(uuid4())
+        response=self.create(request_id=request)
+        self.assertEqual(response.status_code,201)
+        self.assertEqual(response.data['order']['state'],'rejected')
+        self.assertIn('correo válido',response.data['order']['state_name'])
+        first=FlowOrder.objects.get()
+        self.assertFalse(first.active)
+        self.assertEqual(first.events.last().action,'creation_rejected')
+        self.assertTrue(self.verify(first).data['verification_confirmed'])
+        self.assertFalse(self.gateway.queries)
+        self.assertEqual(self.create(request_id=request).data['order']['id'],str(first.pk))
+        self.assertEqual(len(self.gateway.calls),1)
+        self.gateway.error=None
+        self.assertEqual(self.create(email='corrected@example.invalid').data['order']['state'],'pending')
+        self.assertEqual(FlowOrder.objects.count(),2)
+        self.assertEqual(len(self.gateway.calls),2)
+        self.assertFalse(PaymentCredit.objects.exists())
+
+    def test_email_code_from_status_lookup_does_not_release_unknown_creation(self):
+        self.gateway.error=FlowError('connection_unconfirmed')
+        self.create()
+        self.gateway.status_error=FlowError('provider_rejected',http_status=400,provider_code='1620')
+        self.assertEqual(self.verify().data['order']['state'],'unknown')
+        self.assertTrue(FlowOrder.objects.get().active)
+        self.assertEqual(self.create().status_code,202)
+        self.assertEqual(len(self.gateway.calls),1)
+
+    def test_email_creation_error_never_downgrades_early_verified_payment(self):
+        original=self.gateway.create_payment
+        def early_callback(*args):
+            result=original(*args)
+            self.gateway.status=2
+            nonce=parse_qs(urlsplit(args[3]).query)['nonce'][0]
+            self.assertEqual(self.callback(token=result['token'],nonce=nonce).status_code,200)
+            raise FlowError('provider_rejected',http_status=400,provider_code='1620')
+        with patch.object(self.gateway,'create_payment',side_effect=early_callback):
+            self.assertEqual(self.create().data['order']['state'],'paid')
+        self.assertEqual(PaymentCredit.objects.count(),1)
+
+    def legacy_rejected_creation(self):
+        self.gateway.error=FlowError('provider_rejected')
+        self.create()
+        order=FlowOrder.objects.get()
+        # Before 1740732 creation failures used the verification action name.
+        order.events.filter(action='creation_unconfirmed').update(action='verification_unconfirmed')
+        return order
+
+    def test_legacy_email_review_is_admin_only_preserves_history_and_allows_new_attempt(self):
+        order=self.legacy_rejected_creation()
+        for actor in (self.guardian,self.teacher):
+            with self.assertRaises(PermissionDenied):
+                review_legacy_email_rejection(actor,order.pk,'a'*64)
+        self.assertEqual(review_legacy_email_rejection(self.root,order.pk,'a'*64).state,'rejected')
+        self.assertTrue(order.events.filter(code='provider_rejected').exists())
+        self.assertTrue(order.events.filter(action='admin_email_review',code__contains=f'actor:{self.root.pk}:').exists())
+        count=order.events.count()
+        review_legacy_email_rejection(self.root,order.pk,'a'*64)
+        self.assertEqual(order.events.count(),count)
+        self.gateway.error=None
+        self.assertEqual(self.create(email='corrected@example.invalid').status_code,201)
+        self.assertFalse(PaymentCredit.objects.exists())
+
+    def test_legacy_review_rejects_pending_timeout_and_verified_payment(self):
+        self.create()
+        order=FlowOrder.objects.get()
+        with self.assertRaises(SessionConflict):
+            review_legacy_email_rejection(self.root,order.pk,'a'*64)
+        FlowOrder.objects.filter(pk=order.pk).update(state='unknown',flow_id=None,token=None,checkout_url='')
+        order.events.filter(action='created').update(action='verification_unconfirmed',code='connection_unconfirmed')
+        with self.assertRaises(SessionConflict):
+            review_legacy_email_rejection(self.root,order.pk,'a'*64)
+        self.gateway.status=2
+        self.assertEqual(self.verify().data['order']['state'],'paid')
+        with self.assertRaises(SessionConflict):
+            review_legacy_email_rejection(self.root,order.pk,'a'*64)
+        self.assertEqual(PaymentCredit.objects.count(),1)
+
+    def test_review_command_previews_without_writes_and_requires_explicit_apply_confirmation(self):
+        order=self.legacy_rejected_creation()
+        evidence=json.dumps({'environment':'sandbox','http_status':400,'flow_code':'1620',
+            'app_ledger_modified':False,'payment_sent':False,
+            'safe_message':'The userEmail: [oculto] is not valid.'}).encode()
+        options={'actor':self.root.username,'order_id':order.pk,'evidence':'private-report.json','stdout':io.StringIO()}
+        before=list(order.events.values_list('action','code'))
+        with patch('club.management.commands.review_flow_email_rejection.Path.read_bytes',return_value=evidence):
+            call_command('review_flow_email_rejection',**options)
+            order.refresh_from_db()
+            self.assertEqual(order.state,'unknown')
+            self.assertEqual(list(order.events.values_list('action','code')),before)
+            with self.assertRaises(CommandError):
+                call_command('review_flow_email_rejection',apply=True,**options)
+            call_command('review_flow_email_rejection',apply=True,confirmed_no_order_in_panel=True,**options)
+        order.refresh_from_db()
+        self.assertEqual(order.state,'rejected')
+        self.assertTrue(order.events.filter(code__contains=hashlib.sha256(evidence).hexdigest()[:32]).exists())
 
     def test_revoking_faculty_or_deactivating_user_hides_receipt_and_link(self):
         self.create();row=FlowOrder.objects.get()

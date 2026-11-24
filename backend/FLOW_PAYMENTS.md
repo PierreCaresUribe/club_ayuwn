@@ -129,8 +129,32 @@ Primer intento manual: Martina, extraordinario por $11.000 CLP. La app conservó
 la orden como creación por confirmar y no abrió checkout. El registro inicial
 solo informó `provider_rejected`, sin conservar el código HTTP/negocio específico.
 Se añadió diagnóstico acotado y se verificaron 59 pruebas enfocadas (40 de pagos,
-19 de conexión). La causa concreta del rechazo y el checkout siguen pendientes;
-no se borra, duplica o declara rechazada financieramente la orden por ese motivo.
+19 de conexión). No se borró ni liberó la orden basándose únicamente en ese
+error genérico.
+
+El diagnóstico aislado del 24/11/2026 reprodujo HTTP 400, código Flow `1620`:
+correo del pagador no válido. El usuario también verificó que el panel de Sandbox
+no mostraba la orden. No se realizó ningún pago durante el diagnóstico.
+
+La creación con rechazo explícito `400/1620` se conserva como intento rechazado,
+sin crédito financiero, y permite un nuevo recibo con correo corregido. Reenviar
+el recibo anterior devuelve su mismo resultado. Una respuesta incierta, otro
+código de error o un `1620` obtenido al consultar estado no libera el intento.
+Una confirmación temprana verificada nunca se sustituye por ese rechazo.
+
+Para el incidente antiguo existe el comando administrativo
+`review_flow_email_rejection --actor <superadmin> --order-id <uuid> --evidence <archivo>`.
+Por defecto simula y revierte sus escrituras. `--apply` exige además
+`--confirmed-no-order-in-panel`: el operador debe revisar externamente la ausencia
+de orden y que el diagnóstico corresponda al caso. Solo admite Sandbox, intento
+antiguo incierto con rechazo inicial genérico, sin identidad de Flow ni crédito.
+Conserva los eventos anteriores y registra actor y huella de evidencia. Es una
+revisión administrativa explícita, no una confirmación de estado emitida por Flow.
+No hay endpoint público de recuperación ni cancelación automática por timeout.
+
+Se verificaron 65 pruebas enfocadas tras este ajuste; el checkout con correo
+controlado sigue pendiente. No cambia el esquema ni requiere recompilar Flutter:
+el botón existente «Nuevo intento» permite corregir el correo.
 
 Fuentes: [crear órdenes](https://developers.flow.cl/en/docs/tutorial-basics/create-order),
 [estados y consultas](https://developers.flow.cl/en/docs/tutorial-basics/status),
