@@ -1,11 +1,13 @@
-"""Read-only Flow Sandbox boundary. This increment cannot create or credit payments."""
+"""Bounded, signed Flow Sandbox requests. Provider data never directly credits debt."""
 import hashlib
 import hmac
 import json
+import re
 import ssl
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 import certifi
@@ -101,4 +103,72 @@ class FlowSandboxClient:
         except (ValueError, RecursionError):
             raise FlowError('invalid_response') from None
         # Intentionally discard all provider transaction/payer data.
-        return {'connected': True, 'environment': 'sandbox', 'payment_creation_available': False}
+        return {'connected': True, 'environment': 'sandbox', 'payment_creation_available': settings.FLOW_ENABLED}
+
+    @sensitive_variables('self','parameters','request','raw','payload','token')
+    def _payment_request(self, endpoint, parameters, *, post=False):
+        parameters = {**parameters, 'apiKey': self.api_key}
+        parameters['s'] = sign_parameters(parameters, self.secret_key)
+        encoded = urlencode(parameters)
+        url = SANDBOX_API + '/' + endpoint
+        headers = {'Accept':'application/json'}
+        if post:
+            headers['Content-Type'] = 'application/x-www-form-urlencoded'
+        request = Request(url if post else url+'?'+encoded, data=encoded.encode() if post else None,
+                          headers=headers, method='POST' if post else 'GET')
+        try:
+            with self.opener.open(request,timeout=15) as response:
+                if response.status != 200 or response.headers.get_content_type() != 'application/json':
+                    raise FlowError('invalid_response')
+                raw = response.read(MAX_RESPONSE+1)
+            if len(raw)>MAX_RESPONSE:
+                raise FlowError('invalid_response')
+            payload = json.loads(raw,object_pairs_hook=strict_object,parse_constant=reject_constant,parse_float=Decimal)
+            if not isinstance(payload,dict):
+                raise FlowError('invalid_response')
+            return payload
+        except HTTPError as error:
+            raise FlowError('provider_rejected' if error.code in (400,401,403) else 'provider_error') from None
+        except (URLError, OSError, TimeoutError):
+            raise FlowError('connection_unconfirmed') from None
+        except (ValueError, RecursionError):
+            raise FlowError('invalid_response') from None
+
+    def create_payment(self, reference, amount, email, confirmation_url, return_url):
+        if not settings.FLOW_ENABLED:
+            raise FlowError('disabled')
+        payload = self._payment_request('payment/create', {
+            'commerceOrder':reference,'subject':'Club Ayuwn - pago de prueba', 'currency':'CLP',
+            'amount':str(amount),'email':email,'urlConfirmation':confirmation_url,'urlReturn':return_url,
+            'timeout':'1800','paymentMethod':'9',
+        },post=True)
+        token = payload.get('token')
+        url = payload.get('url')
+        flow_id = payload.get('flowOrder')
+        if (not isinstance(token,str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,512}',token) or
+                not isinstance(url,str) or len(url)>1400 or type(flow_id) is not int or not 0<flow_id<2**63):
+            raise FlowError('invalid_response')
+        try:
+            target = urlsplit(url)
+        except ValueError:
+            raise FlowError('invalid_response') from None
+        if (target.scheme!='https' or target.netloc!='sandbox.flow.cl' or target.query or target.fragment or
+                target.username or target.password):
+            raise FlowError('invalid_response')
+        return {'flow_id':flow_id,'token':token,'checkout_url':url+'?'+urlencode({'token':token})}
+
+    def payment_status(self, reference, *, token=None):
+        payload = self._payment_request('payment/getStatus' if token else 'payment/getStatusByCommerceId',
+                                        {'token':token} if token else {'commerceId':reference})
+        try:
+            amount = Decimal(str(payload['amount']))
+            if (not amount.is_finite() or amount!=amount.to_integral_value() or not 0<amount<=2147483647 or
+                    isinstance(payload['amount'],bool) or payload.get('currency')!='CLP' or
+                    type(payload.get('flowOrder')) is not int or not 0<payload['flowOrder']<2**63 or
+                    type(payload.get('status')) is not int or payload['status'] not in (1,2,3,4) or
+                    not isinstance(payload.get('commerceOrder'),str) or payload.get('merchantId') not in (None,'')):
+                raise ValueError
+        except (KeyError,ValueError,InvalidOperation):
+            raise FlowError('invalid_response') from None
+        return {'flow_id':payload['flowOrder'],'reference':payload['commerceOrder'],
+                'amount':int(amount),'status':payload['status']}

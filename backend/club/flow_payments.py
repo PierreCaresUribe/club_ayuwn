@@ -1,0 +1,219 @@
+"""Reserve once, contact Flow outside transactions, verify and credit under one lock."""
+import hashlib
+import hmac
+import secrets
+from datetime import timedelta
+from urllib.parse import urlencode
+
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, NotFound
+
+from accounts.models import User, UserRole
+from config.time_display import club_timezone, format_club_datetime
+from .flow_client import FlowError, FlowSandboxClient
+from .models import (FlowOrder, FlowOrderEvent, PaymentCredit, MonthlyCharge,
+                     ExtraordinaryCharge, Guardianship)
+from .monthly_charges import financial_students
+from .student_identity import command_digest
+from .tariffs import lock_financial_writes
+from .training_sessions import SessionConflict
+
+ORIGIN = 'https://club-ayuwn.onrender.com'
+OPEN_STATES = ('creating','unknown','pending','review')
+
+
+def fingerprint(key):
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def source_filter(order):
+    return {'monthly_charge_id':order.monthly_charge_id} if order.monthly_charge_id else {'extraordinary_charge_id':order.extraordinary_charge_id}
+
+
+def source_model(kind):
+    return MonthlyCharge if kind=='monthly' else ExtraordinaryCharge
+
+
+def source(order):
+    return order.monthly_charge if order.monthly_charge_id else order.extraordinary_charge
+
+
+def event(order, action, code=''):
+    latest = order.events.order_by('-id').first()
+    if latest is None or (latest.action,latest.code)!=(action,code):
+        FlowOrderEvent.objects.create(order=order,action=action,code=code)
+
+
+def authorize(user, student_id):
+    fresh = User.objects.filter(pk=user.pk,is_active=True).first()
+    if fresh is None or fresh.role not in (UserRole.SUPER_ADMIN,UserRole.GUARDIAN):
+        raise PermissionDenied('No tienes permiso para consultar este pago.')
+    if not financial_students(fresh).filter(pk=student_id).exists():
+        raise NotFound('Pago no disponible.')
+    return fresh
+
+
+def order_data(order, user):
+    from django.conf import settings
+    charge = source(order)
+    fresh = authorize(user,charge.student_id)
+    candidate = (settings.FLOW_ENABLED and order.merchant_digest==fingerprint(settings.FLOW_API_KEY)
+                 and fresh.role==UserRole.GUARDIAN and fresh.pk==order.requested_by_id
+                 and order.state=='pending' and order.expires_at>timezone.now())
+    checkout = order.checkout_url if candidate and not PaymentCredit.objects.filter(**source_filter(order)).exists() else None
+    labels = {'creating':'Creación en curso','unknown':'Creación por confirmar','pending':'Pendiente de pago',
+              'review':'Requiere revisión','paid':'Pagado en pruebas','excess':'Pago excedente: requiere conciliación',
+              'rejected':'Rechazado por Flow','cancelled':'Anulado por Flow'}
+    return {'id':str(order.pk),'kind':'monthly' if order.monthly_charge_id else 'extraordinary',
+            'charge_id':str(charge.pk),'amount':order.amount,'currency':'CLP','environment':'sandbox',
+            'is_test':True,'state':order.state,'state_name':labels[order.state],
+            'checkout_url':checkout,'expires_at_display':format_club_datetime(order.expires_at),
+            'created_at_display':format_club_datetime(order.created_at)}
+
+
+@transaction.atomic
+def reserve(user, kind, charge_id, data, merchant_digest):
+    lock_financial_writes()
+    actor = User.objects.select_for_update(no_key=True).filter(pk=user.pk,is_active=True,role=UserRole.GUARDIAN).first()
+    if actor is None:
+        raise PermissionDenied('Solo un apoderado autorizado puede iniciar un pago.')
+    charge = get_object_or_404(source_model(kind).objects.select_for_update(),pk=charge_id)
+    now = timezone.now()
+    links = Guardianship.objects.select_for_update().filter(guardian=actor,student_id=charge.student_id,
+            can_pay=True,revoked_at__isnull=True,starts_at__lte=now).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=now))
+    if not list(links):
+        raise NotFound('Cobro no disponible.')
+    digest = command_digest({'kind':kind,'charge_id':str(charge.pk),**data})
+    previous = FlowOrder.objects.filter(requested_by=actor,request_id=data['request_id']).first()
+    if previous:
+        if previous.payload_digest!=digest:
+            raise SessionConflict('Este identificador ya se usó para otra solicitud.')
+        return previous,None
+    fields = {('monthly_charge' if kind=='monthly' else 'extraordinary_charge'):charge}
+    if charge.amount<=0 or PaymentCredit.objects.filter(**fields).exists():
+        raise SessionConflict('Este concepto no tiene un importe pendiente para pagar.')
+    today = timezone.localdate(now,club_timezone())
+    month = charge.month if kind=='monthly' else charge.collection_month
+    if month>today.replace(day=1):
+        raise SessionConflict('El cobro todavía está programado para otro mes.')
+    existing = FlowOrder.objects.filter(**fields,state__in=OPEN_STATES).order_by('created_at').first()
+    if existing:
+        if existing.requested_by_id!=actor.pk:
+            raise SessionConflict('Ya hay una orden pendiente para este cobro. Debe verificarse antes de crear otra.')
+        return existing,None
+    nonce = secrets.token_urlsafe(32)
+    order = FlowOrder.objects.create(**fields,requested_by=actor,request_id=data['request_id'],
+        payload_digest=digest,amount=charge.amount,merchant_digest=merchant_digest,
+        payer_email=data['email'],callback_digest=fingerprint(nonce),expires_at=now+timedelta(minutes=30))
+    event(order,'reserved')
+    return order,nonce
+
+
+@transaction.atomic
+def failure(order_id, code):
+    lock_financial_writes()
+    order = FlowOrder.objects.select_for_update().get(pk=order_id)
+    if order.state in ('creating','unknown'):
+        order.state='unknown'
+        order.save(update_fields=['state','updated_at'])
+    event(order,'verification_unconfirmed',code)
+    return order
+
+
+@transaction.atomic
+def attach_created(order_id, result):
+    lock_financial_writes()
+    order = FlowOrder.objects.select_for_update().get(pk=order_id)
+    if ((order.flow_id is not None and order.flow_id!=result['flow_id']) or
+        (order.token is not None and order.token!=result['token']) or
+        FlowOrder.objects.filter(Q(flow_id=result['flow_id'])|Q(token=result['token'])).exclude(pk=order.pk).exists()):
+        event(order,'mismatch','creation_identity')
+        if order.state not in ('paid','excess'):
+            order.state='review';order.save(update_fields=['state','updated_at'])
+        return order
+    order.flow_id=result['flow_id'];order.token=result['token'];order.checkout_url=result['checkout_url']
+    if order.state in ('creating','unknown'):
+        order.state='pending'
+    order.save(update_fields=['flow_id','token','checkout_url','state','updated_at'])
+    event(order,'created')
+    return order
+
+
+def create_order(user, kind, charge_id, data):
+    from django.conf import settings
+    if user.role!=UserRole.GUARDIAN:
+        raise PermissionDenied('Solo un apoderado autorizado puede iniciar un pago.')
+    if not settings.FLOW_ENABLED:
+        raise FlowError('disabled')
+    client = FlowSandboxClient.from_settings()
+    order,nonce = reserve(user,kind,charge_id,data,fingerprint(client.api_key))
+    if nonce is None:
+        return order,True
+    callback = ORIGIN+f'/api/pagos/flow/confirmacion/{order.pk}/?'+urlencode({'nonce':nonce})
+    try:
+        result = client.create_payment(str(order.pk),order.amount,order.payer_email,callback,ORIGIN+'/pagos/flow/retorno/')
+    except FlowError as error:
+        return failure(order.pk,error.code),False
+    return attach_created(order.pk,result),False
+
+
+@transaction.atomic
+def record_verified(order_id, result, token=None):
+    lock_financial_writes()
+    order = FlowOrder.objects.select_for_update().get(pk=order_id)
+    mismatched = (result['reference']!=str(order.pk) or result['amount']!=order.amount or
+                  source(order).amount!=order.amount or
+                  (order.flow_id is not None and order.flow_id!=result['flow_id']) or
+                  (order.token is not None and token is not None and not hmac.compare_digest(order.token,token)) or
+                  FlowOrder.objects.filter(flow_id=result['flow_id']).exclude(pk=order.pk).exists())
+    if mismatched:
+        if order.state not in ('paid','excess'):
+            order.state='review';order.save(update_fields=['state','updated_at'])
+        event(order,'mismatch','payment_identity')
+        return order,False
+    if order.state in ('paid','excess'):
+        if result['status']!=2:
+            event(order,'stale_status','confirmed_payment_preserved')
+        return order,result['status']==2
+    order.flow_id=result['flow_id']
+    if token and not order.token:
+        if FlowOrder.objects.filter(token=token).exclude(pk=order.pk).exists():
+            event(order,'mismatch','token_identity');return order,False
+        order.token=token
+    if result['status']==2:
+        existing = PaymentCredit.objects.filter(**source_filter(order)).first()
+        order.state='paid' if existing is None or existing.order_id==order.pk else 'excess'
+        order.active=False
+        order.save()
+        if existing is None:
+            PaymentCredit.objects.create(order=order,amount=order.amount,**source_filter(order))
+        event(order,'verified_paid' if order.state=='paid' else 'verified_excess')
+    elif result['status'] in (3,4):
+        order.state='rejected' if result['status']==3 else 'cancelled';order.active=False
+        order.save();event(order,'verified_'+order.state)
+    elif order.state not in ('rejected','cancelled'):
+        order.state='pending'
+        order.save();event(order,'verified_pending')
+    return order,True
+
+
+def verify_order(order, *, token=None):
+    try:
+        client = FlowSandboxClient.from_settings()
+        if fingerprint(client.api_key)!=order.merchant_digest:
+            raise FlowError('merchant_changed')
+        selected = token or order.token
+        result = client.payment_status(str(order.pk),token=selected)
+    except FlowError as error:
+        return failure(order.pk,error.code),False
+    return record_verified(order.pk,result,selected)
+
+
+def credit_exists(row, kind):
+    cached = getattr(row,'payment_recorded',None)
+    if cached is not None:
+        return cached
+    return PaymentCredit.objects.filter(**{kind+'_charge_id':row.pk}).exists()

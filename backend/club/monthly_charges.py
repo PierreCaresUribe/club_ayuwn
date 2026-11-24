@@ -35,9 +35,11 @@ def financial_students(user):
 
 
 def charge_data(row, *, today=None):
+    from .flow_payments import credit_exists
     today = today or timezone.localdate(timezone=club_timezone())
-    state = 'no_charge' if row.amount == 0 else 'overdue' if today > row.due_date else 'pending'
-    label = ('Beca completa' if row.base_amount == 0 else 'Sin cobro por redondeo') if state == 'no_charge' else 'Vencida' if state == 'overdue' else 'Pendiente'
+    paid = credit_exists(row,'monthly')
+    state = 'paid' if paid else 'no_charge' if row.amount == 0 else 'overdue' if today > row.due_date else 'pending'
+    label = 'Pagado en pruebas' if paid else ('Beca completa' if row.base_amount == 0 else 'Sin cobro por redondeo') if state == 'no_charge' else 'Vencida' if state == 'overdue' else 'Pendiente'
     legacy_prorated = row.covered_days != row.days_in_month or row.amount != row.base_amount
     return {'id': str(row.pk), 'student_id': row.student_id, 'student_name': row.student.display_name,
         'month': row.month.strftime('%Y-%m'), 'base_amount': row.base_amount, 'amount': row.amount,
@@ -47,7 +49,7 @@ def charge_data(row, *, today=None):
         'due_date': row.due_date.isoformat(), 'due_day': row.due_day,
         'late_issue': row.snapshot['late_issue'], 'status': state, 'status_name': label,
         'issued_at_display': format_club_datetime(row.issued_at), 'issuer_name': 'Administración',
-        'payable': row.amount > 0, 'can_pay_online': False,
+        'payable': row.amount > 0 and not paid, 'can_pay_online': False,'payment_is_test':paid,
         'calculation_kind': 'legacy_prorated' if legacy_prorated else 'ordinary',
         'calculation_label': 'Cálculo anterior conservado' if legacy_prorated else 'Tarifa mensual completa',
         'rounding': 'Regla anterior conservada.' if legacy_prorated else None}

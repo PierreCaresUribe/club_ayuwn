@@ -23,6 +23,7 @@ from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_views import FlowConnectionCheckView
+from club.flow_order_views import (FlowOrderCreateView,FlowOrderDetailView,FlowOrderVerifyView,FlowOrderListView,FlowConfirmationView,flow_return)
 
 from club.guardianship_views import (
     CreateGuardianshipView,
@@ -53,6 +54,12 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/cobros/<str:kind>/<uuid:charge_id>/orden-flow/',FlowOrderCreateView.as_view(),name='api-flow-order-create'),
+    path('api/pagos/flow/ordenes/<uuid:order_id>/',FlowOrderDetailView.as_view(),name='api-flow-order-detail'),
+    path('api/pagos/flow/ordenes/',FlowOrderListView.as_view(),name='api-flow-order-list'),
+    path('api/pagos/flow/ordenes/<uuid:order_id>/consultar/',FlowOrderVerifyView.as_view(),name='api-flow-order-verify'),
+    path('api/pagos/flow/confirmacion/<uuid:order_id>/',FlowConfirmationView.as_view(),name='api-flow-confirmation'),
+    path('pagos/flow/retorno/',flow_return,name='flow-return'),
     path('api/pagos/flow/comprobar/', FlowConnectionCheckView.as_view(), name='api-flow-connection-check'),
     path('api/jobs/mensualidades/', MonthlyJobView.as_view(), name='api-monthly-job'),
     path('api/alumnas/<int:student_id>/cobros-extraordinarios/sugerencia/',EntrySuggestionView.as_view(),name='api-entry-charge-suggestion'),

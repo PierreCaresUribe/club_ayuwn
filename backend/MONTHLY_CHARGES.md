@@ -1,5 +1,8 @@
 # HU09 — Mensualidades ordinarias y conservación de cuotas anteriores
 
+Incremento de pagos posterior: `FLOW_PAYMENTS.md`. La consulta distingue las
+cuotas acreditadas en Sandbox sin cambiar su importe ni su fecha de emisión.
+
 La vista consolidada de mensualidades y extraordinarios para apoderados se
 documenta en `GUARDIAN_STATEMENT.md`. No exige navegar a otra bandeja para
 descubrir extraordinarios.

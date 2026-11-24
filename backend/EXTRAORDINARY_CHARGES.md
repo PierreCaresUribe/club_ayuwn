@@ -1,5 +1,8 @@
 # HU09 — Cobros extraordinarios de monto manual
 
+Incremento de pagos posterior: `FLOW_PAYMENTS.md` añade acreditación verificada
+en Flow Sandbox para conceptos exigibles, conservando cada cobro por separado.
+
 ## Decisión que sustituye el prorrateo
 
 El 23/11/2026 Pierre aprobó reemplazar el proporcional automático de un ingreso

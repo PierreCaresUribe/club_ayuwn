@@ -34,8 +34,10 @@ Las fechas se evalúan en horario del club con el reloj del servidor. Los
 conceptos actuales se ordenan por vencimiento, antes de los programados.
 La paginación es de veinte y la búsqueda/filtros afectan filas y resumen de
 la misma manera; la interfaz identifica el resumen como de esa consulta.
-Esto aún no acredita pagos ni integra Flow: la lectura usa los modelos de
-deuda actuales, cuya conciliación con pagos se desarrollará después.
+Incremento posterior: `FLOW_PAYMENTS.md` incorpora acreditaciones verificadas
+de Flow Sandbox. Los conceptos acreditados permanecen visibles como “Pagado en
+pruebas” y ya no incrementan los totales pendientes o programados. Este cambio
+no resta automáticamente un importe por crear una orden o abrir el navegador.
 
 ## Seguridad y consistencia
 

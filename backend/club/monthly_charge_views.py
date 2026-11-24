@@ -1,5 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.db.models import Exists, OuterRef
 from rest_framework import serializers
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
@@ -8,7 +9,7 @@ from accounts.models import UserRole
 from accounts.pending_registration_views import StrictInputSerializer
 from accounts.views import IsClubSuperAdmin
 from config.time_display import club_timezone, time_context
-from .models import MonthlyCharge
+from .models import MonthlyCharge, PaymentCredit
 from .monthly_charges import charge_data, financial_students, issue_charge, preview_charge
 from .notice_views import NoticeBaseView
 from .tariff_views import MonthField, paginate
@@ -51,6 +52,7 @@ class MonthlyChargeListView(NoticeBaseView):
             student = get_object_or_404(students, pk=filters['student_id'])
             students = students.filter(pk=student.pk)
         rows = MonthlyCharge.objects.filter(student_id__in=students.values('pk')).select_related('student')
+        rows = rows.annotate(payment_recorded=Exists(PaymentCredit.objects.filter(monthly_charge_id=OuterRef('pk'))))
         if 'month' in filters: rows = rows.filter(month=filters['month'])
         rows = rows.filter(student__display_name__icontains=filters['search']).order_by('-month','student__display_name','pk')
         today = timezone.localdate(timezone=club_timezone())

@@ -41,11 +41,15 @@ la comprobación. No se modifica estado financiero en ningún caso.
 
 ## Alcance y siguiente bloque
 
-La creación de una orden única, retorno de navegador, callback, consulta
-`payment/getStatus`, validación de referencia/monto/moneda/comercio,
-conciliación concurrente y botones de pago aún están pendientes. El regreso
-del navegador y una notificación nunca acreditarán el pago por sí solos.
-Los pagos reales y devoluciones quedan fuera de esta comprobación.
+La comprobación de este documento no crea órdenes ni acredita pagos. El flujo
+posterior se describe en `FLOW_PAYMENTS.md`. Los botones de pago de Flutter,
+la prueba completa de checkout, pagos reales y devoluciones siguen pendientes.
+El regreso del navegador y una notificación no prueban por sí solos un pago.
+
+Incremento posterior: `FLOW_PAYMENTS.md` documenta las órdenes, confirmaciones y
+acreditación de prueba preparadas en el backend. Este endpoint de comprobación
+continúa siendo de solo lectura. Con `FLOW_ENABLED=true` informa disponibilidad
+de creación; con `false` sigue disponible para revisar credenciales sin pagar.
 
 ## Verificación
 

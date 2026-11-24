@@ -686,3 +686,61 @@ class ExtraordinaryChargeEvent(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(action='issued'),name='club_extra_event_issued')]
+
+
+class FlowOrder(models.Model):
+    """Durable intent recorded before contacting the sandbox provider."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    monthly_charge = models.ForeignKey(MonthlyCharge, null=True, on_delete=models.PROTECT)
+    extraordinary_charge = models.ForeignKey(ExtraordinaryCharge, null=True, on_delete=models.PROTECT)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+    amount = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default='CLP')
+    environment = models.CharField(max_length=7, default='sandbox')
+    merchant_digest = models.CharField(max_length=64)
+    payer_email = models.EmailField(max_length=254)
+    callback_digest = models.CharField(max_length=64)
+    state = models.CharField(max_length=10, default='creating')
+    active = models.BooleanField(default=True)
+    flow_id = models.PositiveBigIntegerField(null=True, unique=True)
+    token = models.CharField(max_length=512, null=True, unique=True)
+    checkout_url = models.URLField(max_length=2048, blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(monthly_charge__isnull=False,extraordinary_charge__isnull=True) |
+                models.Q(monthly_charge__isnull=True,extraordinary_charge__isnull=False)), name='club_flow_one_charge'),
+            models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647,currency='CLP',environment='sandbox'), name='club_flow_amount_env'),
+            models.CheckConstraint(condition=models.Q(state__in=['creating','unknown','pending','review','paid','excess','rejected','cancelled']),name='club_flow_state'),
+            models.UniqueConstraint(fields=['requested_by','request_id'],name='club_flow_request'),
+            models.UniqueConstraint(fields=['monthly_charge'],condition=models.Q(active=True),name='club_flow_active_monthly'),
+            models.UniqueConstraint(fields=['extraordinary_charge'],condition=models.Q(active=True),name='club_flow_active_extra'),
+        ]
+
+
+class FlowOrderEvent(models.Model):
+    order = models.ForeignKey(FlowOrder, on_delete=models.PROTECT, related_name='events')
+    action = models.CharField(max_length=32)
+    code = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PaymentCredit(models.Model):
+    """One full, verified sandbox payment applied to one issued concept. No reversal API."""
+    order = models.OneToOneField(FlowOrder, on_delete=models.PROTECT)
+    monthly_charge = models.OneToOneField(MonthlyCharge, null=True, on_delete=models.PROTECT, related_name='payment_credit')
+    extraordinary_charge = models.OneToOneField(ExtraordinaryCharge, null=True, on_delete=models.PROTECT, related_name='payment_credit')
+    amount = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(monthly_charge__isnull=False,extraordinary_charge__isnull=True) |
+                models.Q(monthly_charge__isnull=True,extraordinary_charge__isnull=False)),name='club_credit_one_charge'),
+            models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647),name='club_credit_amount'),
+        ]

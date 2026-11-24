@@ -229,5 +229,5 @@ class FlowConnectionEndpointTests(ChargeFixtures, TestCase):
         with override_settings(FLOW_ENABLED=True):
             response = self.check()
         self.assertEqual(response.status_code,200)
-        self.assertFalse(response.data['payment_creation_available'])
+        self.assertTrue(response.data['payment_creation_available'])
         self.assertFalse(MonthlyCharge.objects.exists())

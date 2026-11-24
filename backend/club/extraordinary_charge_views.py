@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.db.models import Exists, OuterRef
 from rest_framework import serializers
 from rest_framework.response import Response
 from accounts.models import UserRole
@@ -7,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from accounts.pending_registration_views import StrictInputSerializer
 from .extraordinary_charges import collection_dates, extraordinary_data, register_extraordinary, entry_suggestion
 from .notice_views import NoticeBaseView
-from .models import ExtraordinaryCharge
+from .models import ExtraordinaryCharge, PaymentCredit
 from .monthly_charge_views import ChargeQuery, MonthlyChargeListView
 from .monthly_charges import financial_students
 from .tariff_views import CLPField, MonthField, paginate
@@ -47,6 +48,7 @@ class ExtraordinaryChargeListView(MonthlyChargeListView):
         data=query.validated_data;students=financial_students(request.user)
         if 'student_id' in data:students=students.filter(pk=get_object_or_404(students,pk=data['student_id']).pk)
         rows=ExtraordinaryCharge.objects.filter(student_id__in=students.values('pk'),student__display_name__icontains=data['search']).select_related('student').order_by('-collection_month','student__display_name','-issued_at','pk')
+        rows=rows.annotate(payment_recorded=Exists(PaymentCredit.objects.filter(extraordinary_charge_id=OuterRef('pk'))))
         if 'month' in data:rows=rows.filter(collection_month=data['month'])
         response=paginate(request,self,rows,lambda row:extraordinary_data(row,request.user))
         immediate,_=collection_dates('immediate',5);following,following_due=collection_dates('next_month',5)
