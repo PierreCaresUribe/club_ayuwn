@@ -3,8 +3,11 @@
 Interfaz preparada sobre las órdenes de `FLOW_PAYMENTS.md`. Pierre confirmó las
 20 pruebas nativas nuevas de Flow tras corregir la simulación del ciclo de vida;
 las 19 de mensualidades/cierre de sesión pasaron en la ejecución anterior.
-El checkout completo de Sandbox sigue pendiente. No se genera APK
-de distribución y no se habilita producción.
+El 24/11/2026 Pierre completó el checkout de Sandbox desde el emulador para un
+cobro extraordinario de $11.000 CLP. Se verificó en Neon un único abono y el
+evento `verified_paid`. Pierre confirmó el estado «Pagado en pruebas» y que el
+concepto dejó de sumar al pendiente tras actualizar Mis cobros. No se genera
+APK de distribución y no se habilita dinero real.
 
 ## Recorrido
 

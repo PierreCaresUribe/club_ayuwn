@@ -121,8 +121,7 @@ dos solicitudes y confirmaciones simultáneas, reserva visible desde otra conexi
 antes de la llamada externa, discordancias, excedentes, auditoría/rollback,
 consulta consolidada y regresión de tarifas/cobros existentes.
 
-Pendientes: prueba de checkout en Sandbox con correo controlado y validación nativa de Flutter,
-pagos conjuntos, pagos externos verificados, correcciones/devoluciones autorizadas,
+Pendientes: pagos conjuntos, pagos externos verificados, correcciones/devoluciones autorizadas,
 recordatorios y decisión RC03. No se declara cerrada HU09 ni se habilita dinero real.
 
 Primer intento manual: Martina, extraordinario por $11.000 CLP. La app conservó
@@ -152,9 +151,19 @@ Conserva los eventos anteriores y registra actor y huella de evidencia. Es una
 revisión administrativa explícita, no una confirmación de estado emitida por Flow.
 No hay endpoint público de recuperación ni cancelación automática por timeout.
 
-Se verificaron 65 pruebas enfocadas tras este ajuste; el checkout con correo
-controlado sigue pendiente. No cambia el esquema ni requiere recompilar Flutter:
+Se verificaron 65 pruebas enfocadas tras este ajuste. No cambia el esquema ni requiere recompilar Flutter:
 el botón existente «Nuevo intento» permite corregir el correo.
+
+El 24/11/2026 se completó el pago de prueba del extraordinario de $11.000 CLP
+desde Flutter, Flow Sandbox, Django en Render y PostgreSQL en Neon. La consulta
+de solo lectura confirmó una orden `paid`, un único abono de $11.000 y el evento
+`verified_paid`; el intento antiguo rechazado conserva cero abonos. Pierre
+confirmó el retorno a la app, «Pagado en pruebas» y la exclusión del concepto del
+total pendiente tras actualizar Mis cobros. La página de retorno por sí sola no
+confirmó el pago. El medio seleccionado en el simulador no se identificó; no se
+declara probado específicamente el ingreso de tarjeta ni un pago con dinero real.
+Las 20 pruebas nativas de Flow y las 19 de mensualidades/cierre de sesión ya
+habían sido confirmadas por Pierre en ejecuciones separadas.
 
 Fuentes: [crear órdenes](https://developers.flow.cl/en/docs/tutorial-basics/create-order),
 [estados y consultas](https://developers.flow.cl/en/docs/tutorial-basics/status),
