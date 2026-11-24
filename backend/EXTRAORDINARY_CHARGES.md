@@ -155,13 +155,23 @@ de uso quedó intacta.
 almacenamiento con el rol operativo y restricciones con rollback de registros
 sintéticos. Se preservaron exactamente las cuotas emitidas y el resto de los
 datos de demostración. Las huellas de producción no cambiaron; no se aplicó
-allí esta migración durante el ensayo. La rama temporal no sustituye un respaldo.
+allí esta migración durante el ensayo. Posteriormente se verificaron en
+producción `0021`, los privilegios operativos y la conservación de la cuota
+anterior mediante SQL de solo lectura. La rama temporal no sustituye un respaldo.
 
 La suite de 125 pruebas de widget compila, con diez pruebas nuevas de
 extraordinarios y una de conservación visual de cuota anterior. Las dos
 adicionales verifican que la respuesta tardía no sobrescribe el monto, que
 usar la sugerencia permite volver a editarlo y que se puede continuar sin
-referencia disponible. La ejecución nativa enfocada de 19 pruebas y el
-despliegue/prueba manual quedan pendientes.
+referencia disponible. Pierre confirmó las 19 pruebas nativas enfocadas de
+extraordinarios/mensualidades. Luego se ajustó la referencia grupal y se
+repitieron las pruebas de backend correspondientes; la suite Flutter compiló.
+
+Prueba manual: tarifa grupal de Grupo Tarde y referencia de Martina por
+11.000, registrada como cobro inmediato. Con Amanda confirmó modificar el
+importe sugerido a 12.000, conservar período noviembre y cobrar en diciembre
+con vencimiento 05/12/2026. La consulta autorizada de Camila sin registro fue
+confirmada; su unificación posterior se documenta en `GUARDIAN_STATEMENT.md`.
+No se crearon automáticamente excepciones o facultades para estas pruebas.
 Flow, el pago conjunto, correcciones financieras y el programador periódico
 no se declaran completados por este bloque.

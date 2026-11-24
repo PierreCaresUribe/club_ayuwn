@@ -71,7 +71,10 @@ la aplicación quedó intacta. No se requieren migraciones ni cambios de datos.
 
 La suite de 127 pruebas de widget compila. Dos nuevas verifican la lista
 unificada sin menú secundario y la limpieza simultánea de totales/conceptos
-ante denegación. La ejecución nativa enfocada de 19 pruebas (mensualidades y
-sesiones), el despliegue y comprobación manual con Camila quedan pendientes.
-Las 19 pruebas de financieros del bloque previo ya fueron confirmadas por
-Pierre; no se presentan como ejecución de estas dos pruebas nuevas.
+ante denegación. Pierre ejecutó y confirmó las 19 pruebas nativas enfocadas
+(mensualidades y sesiones), y confirmó el despliegue de `8bfd5ee` y el cambio
+a la vista unificada. La consulta de Camila había sido comprobada antes del
+ajuste y su visualización unificada quedó confirmada después. Los valores
+de resumen, paginación y revocación están respaldados por las pruebas
+automatizadas; no se atribuye una nueva prueba manual de cada caso.
+No se afirma haber ejecutado de nuevo toda la suite de 127 widgets.

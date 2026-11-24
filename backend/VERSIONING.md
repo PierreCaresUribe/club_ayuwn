@@ -154,7 +154,7 @@ git push origin main
 git push origin mvp-avisos-ausencia-verificado-v1
 ```
 
-## Punto actual: mvp-tarifas-verificado-v1
+## Punto anterior: mvp-tarifas-verificado-v1
 
 Conserva el backend desplegado en `012cf8c`, la interfaz ajustada en `79638cd`
 y la documentación de su verificación. Incluye tarifas por grupo y mes,
@@ -173,6 +173,33 @@ Las denegaciones de otros roles se comprobaron de forma automatizada.
 ```powershell
 git push origin main
 git push origin mvp-tarifas-verificado-v1
+```
+
+## Punto actual: mvp-cobros-extraordinarios-verificado-v1
+
+Conserva el código desplegado en `8bfd5ee` y la documentación de las pruebas.
+Incluye cobros extraordinarios con importe manual, sugerencia opcional editable,
+referencia grupal sin exigir excepciones para cada alumna, cobro inmediato o
+programado y conceptos separados. La regla de prorrateo obligatorio quedó
+sustituida; las cuotas anteriores se conservan con su cálculo histórico.
+El apoderado dispone de Mis cobros con ordinarias y extraordinarios, totales
+autorizados y programados separados. Conserva los bloques anteriores.
+
+Evidencia: 69 pruebas enfocadas de generación/tarifas/extraordinarios y 53 del
+incremento consolidado, sin sumarlas como pruebas únicas. Pierre confirmó dos
+ejecuciones enfocadas distintas de 19 widgets y las pruebas manuales de Martina,
+Amanda y consulta de Camila. La suite completa de 127 compila; no se afirma una
+nueva ejecución nativa completa. `0021` se ensayó en rama temporal de Neon y
+se verificó aplicada en producción con SQL de solo lectura, sin transformar la
+cuota emitida bajo la regla anterior.
+
+El comando ordinario está preparado y probado; el programador periódico no
+está activado. Flow, pagos conjuntos y correcciones financieras siguen
+pendientes. Esta etiqueta no declara terminada HU09 ni contiene los datos.
+
+```powershell
+git push origin main
+git push origin mvp-cobros-extraordinarios-verificado-v1
 ```
 
 ## Recuperación segura
