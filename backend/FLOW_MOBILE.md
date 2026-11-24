@@ -1,7 +1,9 @@
 # HU09 — Pago de prueba desde Flutter
 
-Interfaz preparada sobre las órdenes de `FLOW_PAYMENTS.md`. La ejecución nativa
-de widgets y el checkout completo de Sandbox siguen pendientes. No se genera APK
+Interfaz preparada sobre las órdenes de `FLOW_PAYMENTS.md`. Pierre confirmó las
+20 pruebas nativas nuevas de Flow tras corregir la simulación del ciclo de vida;
+las 19 de mensualidades/cierre de sesión pasaron en la ejecución anterior.
+El checkout completo de Sandbox sigue pendiente. No se genera APK
 de distribución y no se habilita producción.
 
 ## Recorrido
@@ -55,7 +57,11 @@ nuevo intento tras rechazo, excedente e integración con la bandeja.
 Compilación Dart/Flutter comprobada; no equivale a ejecución de widgets nativos.
 La terminal administrada bloqueó los subprocesos de Flutter/análisis; `dart pub`
 resolvió la dependencia y el compilador directo verificó el código.
-La ejecución nativa debe completarse antes de activar pagos de prueba.
+La validación nativa fue completada por el usuario: 20 de Flow y 19 de regresión,
+en ejecuciones separadas. La prueba inicial de retorno falló y se ajustó la
+reconsulta al primer frame al retomar; la simulación del test usa el canal de
+ciclo de vida para respetar los estados intermedios de Android. La prueba de
+bandeja espera el desplazamiento y comprueba que el botón recibe el toque.
 
 Dos pruebas nuevas de backend comprueban visibilidad por flag/ambiente, exclusión
 de futuro/$0 y revocación de facultad. Se ejecutaron con la regresión de pagos
