@@ -67,9 +67,10 @@ todas las columnas y filas anteriores, las nueve alumnas y el abono existente de
 Flow. Las inserciones de prueba se revirtieron y se comprobaron restricciones y
 denegaciones de modificación con el rol operativo. Producción no se modificó.
 
-Se compiló Dart para la aplicación y las siete pruebas nuevas del diálogo. La
-ejecución nativa de estas pruebas y la comprobación manual quedan pendientes de
-Pierre. La migración y el nuevo backend aún requieren despliegue en Render.
+Se compiló Dart para la aplicación y las siete pruebas nuevas del diálogo.
+Pierre confirmó 48 pruebas nativas de Flutter aprobadas: transferencias,
+mensualidades, extraordinarios y Flow. La comprobación manual, la migración y
+el nuevo backend aún requieren despliegue en Render.
 No se generó una APK de distribución ni se registró una transferencia real.
 
 Tras publicar, comprobar: registro por Súper Admin, consulta posterior del
