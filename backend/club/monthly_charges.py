@@ -127,7 +127,7 @@ def preview_charge(user, student_id, month, due_day):
 
 
 @transaction.atomic
-def issue_charge(user, student_id, data):
+def issue_charge(user, student_id, data, *, origin='supervised'):
     lock_financial_writes(); actor = locked_root(user)
     student = get_object_or_404(Student.objects.select_for_update(), pk=student_id)
     digest = command_digest({'student_id': student_id, **data})
@@ -154,7 +154,8 @@ def issue_charge(user, student_id, data):
         group_id=result['group_id'], tariff_id=result['tariff_id'], tariff_revision=result['tariff_revision'],
         base_amount=result['base_amount'], amount=result['amount'], covered_from=result['covered_from'],
         covered_days=result['covered_days'], days_in_month=result['days_in_month'], due_day=result['due_day'],
-        nominal_due_date=result['nominal_due_date'], due_date=result['due_date'], snapshot=result,
+        nominal_due_date=result['nominal_due_date'], due_date=result['due_date'],
+        snapshot={**result, 'issuance_origin': origin},
         issued_by=actor, request_id=data['request_id'], payload_digest=digest)
     MonthlyChargeEvent.objects.create(charge=row, actor=actor)
     # DateField values supplied as ISO strings are normalized for this response.

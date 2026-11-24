@@ -193,3 +193,10 @@ AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
 AXES_ENABLE_RETRY_AFTER_HEADER = True
 AXES_USE_ATTEMPT_EXPIRATION = True
+
+# Optional scheduled issuance; a separate key and explicit policy are required.
+MONTHLY_JOB_SECRET = os.environ.get('MONTHLY_JOB_SECRET', '')
+MONTHLY_JOB_ENABLED = os.environ.get('MONTHLY_JOB_ENABLED', 'false').lower() == 'true'
+MONTHLY_JOB_ACTOR = os.environ.get('MONTHLY_JOB_ACTOR', '')
+MONTHLY_JOB_START_MONTH = os.environ.get('MONTHLY_JOB_START_MONTH', '')
+MONTHLY_JOB_DUE_DAY = os.environ.get('MONTHLY_JOB_DUE_DAY', '5')

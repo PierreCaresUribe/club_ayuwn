@@ -153,3 +153,8 @@ verifican consulta sin emisión por apoderada, confirmación, cancelación, beca
 historial insuficiente, reintento incierto, conflicto y pérdida de autorización.
 Su ejecución nativa y las pruebas manuales tras despliegue quedan pendientes.
 No se declaran cerradas HU09, la automatización periódica ni los pagos reales.
+
+Preparación posterior de la tarea periódica: consultar
+`SCHEDULED_MONTHLY_CHARGES.md`. El flujo de GitHub y la ruta firmada están
+preparados y probados en aislamiento; siguen desactivados hasta su configuración
+y comprobación remota. Comparten el servicio de emisión ordinaria vigente.
