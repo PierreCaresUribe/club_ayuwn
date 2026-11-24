@@ -1,9 +1,9 @@
 # HU09 — Órdenes y acreditación verificadas en Flow Sandbox
 
-Estado: backend preparado; pruebas aisladas completadas. Despliegue y pago
-completo real **en Sandbox** pendientes. `FLOW_ENABLED=false` debe conservarse
-hasta preparar la prueba manual. No hay cambios Flutter ni APK en este bloque.
-El botón de pago se implementará en el siguiente bloque, sobre estas rutas.
+Estado: backend desplegado y migración aplicada; checkout completo **en Sandbox**
+pendiente. `FLOW_ENABLED=false` debe conservarse hasta preparar la prueba manual.
+`FLOW_MOBILE.md` documenta el incremento posterior de interfaz Flutter, cuya
+ejecución nativa todavía debe comprobarse. No se generó APK de distribución.
 
 ## Alcance
 
@@ -117,7 +117,7 @@ dos solicitudes y confirmaciones simultáneas, reserva visible desde otra conexi
 antes de la llamada externa, discordancias, excedentes, auditoría/rollback,
 consulta consolidada y regresión de tarifas/cobros existentes.
 
-Pendientes: prueba de checkout en Sandbox con correo controlado, interfaz Flutter,
+Pendientes: prueba de checkout en Sandbox con correo controlado y validación nativa de Flutter,
 pagos conjuntos, pagos externos verificados, correcciones/devoluciones autorizadas,
 recordatorios y decisión RC03. No se declara cerrada HU09 ni se habilita dinero real.
 

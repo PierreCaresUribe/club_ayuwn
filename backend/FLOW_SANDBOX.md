@@ -42,7 +42,7 @@ la comprobación. No se modifica estado financiero en ningún caso.
 ## Alcance y siguiente bloque
 
 La comprobación de este documento no crea órdenes ni acredita pagos. El flujo
-posterior se describe en `FLOW_PAYMENTS.md`. Los botones de pago de Flutter,
+posterior se describe en `FLOW_PAYMENTS.md`. La validación nativa de los botones de Flutter,
 la prueba completa de checkout, pagos reales y devoluciones siguen pendientes.
 El regreso del navegador y una notificación no prueban por sí solos un pago.
 

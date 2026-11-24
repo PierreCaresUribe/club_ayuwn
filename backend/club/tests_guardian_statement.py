@@ -1,6 +1,6 @@
 from datetime import date,timedelta
 from unittest.mock import patch
-from django.test import TestCase
+from django.test import TestCase,override_settings
 from .models import ExtraordinaryCharge,MonthlyCharge
 from .tests_extraordinary_charges import ExtraFixtures
 
@@ -14,6 +14,27 @@ class GuardianStatementTests(ExtraFixtures,TestCase):
         clock.start();self.addCleanup(clock.stop)
 
     def statement(self,person=None,**query):return self.client_for(person or self.guardian).get('/api/mensualidades/',query)
+
+    def test_checkout_button_is_gated_by_sandbox_flag_and_excludes_future_and_zero(self):
+        self.issue();self.register(purpose='other',concept='Actual',amount=5000)
+        self.register(purpose='other',concept='Futuro',amount=12000,timing='next_month')
+        with override_settings(FLOW_ENABLED=False):
+            self.assertFalse(any(row['can_pay_online'] for row in self.statement().data['results']))
+        with override_settings(FLOW_ENABLED=True,FLOW_ENVIRONMENT='sandbox'):
+            rows=self.statement().data['results']
+            self.assertEqual(sum(row['can_pay_online'] for row in rows),2)
+            self.assertFalse(next(row for row in rows if row['concept']=='Futuro')['can_pay_online'])
+        with override_settings(FLOW_ENABLED=True,FLOW_ENVIRONMENT='production'):
+            self.assertFalse(any(row['can_pay_online'] for row in self.statement().data['results']))
+        MonthlyCharge.objects.filter(student=self.student).update(amount=0,base_amount=0)
+        with override_settings(FLOW_ENABLED=True,FLOW_ENVIRONMENT='sandbox'):
+            self.assertFalse(next(row for row in self.statement().data['results'] if row['kind']=='monthly')['can_pay_online'])
+
+    def test_checkout_visibility_does_not_restore_revoked_faculty(self):
+        self.issue()
+        self.link.can_pay=False;self.link.save(update_fields=['can_pay'])
+        with override_settings(FLOW_ENABLED=True,FLOW_ENVIRONMENT='sandbox'):
+            self.assertEqual(self.statement().data['results'],[])
 
     def test_combines_monthly_and_extraordinary_without_merging_concepts_or_private_reasons(self):
         self.issue()

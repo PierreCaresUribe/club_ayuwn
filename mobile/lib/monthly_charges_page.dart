@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'request_id.dart';
 import 'extraordinary_charges_page.dart';
+import 'flow_payment_page.dart';
 import 'tariffs_page.dart'
     show selectBillingMonth, billingMonthName, selectBillingTarget;
 
@@ -56,9 +57,11 @@ class MonthlyChargesPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     this.clientFactory,
+    this.paymentLauncher,
   });
   final String accessToken;
   final http.Client Function()? clientFactory;
+  final FlowLauncher? paymentLauncher;
   @override
   State<MonthlyChargesPage> createState() => _MonthlyChargesPageState();
 }
@@ -70,6 +73,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
   Map<String, dynamic>? _summary;
   bool _consolidated = false;
   Map<String, dynamic>? _pending;
+  final Map<String, Map<String, dynamic>> _paymentDrafts = {};
   String? _month, _currentMonth, _error;
   bool _busy = false,
       _loaded = false,
@@ -89,6 +93,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     _client.close();
     _search.dispose();
     _pending = null;
+    _paymentDrafts.clear();
     super.dispose();
   }
 
@@ -111,6 +116,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (response.statusCode == 401 && mounted && !_expired) {
       _expired = true;
       _pending = null;
+      _paymentDrafts.clear();
       final route = ModalRoute.of(context);
       Navigator.of(context).popUntil((item) => item == route);
       Navigator.of(context).pop(true);
@@ -122,6 +128,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
         _loaded = false;
         _canIssue = false;
         _pending = null;
+        _paymentDrafts.clear();
         _error = _message(_Failure(response.statusCode));
       });
     }
@@ -225,6 +232,44 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (!mounted || _expired) return;
     setState(() {});
     if (result == true) await _load();
+  }
+
+  Future<void> _pay(Map<String, dynamic> row) async {
+    if (_busy ||
+        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        _expired ||
+        !_consolidated ||
+        row['can_pay_online'] != true ||
+        row['payable'] != true)
+      return;
+    final key = '${row['kind']}:${row['id']}';
+    final result = await Navigator.of(context).push<FlowPaymentExit>(
+      MaterialPageRoute(
+        builder: (_) => FlowPaymentPage(
+          accessToken: widget.accessToken,
+          charge: row,
+          clientFactory: widget.clientFactory,
+          launcher: widget.paymentLauncher,
+          draft: _paymentDrafts[key],
+          remember: (value) {
+            if (!mounted || _expired) return;
+            if (value == null) {
+              _paymentDrafts.remove(key);
+            } else {
+              _paymentDrafts[key] = value;
+            }
+          },
+        ),
+      ),
+    );
+    if (!mounted || _expired) return;
+    if (result == FlowPaymentExit.expired) {
+      _expired = true;
+      _paymentDrafts.clear();
+      Navigator.pop(context, true);
+      return;
+    }
+    await _load(_page);
   }
 
   @override
@@ -352,7 +397,18 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           const Text(
             'No hay cobros para esta búsqueda entre las alumnas que puedes consultar.',
           ),
-        for (final row in _rows) _ChargeCard(row: row),
+        for (final row in _rows)
+          _ChargeCard(
+            row: row,
+            guardianView: _consolidated,
+            onPay:
+                _consolidated &&
+                    row['can_pay_online'] == true &&
+                    row['payable'] == true &&
+                    !_busy
+                ? () => _pay(row)
+                : null,
+          ),
         if (_loaded)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -374,8 +430,10 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
 }
 
 class _ChargeCard extends StatelessWidget {
-  const _ChargeCard({required this.row});
+  const _ChargeCard({required this.row, this.onPay, this.guardianView = false});
   final Map<String, dynamic> row;
+  final VoidCallback? onPay;
+  final bool guardianView;
   @override
   Widget build(BuildContext context) => Card.outlined(
     margin: const EdgeInsets.only(top: 12, bottom: 4),
@@ -415,10 +473,21 @@ class _ChargeCard extends StatelessWidget {
             const Text('Incluye cinco días desde la emisión tardía.'),
           const SizedBox(height: 10),
           Text('Emitida: ${row['issued_at_display']} · Administración'),
-          if (row['amount'] > 0)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text('El pago en línea aún no está habilitado.'),
+          if (onPay != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FilledButton.icon(
+                onPressed: onPay,
+                icon: const Icon(Icons.open_in_browser),
+                label: const Text('Pagar en Flow · prueba'),
+              ),
+            ),
+          if (onPay == null && row['amount'] > 0 && row['status'] != 'paid')
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                guardianView ? 'El pago de prueba aún no está habilitado.' : 'El pago se inicia desde la cuenta del apoderado autorizado.',
+              ),
             ),
         ],
       ),

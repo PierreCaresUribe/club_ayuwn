@@ -1,5 +1,6 @@
 """One authorized SQL snapshot for guardian concepts, totals and pagination."""
 from django.db import connection
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
@@ -70,7 +71,9 @@ def guardian_statement(request,filters):
             'due_date':row['due_date'].isoformat(),'status':state,'status_name':label,
             'issued_at_display':format_club_datetime(row['issued_at']),'issuer_name':'Administración',
             'payable':not row['paid'] and row['amount']>0 and row['collection_month']<=current_month,
-            'can_pay_online':False,'payment_is_test':row['paid']}
+            'can_pay_online':bool(settings.FLOW_ENABLED and settings.FLOW_ENVIRONMENT=='sandbox' and
+                not row['paid'] and row['amount']>0 and row['collection_month']<=current_month),
+            'payment_is_test':row['paid']}
         if row['kind']=='monthly':
             data.update(base_amount=row['base_amount'],covered_days=row['covered_days'],days_in_month=row['days_in_month'],
                 source=row['source'],late_issue=row['late_issue'],calculation_kind='legacy_prorated' if
