@@ -113,13 +113,13 @@ def reserve(user, kind, charge_id, data, merchant_digest):
 
 
 @transaction.atomic
-def failure(order_id, code):
+def failure(order_id, code, *, action='verification_unconfirmed'):
     lock_financial_writes()
     order = FlowOrder.objects.select_for_update().get(pk=order_id)
     if order.state in ('creating','unknown'):
         order.state='unknown'
         order.save(update_fields=['state','updated_at'])
-    event(order,'verification_unconfirmed',code)
+    event(order,action,code)
     return order
 
 
@@ -156,7 +156,7 @@ def create_order(user, kind, charge_id, data):
     try:
         result = client.create_payment(str(order.pk),order.amount,order.payer_email,callback,ORIGIN+'/pagos/flow/retorno/')
     except FlowError as error:
-        return failure(order.pk,error.code),False
+        return failure(order.pk,error.audit_code,action='creation_unconfirmed'),False
     return attach_created(order.pk,result),False
 
 
@@ -208,7 +208,7 @@ def verify_order(order, *, token=None):
         selected = token or order.token
         result = client.payment_status(str(order.pk),token=selected)
     except FlowError as error:
-        return failure(order.pk,error.code),False
+        return failure(order.pk,error.audit_code),False
     return record_verified(order.pk,result,selected)
 
 

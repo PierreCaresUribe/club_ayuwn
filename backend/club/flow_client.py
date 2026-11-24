@@ -20,9 +20,35 @@ MAX_RESPONSE = 64 * 1024
 
 class FlowError(Exception):
     """A safe internal code, never an upstream body, URL or credential."""
-    def __init__(self, code):
+    def __init__(self, code, *, http_status=None, provider_code=None):
         self.code = code
+        self.http_status = http_status
+        self.provider_code = provider_code
         super().__init__(code)
+
+    @property
+    def audit_code(self):
+        suffix = f':h{self.http_status}' if self.http_status is not None else ''
+        if self.provider_code is not None:
+            suffix += ':f'+self.provider_code
+        return self.code+suffix
+
+
+@sensitive_variables('error','raw','payload')
+def provider_failure(error):
+    """Keep only numeric diagnostic codes, never Flow's message or signed URL."""
+    provider_code=None
+    try:
+        raw=error.read(4097)
+        if len(raw)<=4096:
+            payload=json.loads(raw)
+            code=payload.get('code') if isinstance(payload,dict) else None
+            if type(code) in (int,str) and re.fullmatch(r'-?[0-9]{1,10}',str(code)):
+                provider_code=str(code)
+    except (ValueError,TypeError,AttributeError,OSError):
+        pass
+    return FlowError('provider_rejected' if error.code in (400,401,403) else 'provider_error',
+                     http_status=error.code,provider_code=provider_code)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -128,7 +154,7 @@ class FlowSandboxClient:
                 raise FlowError('invalid_response')
             return payload
         except HTTPError as error:
-            raise FlowError('provider_rejected' if error.code in (400,401,403) else 'provider_error') from None
+            raise provider_failure(error) from None
         except (URLError, OSError, TimeoutError):
             raise FlowError('connection_unconfirmed') from None
         except (ValueError, RecursionError):

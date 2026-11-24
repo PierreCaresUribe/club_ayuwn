@@ -1,9 +1,11 @@
 import json
+import io
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier, Lock
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit, urlencode
+from urllib.error import HTTPError
 from uuid import uuid4
 
 from django.db import IntegrityError, close_old_connections, connections, transaction
@@ -140,6 +142,18 @@ class FlowPaymentTests(PaymentFixtures,TestCase):
         self.assertIsNone(response.data['order']['checkout_url'])
         self.gateway.error=None
         self.assertEqual(self.create(request_id=request).status_code,202)
+        self.assertEqual(self.create().status_code,202)
+        self.assertEqual(len(self.gateway.calls),1)
+        self.assertFalse(PaymentCredit.objects.exists())
+
+    def test_rejected_creation_records_safe_diagnostic_and_keeps_intent_blocked(self):
+        self.gateway.error=FlowError('provider_rejected',http_status=400,provider_code='501')
+        response=self.create()
+        self.assertEqual(response.status_code,202)
+        self.assertEqual(response.data['order']['state'],'unknown')
+        latest=FlowOrderEvent.objects.order_by('-id').first()
+        self.assertEqual((latest.action,latest.code),('creation_unconfirmed','provider_rejected:h400:f501'))
+        self.assertNotIn('501',str(response.data))
         self.assertEqual(self.create().status_code,202)
         self.assertEqual(len(self.gateway.calls),1)
         self.assertFalse(PaymentCredit.objects.exists())
@@ -451,3 +465,22 @@ class FlowPaymentClientTests(SimpleTestCase):
         self.assertEqual(url.path,'/api/payment/getStatusByCommerceId')
         self.assertEqual(parse_qs(url.query)['commerceId'],['ref'])
         self.assertNotIn('payer',result)
+
+    def test_provider_diagnostic_keeps_numeric_code_but_never_message_or_credentials(self):
+        payload=json.dumps({'code':501,'message':SECRET+' '+API_KEY+' private@example.invalid'}).encode()
+        opener=FakeOpener(error=HTTPError('https://example.invalid/?'+API_KEY,400,'private',{},io.BytesIO(payload)))
+        client=FlowSandboxClient(api_key=API_KEY,secret_key=SECRET,environment='sandbox',opener=opener)
+        with self.assertRaises(FlowError) as raised:client.payment_status('ref')
+        self.assertEqual(raised.exception.audit_code,'provider_rejected:h400:f501')
+        for secret in (SECRET,API_KEY,'private@example.invalid'):
+            self.assertNotIn(secret,raised.exception.audit_code)
+            self.assertNotIn(secret,str(raised.exception))
+
+    def test_provider_diagnostic_ignores_html_oversized_and_non_numeric_codes(self):
+        for raw in (b'<html>rejected</html>',b'x'*4097,
+                    json.dumps({'code':SECRET,'message':'private'}).encode(),
+                    b'{"code":true}',b'{"code":{}}'):
+            opener=FakeOpener(error=HTTPError('',403,'private',{},io.BytesIO(raw)))
+            client=FlowSandboxClient(api_key=API_KEY,secret_key=SECRET,environment='sandbox',opener=opener)
+            with self.assertRaises(FlowError) as raised:client.payment_status('ref')
+            self.assertEqual(raised.exception.audit_code,'provider_rejected:h403')

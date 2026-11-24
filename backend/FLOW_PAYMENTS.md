@@ -87,6 +87,10 @@ Rutas:
 
 El detalle de administración incluye los veinte eventos más recientes y el ID
 del apoderado responsable. Los apoderados no reciben esa auditoría interna.
+Los fallos del proveedor conservan solo estado HTTP y, si existe, código numérico
+de Flow en la auditoría interna. No se almacenan su mensaje, cuerpo ni URL firmada.
+Se distingue fallo de creación de fallo de verificación. Esos códigos ayudan al
+diagnóstico y por sí solos no liberan una orden incierta ni prueban ausencia de cobro.
 No se publican API Keys, Secret Keys, correo del pagador, token suelto ni capacidad
 del callback. El enlace de checkout sí contiene el token requerido por Flow;
 es sensible y no debe copiarse a registros, chats o capturas públicas.
@@ -120,6 +124,13 @@ consulta consolidada y regresión de tarifas/cobros existentes.
 Pendientes: prueba de checkout en Sandbox con correo controlado y validación nativa de Flutter,
 pagos conjuntos, pagos externos verificados, correcciones/devoluciones autorizadas,
 recordatorios y decisión RC03. No se declara cerrada HU09 ni se habilita dinero real.
+
+Primer intento manual: Martina, extraordinario por $11.000 CLP. La app conservó
+la orden como creación por confirmar y no abrió checkout. El registro inicial
+solo informó `provider_rejected`, sin conservar el código HTTP/negocio específico.
+Se añadió diagnóstico acotado y se verificaron 59 pruebas enfocadas (40 de pagos,
+19 de conexión). La causa concreta del rechazo y el checkout siguen pendientes;
+no se borra, duplica o declara rechazada financieramente la orden por ese motivo.
 
 Fuentes: [crear órdenes](https://developers.flow.cl/en/docs/tutorial-basics/create-order),
 [estados y consultas](https://developers.flow.cl/en/docs/tutorial-basics/status),
