@@ -11,7 +11,8 @@ import 'support/notification_device_scenarios.dart';
 Future<DeviceHarness> openSettings(WidgetTester tester) async {
   final fixture = DeviceHarness();
   addTearDown(fixture.close);
-  await fixture.ready();
+  // pumpWidget drains initialization microtasks under Flutter's fake clock.
+  // Awaiting the harness's zero-delay timer here would wait before any pump.
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(splashFactory: NoSplash.splashFactory),
@@ -96,7 +97,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final fixture = DeviceHarness();
       addTearDown(fixture.close);
-      await fixture.ready();
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(splashFactory: NoSplash.splashFactory),

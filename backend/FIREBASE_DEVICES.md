@@ -153,6 +153,11 @@ El analizador no pudo lanzar su subproceso por la restricción del terminal auto
 Se preparan 19 pruebas nuevas (15 del protocolo compartido y 4 widgets). La ejecución
 nativa solicitada incluye las 8 existentes de login/logout y 6 de la prueba Firebase
 (33 en total). No requiere paquetes nuevos, APK de distribución o cambios de backend.
+Durante la primera ejecución nativa, la preparación de los widgets quedó esperando
+un timer de duración cero antes del primer frame. Se eliminaron esas dos esperas:
+`pumpWidget` inicia el widget y drena su preparación bajo el reloj de Flutter.
+El bloqueo se reprodujo con `fake_async`; los 15 escenarios del protocolo siguen
+aprobados. La repetición nativa de las 33 pruebas continúa pendiente.
 Para comprobar el menú nuevo se debe hacer hot restart (`R`) o volver a ejecutar
 `flutter run`, pues la pantalla de acceso incorpora estado inicial nuevo.
 
