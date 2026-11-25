@@ -730,6 +730,25 @@ class FlowOrderEvent(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class FlowRecheckRun(models.Model):
+    """Durable scheduler receipt; payment truth remains in orders and credits."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    mode = models.CharField(max_length=8)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    order = models.ForeignKey(FlowOrder, null=True, on_delete=models.PROTECT)
+    status = models.CharField(max_length=8, default='started')
+    result = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(mode__in=['apply','probe']), name='club_recheck_mode'),
+            models.CheckConstraint(condition=(models.Q(status='started', completed_at__isnull=True, order__isnull=False) |
+                models.Q(status='done', completed_at__isnull=False)), name='club_recheck_completion'),
+        ]
+
+
 class BankTransfer(models.Model):
     """Immutable, manually verified transfer evidence for the academic demo."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

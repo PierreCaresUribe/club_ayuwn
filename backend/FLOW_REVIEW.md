@@ -33,8 +33,9 @@ La expiración de sesión se propaga al inicio de sesión.
 
 Excedentes siguen sujetos a conciliación administrativa. No hay cancelación,
 reasignación, devolución ni resolución automática de RC03 en este panel. La
-consulta no crea una orden de reemplazo. Tampoco añade un proceso periódico:
-el sondeo automático y la conciliación extraordinaria permanecen pendientes.
+consulta no crea una orden de reemplazo. La reconsulta periódica se prepara en
+[SCHEDULED_FLOW_RECHECK.md](SCHEDULED_FLOW_RECHECK.md), con activación independiente.
+La conciliación extraordinaria permanece pendiente.
 
 ## Evidencia y despliegue
 

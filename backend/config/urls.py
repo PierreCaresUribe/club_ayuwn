@@ -22,6 +22,7 @@ from accounts.activation_views import AccountActivationView
 from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
+from club.flow_recheck_job import FlowRecheckJobView
 from club.flow_views import FlowConnectionCheckView
 from club.bank_transfer_views import BankTransferCreateView, BankTransferDetailView
 from club.payment_history_views import PaymentHistoryListView, PaymentHistoryDetailView
@@ -56,6 +57,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/jobs/flow-reconsulta/',FlowRecheckJobView.as_view(),name='api-flow-recheck-job'),
     path('api/pagos/historial/',PaymentHistoryListView.as_view(),name='api-payment-history'),
     path('api/pagos/historial/<str:source>/<uuid:payment_id>/',PaymentHistoryDetailView.as_view(),name='api-payment-history-detail'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/transferencia/',BankTransferCreateView.as_view(),name='api-bank-transfer-create'),

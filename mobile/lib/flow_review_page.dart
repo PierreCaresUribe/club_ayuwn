@@ -387,6 +387,8 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         'creation_unconfirmed': 'Creación sin confirmar',
         'admin_email_review': 'Revisión administrativa del correo',
         'admin_recheck': 'Consulta solicitada por Administración',
+        'scheduled_recheck': 'Reconsulta automática',
+        'scheduled_probe': 'Comprobación funcional automática',
         'verification_unconfirmed': 'Consulta sin confirmar',
         'verified_paid': 'Pago verificado',
         'verified_pending': 'Pendiente confirmado',
