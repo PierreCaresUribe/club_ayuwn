@@ -1,7 +1,8 @@
 # Dispositivos por cuenta — backend
 
-Estado al 25/11/2026: vinculación segura preparada en Django. La pantalla Flutter
-y la comprobación real del desafío Render → FCM → Android siguen pendientes.
+Estado al 25/11/2026: vinculación segura preparada en Django y pantalla Flutter
+implementada. La ejecución nativa de sus pruebas nuevas y la comprobación real
+del desafío Render → FCM → Android siguen pendientes.
 La publicación de avisos todavía no genera notificaciones automáticas.
 
 ## Prueba de posesión
@@ -95,7 +96,9 @@ de Neon con vencimiento automático: lectura de datos previos, inserciones y
 actualizaciones como runtime, rechazo de estados incoherentes y de un segundo
 FID activo. Los datos de prueba se revierten. Los nueve registros de alumnas,
 avisos, cuentas, matrículas, tutelas y registros financieros se conservan.
-Producción permanece sin migrar hasta el despliegue de este bloque.
+Pierre confirmó el despliegue `668c13f`. Una consulta posterior de solo lectura
+confirmó `0010` aplicada en producción, ambas tablas vacías y denegación 401 del
+endpoint de desafío sin autenticación. No se enviaron desafíos ni notificaciones.
 
 Las pruebas usan PostgreSQL temporal en otro puerto, sin `CREATEDB` en el rol de
 la aplicación, sin enviar mensajes reales y sin modificar la base de trabajo.
@@ -105,4 +108,53 @@ Cubren acceso, prueba secreta, límites, caducidad, idempotencia, cambio de cuen
 revocación, recuperación y una carrera con dos backends PostgreSQL observados
 esperando el mismo bloqueo. `makemigrations --check` no detecta cambios pendientes.
 
-No se declara completado HU06 ni el flujo móvil por preparar este backend.
+## Integración Flutter preparada
+
+El menú de cada rol incluye «Notificaciones». La activación es expresa, no bloquea
+el acceso a la API y no solicita copiar identificadores o códigos. La pantalla solo
+declara el dispositivo vinculado tras respuesta válida de confirmación de Django.
+Un permiso denegado o error deja accesible el resto de la app. Desactivar espera
+confirmación remota y conserva una opción de reintento si no pudo comprobarse.
+
+El controlador conserva token, FID y estado de preparación en memoria. El listener
+de FCM se instala antes del POST del desafío y acepta únicamente el UUID iniciado
+localmente y un secreto con formato correcto. La prueba puede llegar antes del acuse
+HTTP. El UUID del acuse y el booleano de la confirmación se comprueban expresamente.
+No se muestran cuerpos del proveedor, FID, códigos o tokens en la interfaz.
+
+Al iniciar sesión se limpia cualquier registro SDK anterior. Por ahora, cada acceso
+nuevo requiere activar otra vez las notificaciones de forma expresa. Al salir se
+invalida inmediatamente la preparación local y se solicita la desregistración SDK;
+el POST habitual de logout revoca su elegibilidad remota. Si una pantalla devuelve
+sesión expirada, se intenta también el logout remoto que admite únicamente revocación.
+Un cambio de cuenta invalida callbacks y solicita revocación de la sesión anterior.
+Las respuestas tardías no restauran el registro ni el menú de la cuenta anterior.
+
+Las operaciones nativas se serializan entre cuentas y controladores y las llamadas
+reales del SDK también comparten cola. Un timeout del llamador no extrae una operación
+pendiente de esa cola: una desregistración antigua debe finalizar antes del nuevo
+registro. Si el SDK queda bloqueado permanentemente, las preparaciones siguientes
+fallarán por timeout hasta reiniciar la app; no se afirma poder cancelar una operación
+nativa en curso. No se guarda ningún token Django ni dato del club en disco.
+El SDK sigue administrando su propio identificador de instalación.
+
+La pantalla puede cerrarse sin que se destruya el controlador del acceso actual.
+Una preparación ya solicitada solo continúa para esa misma cuenta; cierre de sesión,
+cuenta nueva o destrucción del controlador la invalidan. El contenido de un push
+no abre ni autoriza automáticamente datos del club.
+
+Quince escenarios del protocolo ejecutados con Dart, sin Flutter ni Firebase reales:
+acuse temprano, mensajes ajenos, ausencia de prueba, permisos, errores y sesión
+expirada, respuestas tardías, desactivación incierta, cambio de cuenta y serialización
+entre controladores. Se compilan también aplicación y pruebas con el frontend Dart.
+Esto no equivale a ejecutar los widgets con el motor Flutter o recibir un desafío real.
+El analizador no pudo lanzar su subproceso por la restricción del terminal automático.
+
+Se preparan 19 pruebas nuevas (15 del protocolo compartido y 4 widgets). La ejecución
+nativa solicitada incluye las 8 existentes de login/logout y 6 de la prueba Firebase
+(33 en total). No requiere paquetes nuevos, APK de distribución o cambios de backend.
+Para comprobar el menú nuevo se debe hacer hot restart (`R`) o volver a ejecutar
+`flutter run`, pues la pantalla de acceso incorpora estado inicial nuevo.
+
+Sigue pendiente el envío de avisos y cancelaciones con audiencia vigente, cola durable
+y reintentos. No se declara completada HU06 por preparar registro o interfaz.

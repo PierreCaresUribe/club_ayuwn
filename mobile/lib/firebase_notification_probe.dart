@@ -6,6 +6,17 @@ import 'package:flutter/foundation.dart';
 
 import 'firebase_android_options.dart';
 
+Future<void> _firebaseRegistrationTail = Future<void>.value();
+
+Future<T> queueFirebaseRegistration<T>(Future<T> Function() operation) {
+  final result = _firebaseRegistrationTail.then((_) => operation());
+  _firebaseRegistrationTail = result.then<void>(
+    (_) {},
+    onError: (Object _, StackTrace __) {},
+  );
+  return result;
+}
+
 abstract class NotificationProbe {
   Stream<void> get messages;
   Future<String?> register();
@@ -51,7 +62,7 @@ class FirebaseNotificationProbe implements NotificationProbe {
     try {
       final results = await Future.wait<Object?>([
         registered.future,
-        messaging.register(),
+        queueFirebaseRegistration(() => messaging.register()),
       ]).timeout(const Duration(seconds: 25));
       final identifier = results.first;
       if (identifier is! String ||

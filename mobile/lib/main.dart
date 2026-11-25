@@ -17,6 +17,9 @@ import 'tariffs_page.dart';
 import 'monthly_charges_page.dart';
 import 'firebase_notification_probe.dart';
 import 'notification_probe_page.dart';
+import 'firebase_device_gateway.dart';
+import 'notification_device_controller.dart';
+import 'notification_settings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,9 +77,10 @@ class MyApp extends StatelessWidget {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.clientFactory});
+  const LoginPage({super.key, this.clientFactory, this.notificationController});
 
   final http.Client Function()? clientFactory;
+  final NotificationDeviceController? notificationController;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -93,9 +97,22 @@ class _LoginPageState extends State<LoginPage> {
   String? _accessToken;
   bool _canManageGuardianships = false;
   bool _canConsultMonthlyCharges = false;
+  late final NotificationDeviceController _notifications;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifications =
+        widget.notificationController ??
+        NotificationDeviceController(
+          gateway: FirebaseDeviceGateway(),
+          clientFactory: widget.clientFactory,
+        );
+  }
 
   @override
   void dispose() {
+    if (widget.notificationController == null) _notifications.dispose();
     _username.dispose();
     _password.dispose();
     super.dispose();
@@ -158,6 +175,7 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
     if (token != null) _password.clear();
+    if (token != null) _notifications.attachSession(token);
     setState(() {
       _accessToken = token;
       _canManageGuardianships = canManageGuardianships;
@@ -196,7 +214,8 @@ class _LoginPageState extends State<LoginPage> {
     if (token == null) return;
     final expired = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (context) => buildPage(token)));
-    if (!mounted || expired != true) return;
+    if (!mounted || expired != true || _accessToken != token) return;
+    unawaited(_notifications.endSession(revokeRemoteSession: true));
     setState(() {
       _accessToken = null;
       _canManageGuardianships = false;
@@ -221,6 +240,8 @@ class _LoginPageState extends State<LoginPage> {
       _closingSession = true;
       _error = null;
     });
+
+    unawaited(_notifications.endSession());
 
     var closed = false;
     final client = widget.clientFactory?.call() ?? http.Client();
@@ -424,6 +445,16 @@ class _LoginPageState extends State<LoginPage> {
               : () => _openPage((token) => NoticesPage(accessToken: token)),
           icon: const Icon(Icons.campaign_outlined),
           label: const Text('Avisos del club'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _loading
+              ? null
+              : () => _openPage(
+                  (_) => NotificationSettingsPage(controller: _notifications),
+                ),
+          icon: const Icon(Icons.notifications_outlined),
+          label: const Text('Notificaciones'),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(

@@ -6,7 +6,9 @@ de la instalación y recepción real desde Firebase Console confirmados en el em
 La publicación de avisos y cancelaciones todavía no envía push desde Django.
 El transporte privado del servidor y su diagnóstico OAuth se documentan en
 `FIREBASE_SERVER.md`. El registro por cuenta del backend se prepara en
-`FIREBASE_DEVICES.md`; la prueba móvil actual todavía no lo usa ni envía avisos automáticamente.
+`FIREBASE_DEVICES.md`; la pantalla de desarrollo de prueba no lo usa. La pantalla nueva
+«Notificaciones» incorpora ese protocolo, aún pendiente de comprobación nativa y real.
+La publicación de avisos todavía no genera push automáticamente.
 
 ## Configuración
 
