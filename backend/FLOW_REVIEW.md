@@ -46,6 +46,10 @@ PostgreSQL temporal separado; base local intacta.
 
 Compilación Dart de la aplicación y de siete pruebas nuevas de interfaz correcta.
 Pierre confirmó 18 pruebas nativas de Flutter aprobadas: revisión y mensualidades.
-La comprobación manual del panel queda pendiente.
-No hay migraciones nuevas; requiere publicar el código en Render. Los informes
-académicos no se modifican y no se genera una APK de distribución.
+El panel está desplegado en Render. Pierre confirmó los filtros, la consulta
+del intento pagado y la reconsulta. Neon confirmó tres solicitudes administrativas
+auditadas con el ID del responsable, un único abono de Flow y el abono de
+transferencia anterior intacto. La consulta autenticada también verificó cero
+casos por revisar, dos intentos en «Todos» y denegación del panel al apoderado.
+No hubo migraciones nuevas. Los informes académicos no se modifican y no se
+genera una APK de distribución.
