@@ -5,16 +5,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_android_options.dart';
+import 'serial_notification_operations.dart';
 
-Future<void> _firebaseRegistrationTail = Future<void>.value();
+final _firebaseRegistrationOperations = SerialNotificationOperations();
 
 Future<T> queueFirebaseRegistration<T>(Future<T> Function() operation) {
-  final result = _firebaseRegistrationTail.then((_) => operation());
-  _firebaseRegistrationTail = result.then<void>(
-    (_) {},
-    onError: (Object _, StackTrace __) {},
-  );
-  return result;
+  return _firebaseRegistrationOperations.run(operation);
 }
 
 abstract class NotificationProbe {

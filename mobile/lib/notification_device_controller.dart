@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'request_id.dart';
+import 'serial_notification_operations.dart';
 
 abstract class NotificationDeviceGateway {
   Stream<Map<String, dynamic>> get challenges;
@@ -31,7 +32,7 @@ class NotificationDeviceController {
   final _changes = StreamController<void>.broadcast(sync: true);
   final _clients = <http.Client>{};
   // Shared even if a login screen/controller is replaced in this process.
-  static Future<void> _nativeTail = Future<void>.value();
+  static final _nativeOperations = SerialNotificationOperations();
   StreamSubscription<Map<String, dynamic>>? _listener;
   Completer<String?>? _proof;
   String? _token, _fid;
@@ -50,13 +51,7 @@ class NotificationDeviceController {
   }
 
   Future<T> _native<T>(Future<T> Function() operation) {
-    final result = _nativeTail.then((_) => operation());
-    // Retain the actual operation, not its caller's timeout, as the queue tail.
-    _nativeTail = result.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace __) {},
-    );
-    return result;
+    return _nativeOperations.run(operation);
   }
 
   void _invalidate() {
@@ -221,10 +216,9 @@ class NotificationDeviceController {
     } catch (_) {
       if (_current(generation)) message = 'No pudimos confirmar este dispositivo. Comprueba la conexión y vuelve a intentar.';
     } finally {
-      try {
-        await subscription?.cancel();
-      } catch (_) {
-        /* Never retain a busy screen after cancellation. */
+      // Detach immediately; cleanup of a stream must not delay the UI result.
+      if (subscription != null) {
+        unawaited(subscription.cancel().catchError((Object _) {}));
       }
       if (_current(generation)) {
         _listener = null;

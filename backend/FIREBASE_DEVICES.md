@@ -158,6 +158,23 @@ un timer de duración cero antes del primer frame. Se eliminaron esas dos espera
 `pumpWidget` inicia el widget y drena su preparación bajo el reloj de Flutter.
 El bloqueo se reprodujo con `fake_async`; los 15 escenarios del protocolo siguen
 aprobados. La repetición nativa de las 33 pruebas continúa pendiente.
+La siguiente ejecución de Pierre dio 23 aprobadas y 10 fallos: la cola compartida
+retenía futuros de otra zona de ejecución y el resultado de la pantalla esperaba
+la finalización de una cancelación de stream. Se sustituyó la cadena estática de
+futuros por una cola FIFO que ejecuta cada tarea en la zona de su llamador y no
+retiene futuros al quedar vacía. El timeout no adelanta una operación física.
+La cancelación del listener se solicita inmediatamente sin bloquear la actualización
+de la pantalla; siguen aplicándose generación de cuenta y UUID de preparación.
+
+El primer fallo se reprodujo localmente con `flutter_tester.exe`. Después del arreglo,
+las mismas tres suites se ejecutaron en procesos separados del motor nativo instalado,
+con `AutomatedTestWidgetsFlutterBinding` y `test_api` para ejecutar las declaraciones
+originales, sin saltarse casos ni modificar aserciones. Resultados: 19/19 registro,
+6/6 prueba Firebase y 8/8 login/logout; 33/33 aprobadas, código de salida cero.
+Este lanzador directo evita el subproceso Git bloqueado del CLI; no se afirma haber
+ejecutado con éxito el comando `flutter test` del CLI desde el terminal del agente.
+Los logs y el lanzador se conservan en el workspace privado, fuera del repositorio.
+No hubo conexión real a FCM ni cambios de datos durante esas pruebas.
 Para comprobar el menú nuevo se debe hacer hot restart (`R`) o volver a ejecutar
 `flutter run`, pues la pantalla de acceso incorpora estado inicial nuevo.
 
