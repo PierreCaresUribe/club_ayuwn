@@ -222,6 +222,7 @@ void main() {
             'detail': 'Contraseña actualizada.',
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }),
       result: (value) => result = value,
