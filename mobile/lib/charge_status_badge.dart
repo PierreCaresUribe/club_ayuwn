@@ -13,6 +13,12 @@ class ChargeStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground, border, icon) = switch (status) {
+      'cancelled' => (
+        const Color(0xFFF0ECEF),
+        const Color(0xFF614654),
+        const Color(0xFFCBBCC5),
+        Icons.cancel_outlined,
+      ),
       'paid' => (
         const Color(0xFFE8F5E9),
         const Color(0xFF1B5E20),

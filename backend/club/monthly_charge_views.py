@@ -51,7 +51,7 @@ class MonthlyChargeListView(NoticeBaseView):
         if 'student_id' in filters:
             student = get_object_or_404(students, pk=filters['student_id'])
             students = students.filter(pk=student.pk)
-        rows = MonthlyCharge.objects.filter(student_id__in=students.values('pk')).select_related('student')
+        rows = MonthlyCharge.objects.filter(student_id__in=students.values('pk')).select_related('student','cancellation')
         rows = rows.annotate(payment_recorded=Exists(PaymentCredit.objects.filter(monthly_charge_id=OuterRef('pk'))),
             recorded_transfer_id=Subquery(PaymentCredit.objects.filter(monthly_charge_id=OuterRef('pk')).values('transfer_id')[:1]))
         if 'month' in filters: rows = rows.filter(month=filters['month'])

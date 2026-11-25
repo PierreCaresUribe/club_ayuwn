@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'charge_cancellation.dart';
 import 'bank_transfer_dialog.dart';
 import 'request_id.dart';
 import 'tariffs_page.dart'
@@ -353,6 +354,24 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
                   Text(
                     'Registrado: ${row['issued_at_display']} · Administración',
                   ),
+                  if (_canCreate)
+                    ChargeCancellationControl(
+                      charge: row,
+                      enabled: !_busy,
+                      onChanged: () => _load(_page),
+                      call: (method, path, [body]) async {
+                        try {
+                          return await _request(method, path, body);
+                        } on _Failure catch (error) {
+                          throw CancellationFailure(error.status);
+                        }
+                      },
+                    ),
+                  if (row['status'] == 'cancelled')
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text('Este cobro no requiere pago.'),
+                    ),
                   if (_canCreate &&
                       (row['transfer_id'] is String ||
                           (row['payable'] == true && row['amount'] > 0)))

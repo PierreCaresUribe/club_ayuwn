@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'charge_cancellation.dart';
 import 'bank_transfer_dialog.dart';
 import 'payment_history_page.dart';
 import 'flow_review_page.dart';
@@ -492,6 +493,20 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
         for (final row in _rows)
           _ChargeCard(
             row: row,
+            cancellationAction: _canIssue
+                ? ChargeCancellationControl(
+                    charge: row,
+                    enabled: !_busy,
+                    onChanged: () => _load(_page),
+                    call: (method, path, [body]) async {
+                      try {
+                        return await _request(method, path, body);
+                      } on _Failure catch (error) {
+                        throw CancellationFailure(error.status);
+                      }
+                    },
+                  )
+                : null,
             guardianView: _consolidated,
             onTransfer:
                 _canIssue &&
@@ -533,11 +548,13 @@ class _ChargeCard extends StatelessWidget {
     required this.row,
     this.onPay,
     this.onTransfer,
+    this.cancellationAction,
     this.guardianView = false,
   });
   final Map<String, dynamic> row;
   final VoidCallback? onPay;
   final VoidCallback? onTransfer;
+  final Widget? cancellationAction;
   final bool guardianView;
   @override
   Widget build(BuildContext context) => Card.outlined(
@@ -579,6 +596,12 @@ class _ChargeCard extends StatelessWidget {
             const Text('Incluye cinco días desde la emisión tardía.'),
           const SizedBox(height: 10),
           Text('Emitida: ${row['issued_at_display']} · Administración'),
+          if (cancellationAction != null) cancellationAction!,
+          if (row['status'] == 'cancelled')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Este cobro no requiere pago.'),
+            ),
           if (onTransfer != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -605,7 +628,10 @@ class _ChargeCard extends StatelessWidget {
                 label: const Text('Pagar en Flow · prueba'),
               ),
             ),
-          if (onPay == null && row['amount'] > 0 && row['status'] != 'paid')
+          if (onPay == null &&
+              row['amount'] > 0 &&
+              row['status'] != 'paid' &&
+              row['status'] != 'cancelled')
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(

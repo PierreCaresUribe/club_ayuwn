@@ -13,6 +13,7 @@ from .models import BankTransfer, BankTransferEvent, PaymentCredit, FlowOrder
 from .student_identity import command_digest
 from .tariffs import lock_financial_writes
 from .training_sessions import SessionConflict
+from .charge_cancellations import cancelled
 
 
 def transfer_data(row):
@@ -33,7 +34,8 @@ def transfer_preview(kind, charge_id):
     target = {kind+'_charge':charge}
     today = timezone.localdate(timezone=club_timezone())
     month = charge.month if kind == 'monthly' else charge.collection_month
-    reason = ('El concepto no tiene un importe pendiente.' if charge.amount <= 0 else
+    reason = ('Este cobro está anulado y no admite pagos.' if cancelled(charge) else
+        'El concepto no tiene un importe pendiente.' if charge.amount <= 0 else
         'Este concepto ya tiene un pago registrado.' if PaymentCredit.objects.filter(**target).exists() else
         'El concepto está programado para otro mes.' if month > today.replace(day=1) else
         'Hay un intento de Flow pendiente o incierto; debe conciliarse primero.'
@@ -69,6 +71,7 @@ def confirm_transfer(user, kind, charge_id, data):
         return previous, True
     charge = get_object_or_404(source_model(kind).objects.select_for_update(), pk=charge_id)
     target = {kind+'_charge':charge}
+    if cancelled(charge): raise SessionConflict('Este cobro está anulado y no admite pagos.')
     if data['amount'] != charge.amount or charge.amount <= 0:
         raise ValidationError('La transferencia debe cubrir exactamente el importe pendiente del concepto.')
     month = charge.month if kind == 'monthly' else charge.collection_month

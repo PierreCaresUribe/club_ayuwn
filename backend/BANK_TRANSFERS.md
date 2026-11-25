@@ -54,6 +54,8 @@ Registrar la transferencia nunca crea una orden electrónica ni llama a Flow.
 El rol operativo de Render carece de UPDATE/DELETE sobre las transferencias,
 sus eventos y los abonos. El propietario de migraciones es independiente.
 No se implementa todavía la reversión/conciliación extraordinaria de RC03.
+Los cobros anulados no admiten transferencias; véase
+[CHARGE_CANCELLATIONS.md](CHARGE_CANCELLATIONS.md). Anular deuda no revierte dinero.
 
 ## Verificación y despliegue
 

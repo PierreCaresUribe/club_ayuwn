@@ -31,13 +31,15 @@ def guardian_statement(request,filters):
         c.due_date,c.issued_at,'Mensualidad ordinaria'::text AS concept,
         c.snapshot->>'source' AS source,COALESCE((c.snapshot->>'late_issue')::boolean,false) AS late_issue,
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.monthly_charge_id=c.id) AS paid,
-        EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.monthly_charge_id=c.id AND p.transfer_id IS NOT NULL) AS transferred
+        EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.monthly_charge_id=c.id AND p.transfer_id IS NOT NULL) AS transferred,
+        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.monthly_charge_id=c.id) AS cancelled
       FROM club_monthlycharge c JOIN visible_students s ON s.id=c.student_id
       UNION ALL
       SELECT c.id::text,'extraordinary',s.id,s.display_name,c.period,c.collection_month,c.amount,
         NULL::integer,NULL::integer,NULL::integer,c.due_date,c.issued_at,c.concept,NULL::text,false,
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.extraordinary_charge_id=c.id),
-        EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.extraordinary_charge_id=c.id AND p.transfer_id IS NOT NULL)
+        EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.extraordinary_charge_id=c.id AND p.transfer_id IS NOT NULL),
+        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.extraordinary_charge_id=c.id)
       FROM club_extraordinarycharge c JOIN visible_students s ON s.id=c.student_id
     ), filtered AS (
       SELECT * FROM concepts WHERE student_name ILIKE %s
@@ -45,9 +47,9 @@ def guardian_statement(request,filters):
         AND (%s::bigint IS NULL OR student_id=%s::bigint)
     )
     SELECT *,COUNT(*) OVER () AS total_count,
-      COALESCE(SUM(amount) FILTER (WHERE NOT paid AND amount>0 AND collection_month<=%s) OVER (),0) AS payable_amount,
-      COALESCE(SUM(amount) FILTER (WHERE NOT paid AND amount>0 AND collection_month<=%s AND due_date<%s) OVER (),0) AS overdue_amount,
-      COALESCE(SUM(amount) FILTER (WHERE NOT paid AND amount>0 AND collection_month>%s) OVER (),0) AS scheduled_amount
+      COALESCE(SUM(amount) FILTER (WHERE NOT cancelled AND NOT paid AND amount>0 AND collection_month<=%s) OVER (),0) AS payable_amount,
+      COALESCE(SUM(amount) FILTER (WHERE NOT cancelled AND NOT paid AND amount>0 AND collection_month<=%s AND due_date<%s) OVER (),0) AS overdue_amount,
+      COALESCE(SUM(amount) FILTER (WHERE NOT cancelled AND NOT paid AND amount>0 AND collection_month>%s) OVER (),0) AS scheduled_amount
     FROM filtered
     ORDER BY CASE WHEN amount=0 THEN 2 WHEN collection_month>%s THEN 1 ELSE 0 END,
       due_date,student_name,kind,id
@@ -64,17 +66,17 @@ def guardian_statement(request,filters):
     summary={key:int(rows[0][key]) if rows else 0 for key in ('payable_amount','overdue_amount','scheduled_amount')}
     results=[]
     for row in rows:
-        state='paid' if row['paid'] else 'no_charge' if row['amount']==0 else 'scheduled' if row['collection_month']>current_month else 'overdue' if row['due_date']<today else 'pending'
-        label={'paid':'Pagado · transferencia de prueba' if row['transferred'] else 'Pagado en pruebas','no_charge':'Beca completa' if row['base_amount']==0 else 'Sin cobro por redondeo',
+        state='cancelled' if row['cancelled'] else 'paid' if row['paid'] else 'no_charge' if row['amount']==0 else 'scheduled' if row['collection_month']>current_month else 'overdue' if row['due_date']<today else 'pending'
+        label={'cancelled':'Anulada','paid':'Pagado · transferencia de prueba' if row['transferred'] else 'Pagado en pruebas','no_charge':'Beca completa' if row['base_amount']==0 else 'Sin cobro por redondeo',
             'scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state]
         data={'id':row['id'],'kind':row['kind'],'student_id':row['student_id'],'student_name':row['student_name'],
             'month':row['collection_month'].strftime('%Y-%m'),'collection_month':row['collection_month'].strftime('%Y-%m'),
             'period':row['period'].strftime('%Y-%m'),'concept':row['concept'],'amount':row['amount'],
             'due_date':row['due_date'].isoformat(),'status':state,'status_name':label,
             'issued_at_display':format_club_datetime(row['issued_at']),'issuer_name':'Administración',
-            'payable':not row['paid'] and row['amount']>0 and row['collection_month']<=current_month,
+            'payable':not row['cancelled'] and not row['paid'] and row['amount']>0 and row['collection_month']<=current_month,
             'can_pay_online':bool(settings.FLOW_ENABLED and settings.FLOW_ENVIRONMENT=='sandbox' and
-                not row['paid'] and row['amount']>0 and row['collection_month']<=current_month),
+                not row['cancelled'] and not row['paid'] and row['amount']>0 and row['collection_month']<=current_month),
             'payment_is_test':row['paid'],
             'payment_method':'bank_transfer' if row['transferred'] else 'flow_sandbox' if row['paid'] else None}
         if row['kind']=='monthly':

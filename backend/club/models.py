@@ -688,6 +688,26 @@ class ExtraordinaryChargeEvent(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(action='issued'),name='club_extra_event_issued')]
 
 
+class ChargeCancellation(models.Model):
+    """One immutable cancellation receipt, separate from issuance and money."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    monthly_charge = models.OneToOneField(MonthlyCharge, null=True, on_delete=models.PROTECT, related_name='cancellation')
+    extraordinary_charge = models.OneToOneField(ExtraordinaryCharge, null=True, on_delete=models.PROTECT, related_name='cancellation')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    reason = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(monthly_charge__isnull=False, extraordinary_charge__isnull=True) |
+                models.Q(monthly_charge__isnull=True, extraordinary_charge__isnull=False)), name='club_cancel_one_charge'),
+            models.CheckConstraint(condition=~models.Q(reason=''), name='club_cancel_reason'),
+            models.UniqueConstraint(fields=['actor','request_id'], name='club_cancel_request'),
+        ]
+
+
 class FlowOrder(models.Model):
     """Durable intent recorded before contacting the sandbox provider."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

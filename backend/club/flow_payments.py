@@ -59,13 +59,14 @@ def authorize(user, student_id):
 
 
 def order_data(order, user):
+    from .charge_cancellations import cancelled
     from django.conf import settings
     charge = source(order)
     fresh = authorize(user,charge.student_id)
     candidate = (settings.FLOW_ENABLED and order.merchant_digest==fingerprint(settings.FLOW_API_KEY)
                  and fresh.role==UserRole.GUARDIAN and fresh.pk==order.requested_by_id
                  and order.state=='pending' and order.expires_at>timezone.now())
-    checkout = order.checkout_url if candidate and not PaymentCredit.objects.filter(**source_filter(order)).exists() else None
+    checkout = order.checkout_url if candidate and not cancelled(charge) and not PaymentCredit.objects.filter(**source_filter(order)).exists() else None
     labels = {'creating':'Creación en curso','unknown':'Creación por confirmar','pending':'Pendiente de pago',
               'review':'Requiere revisión','paid':'Pagado en pruebas','excess':'Pago excedente: requiere conciliación',
               'rejected':'Rechazado por Flow','cancelled':'Anulado por Flow'}
@@ -92,6 +93,8 @@ def reserve(user, kind, charge_id, data, merchant_digest):
             can_pay=True,revoked_at__isnull=True,starts_at__lte=now).filter(Q(ends_at__isnull=True)|Q(ends_at__gt=now))
     if not list(links):
         raise NotFound('Cobro no disponible.')
+    from .charge_cancellations import cancelled
+    if cancelled(charge): raise SessionConflict('Este cobro está anulado y no admite pagos.')
     digest = command_digest({'kind':kind,'charge_id':str(charge.pk),**data})
     previous = FlowOrder.objects.filter(requested_by=actor,request_id=data['request_id']).first()
     if previous:
@@ -124,6 +127,9 @@ def failure(order_id, code, *, action='verification_unconfirmed'):
     order = FlowOrder.objects.select_for_update().get(pk=order_id)
     if order.state in ('creating','unknown'):
         order.state='unknown'
+        order.save(update_fields=['state','updated_at'])
+    elif action == 'verification_unconfirmed' and order.state in ('rejected','cancelled'):
+        order.state='review'
         order.save(update_fields=['state','updated_at'])
     event(order,action,code)
     return order
@@ -238,24 +244,26 @@ def record_verified(order_id, result, token=None):
             event(order,'mismatch','token_identity');return order,False
         order.token=token
     if result['status']==2:
+        from .charge_cancellations import cancelled
+        was_cancelled = cancelled(source(order))
         existing = PaymentCredit.objects.filter(**source_filter(order)).first()
-        order.state='paid' if existing is None or existing.order_id==order.pk else 'excess'
+        order.state='paid' if not was_cancelled and (existing is None or existing.order_id==order.pk) else 'excess'
         order.active=False
         order.save()
-        if existing is None:
+        if existing is None and not was_cancelled:
             PaymentCredit.objects.create(order=order,amount=order.amount,**source_filter(order))
         event(order,'verified_paid' if order.state=='paid' else 'verified_excess')
     elif result['status'] in (3,4):
         order.state='rejected' if result['status']==3 else 'cancelled';order.active=False
         order.save();event(order,'verified_'+order.state)
-    elif order.state not in ('rejected','cancelled'):
+    else:
         order.state='pending'
         order.save();event(order,'verified_pending')
     return order,True
 
 
 def verify_order(order, *, token=None):
-    if token is None and order.state == 'rejected' and order.events.filter(
+    if token is None and order.flow_id is None and order.token is None and order.state == 'rejected' and order.events.filter(
             action='creation_rejected', code__in=(EMAIL_REJECTION, 'reviewed_email')).exists():
         return order, True
     try:
