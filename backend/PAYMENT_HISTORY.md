@@ -50,6 +50,7 @@ paginación, ausencia de escrituras/llamadas a Flow y serialización sin N+1.
 PostgreSQL temporal independiente; base local intacta y sin omisiones.
 
 Compilación Dart de la aplicación y de ocho pruebas nuevas de interfaz correcta.
-Ejecución nativa de Flutter y verificación manual pendientes. Este incremento
+Pierre confirmó 19 pruebas nativas de Flutter aprobadas: historial y mensualidades.
+La verificación manual sigue pendiente. Este incremento
 requiere desplegar el código en Render; utiliza el esquema `0023` ya aplicado.
 Los informes 1 y 2 y las decisiones pendientes de conciliación no se modifican.
