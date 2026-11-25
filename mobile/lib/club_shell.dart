@@ -305,6 +305,32 @@ class _ClubShellState extends State<ClubShell> {
                 ? 3
                 : (constraints.maxWidth >= 330 ? 2 : 1);
             final width = (constraints.maxWidth - 16 * (columns - 1)) / columns;
+            final titleStyle = Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600);
+            final subtitleStyle = Theme.of(context).textTheme.bodyMedium;
+            double textHeight(String text, TextStyle? style) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                locale: Localizations.maybeLocaleOf(context),
+              )..layout(maxWidth: width - 40);
+              final height = painter.height.ceilToDouble();
+              painter.dispose();
+              return height;
+            }
+
+            // Reserve the same text areas in every card, including with large text.
+            var titleHeight = 0.0;
+            var subtitleHeight = 0.0;
+            for (final (title, subtitle, _, _) in actions) {
+              final measuredTitle = textHeight(title, titleStyle);
+              final measuredSubtitle = textHeight(subtitle, subtitleStyle);
+              if (measuredTitle > titleHeight) titleHeight = measuredTitle;
+              if (measuredSubtitle > subtitleHeight) {
+                subtitleHeight = measuredSubtitle;
+              }
+            }
             return Wrap(
               spacing: 16,
               runSpacing: 16,
@@ -328,13 +354,15 @@ class _ClubShellState extends State<ClubShell> {
                                 color: Theme.of(context).colorScheme.primary,
                               ),
                               const SizedBox(height: 20),
-                              Text(
-                                title,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              SizedBox(
+                                height: titleHeight,
+                                child: Text(title, style: titleStyle),
                               ),
                               const SizedBox(height: 6),
-                              Text(subtitle),
+                              SizedBox(
+                                height: subtitleHeight,
+                                child: Text(subtitle, style: subtitleStyle),
+                              ),
                             ],
                           ),
                         ),
