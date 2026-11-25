@@ -209,3 +209,8 @@ FLOW_API_KEY = os.environ.get('FLOW_API_KEY', '')
 FLOW_SECRET_KEY = os.environ.get('FLOW_SECRET_KEY', '')
 FLOW_ENVIRONMENT = os.environ.get('FLOW_ENVIRONMENT', 'sandbox')
 FLOW_ENABLED = os.environ.get('FLOW_ENABLED', 'false').lower() == 'true'
+
+# Server-only Firebase sender; never copy its credential into Flutter or Git.
+# Not loaded at startup: missing Firebase must not prevent login or notice storage.
+FIREBASE_PROJECT_ID = os.environ.get('FIREBASE_PROJECT_ID', '')
+GOOGLE_APPLICATION_CREDENTIALS = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS', '')

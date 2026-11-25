@@ -4,6 +4,8 @@ Estado al 25/11/2026: configuración cliente instalada, compilación Dart correc
 y 14 pruebas nativas Flutter aprobadas por Pierre. Compilación Android, registro
 de la instalación y recepción real desde Firebase Console confirmados en el emulador.
 La publicación de avisos y cancelaciones todavía no envía push desde Django.
+El transporte privado del servidor y su diagnóstico OAuth se documentan en
+`FIREBASE_SERVER.md`; todavía no registran dispositivos ni envían avisos automáticamente.
 
 ## Configuración
 

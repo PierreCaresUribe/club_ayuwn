@@ -1,4 +1,7 @@
 .venv/
 .env
 __pycache__/
-*.pyc   
+*.pyc
+firebase-service-account*.json
+*-firebase-adminsdk-*.json
+club-ayuwn-demo-*.json
