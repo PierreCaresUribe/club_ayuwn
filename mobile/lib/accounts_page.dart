@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'account_registration_page.dart';
 import 'activation_code_dialog.dart';
+import 'recovery_code_dialog.dart';
 import 'request_id.dart';
 import 'api_config.dart';
 
@@ -18,6 +19,7 @@ typedef _Account = ({
   bool canManageAccess,
   bool requiresActivation,
   bool canIssueActivation,
+  bool canIssueRecovery,
 });
 
 const _roles = {
@@ -170,6 +172,46 @@ class _AccountsPageState extends State<AccountsPage> {
     }
   }
 
+  Future<void> _recoverAccount(_Account account) async {
+    if (_busy || _issuing || !account.canIssueRecovery) return;
+    setState(() => _issuing = true);
+    final result = await showDialog<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => RecoveryCodeDialog(
+        name: account.name,
+        username: account.username,
+        call: (body) async {
+          try {
+            final response = await _request(
+              'POST',
+              '/api/accounts/${account.id}/recovery/',
+              body: body,
+            );
+            final data = jsonDecode(utf8.decode(response.bodyBytes));
+            if (data is! Map<String, dynamic>) throw const FormatException();
+            return data;
+          } on _RequestFailed catch (error) {
+            throw RecoveryIssueFailure(error.status);
+          }
+        },
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _issuing = false);
+    if (result == 401) {
+      Navigator.pop(context, true);
+      return;
+    }
+    if (result == 403) {
+      setState(() {
+        _accounts = [];
+        _loaded = false;
+        _error = 'Tu cuenta ya no puede gestionar recuperaciones.';
+      });
+    }
+  }
+
   Future<void> _load() async {
     _reloadQueued = false;
     final role = _role;
@@ -212,6 +254,7 @@ class _AccountsPageState extends State<AccountsPage> {
               canManageAccess: canManageAccess,
               requiresActivation: requiresActivation,
               canIssueActivation: canIssueActivation,
+              canIssueRecovery: entry['can_issue_recovery'] == true,
             ),
           _ => throw const FormatException(),
         },
@@ -402,6 +445,10 @@ class _AccountsPageState extends State<AccountsPage> {
                         label: Text('Apoderados'),
                       ),
                       ButtonSegment(value: 'teacher', label: Text('Docentes')),
+                      ButtonSegment(
+                        value: 'super_admin',
+                        label: Text('Administración'),
+                      ),
                     ],
                     selected: {_role},
                     showSelectedIcon: false,
@@ -411,13 +458,16 @@ class _AccountsPageState extends State<AccountsPage> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _busy || !_loaded ? null : _registerAccount,
-                    icon: const Icon(Icons.person_add_outlined),
-                    label: Text(
-                      _role == 'guardian' ? 'Crear apoderado' : 'Crear docente',
+                  if (_role != 'super_admin')
+                    FilledButton.icon(
+                      onPressed: _busy || !_loaded ? null : _registerAccount,
+                      icon: const Icon(Icons.person_add_outlined),
+                      label: Text(
+                        _role == 'guardian'
+                            ? 'Crear apoderado'
+                            : 'Crear docente',
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _search,
@@ -528,6 +578,16 @@ class _AccountsPageState extends State<AccountsPage> {
                                       : () => _issueActivationCode(account),
                                   icon: const Icon(Icons.key_outlined),
                                   label: const Text('Generar nuevo código'),
+                                ),
+                              ],
+                              if (account.canIssueRecovery) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _busy || _issuing
+                                      ? null
+                                      : () => _recoverAccount(account),
+                                  icon: const Icon(Icons.lock_reset),
+                                  label: const Text('Recuperar acceso'),
                                 ),
                               ],
                               if (account.canManageAccess) ...[

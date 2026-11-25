@@ -161,18 +161,25 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  Future<void> _openActivation() async {
+  Future<void> _openActivation([bool recovery = false]) async {
     final username = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const AccountActivationPage()),
+      MaterialPageRoute(
+        builder: (_) => AccountActivationPage(
+          recovery: recovery,
+          clientFactory: widget.clientFactory,
+        ),
+      ),
     );
     if (!mounted || username == null) return;
     _username.text = username;
     _password.clear();
     setState(() => _error = null);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Cuenta activada. Inicia sesión con tu nueva contraseña.',
+          recovery
+              ? 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.'
+              : 'Cuenta activada. Inicia sesión con tu nueva contraseña.',
         ),
       ),
     );
@@ -378,6 +385,10 @@ class _LoginPageState extends State<LoginPage> {
             onPressed: _loading ? null : _openActivation,
             icon: const Icon(Icons.key_outlined),
             label: const Text('Activar cuenta con código'),
+          ),
+          TextButton(
+            onPressed: _loading ? null : () => _openActivation(true),
+            child: const Text('Recuperar acceso'),
           ),
         ],
       ),

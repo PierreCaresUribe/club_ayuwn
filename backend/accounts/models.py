@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -109,6 +110,42 @@ class AccountActivation(models.Model):
                 name="accounts_activation_revocation_order",
             ),
         ]
+
+
+class PasswordRecovery(models.Model):
+    """Only a verifier is persisted; clear code is returned once to its issuer."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='recovery_codes')
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='recoveries_issued')
+    code_hash = models.CharField(max_length=255, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user'], condition=models.Q(consumed_at__isnull=True, revoked_at__isnull=True), name='accounts_recovery_one_open'),
+            models.CheckConstraint(condition=models.Q(code_hash__startswith='argon2$argon2id$'), name='accounts_recovery_hash'),
+            models.CheckConstraint(condition=models.Q(failed_attempts__lte=5), name='accounts_recovery_attempts'),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F('created_at'), expires_at__lte=models.F('created_at')+timedelta(minutes=30)), name='accounts_recovery_expiry'),
+            models.CheckConstraint(condition=models.Q(consumed_at__isnull=True) | models.Q(revoked_at__isnull=True), name='accounts_recovery_terminal'),
+            models.CheckConstraint(condition=models.Q(consumed_at__isnull=True) | models.Q(
+                consumed_at__gte=models.F('created_at'), consumed_at__lt=models.F('expires_at'), failed_attempts__lt=5), name='accounts_recovery_consumption'),
+            models.CheckConstraint(condition=models.Q(revoked_at__isnull=True) | models.Q(revoked_at__gte=models.F('created_at')), name='accounts_recovery_revocation'),
+        ]
+
+
+class RecoveryEvent(models.Model):
+    recovery = models.ForeignKey(PasswordRecovery, on_delete=models.PROTECT, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    action = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(action__in=[
+            'issued','revoked','failed','exhausted','expired','password_rejected','completed']), name='accounts_recovery_event_action')]
 
 
 class ActivationRequestLimit(models.Model):

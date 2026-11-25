@@ -19,6 +19,7 @@ from django.urls import path
 from accounts.views import LoginView, LogoutView, RoleAssignmentView, UserListView, AccountAccessView
 from accounts.pending_registration_views import ActivationCodeReissueView, PendingAccountRegistrationView
 from accounts.activation_views import AccountActivationView
+from accounts.recovery_views import PasswordRecoveryView, RecoveryIssueView
 from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
@@ -58,6 +59,8 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/auth/recover/',PasswordRecoveryView.as_view(),name='api-password-recovery'),
+    path('api/accounts/<int:user_id>/recovery/',RecoveryIssueView.as_view(),name='api-recovery-issue'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/anular/', ChargeCancellationView.as_view(), name='api-charge-cancel'),
     path('api/jobs/flow-reconsulta/',FlowRecheckJobView.as_view(),name='api-flow-recheck-job'),
     path('api/pagos/historial/',PaymentHistoryListView.as_view(),name='api-payment-history'),

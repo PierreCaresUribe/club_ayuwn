@@ -30,10 +30,13 @@ class LoginView(APIView):
     parser_classes = [JSONParser]
     renderer_classes = [JSONRenderer]
 
+    @transaction.atomic
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        # Serialize credential verification/session creation with password recovery.
+        list(User.objects.select_for_update().filter(username=serializer.validated_data['username']))
         user = authenticate(request._request, **serializer.validated_data)
         if user is None:
             return Response(
@@ -128,6 +131,7 @@ class UserListView(APIView):
                     and getattr(user, "account_registration", None) is not None
                     and user.account_registration.payload.get("activation_mode") == IN_PERSON_ACTIVATION_MODE
                 ),
+                "can_issue_recovery": user.is_active and user.role in UserRole.values and user.has_usable_password(),
             }
             for user in page
         ]
@@ -223,6 +227,8 @@ class AccountAccessView(APIView):
                 new_active=enabled,
             )
         if not enabled:
+            from .recovery_service import revoke_open
+            revoke_open(target, actor=request.user)
             now = timezone.now()
             AuthSession.objects.filter(user=target, revoked_at__isnull=True).update(
                 revoked_at=now,
