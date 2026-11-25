@@ -45,6 +45,7 @@ un solo abono, restricciones de cuerpo y regresión de ambos mecanismos de pago.
 PostgreSQL temporal separado; base local intacta.
 
 Compilación Dart de la aplicación y de siete pruebas nuevas de interfaz correcta.
-La ejecución nativa y la comprobación manual del panel quedan pendientes.
+Pierre confirmó 18 pruebas nativas de Flutter aprobadas: revisión y mensualidades.
+La comprobación manual del panel queda pendiente.
 No hay migraciones nuevas; requiere publicar el código en Render. Los informes
 académicos no se modifican y no se genera una APK de distribución.
