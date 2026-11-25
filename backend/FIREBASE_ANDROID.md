@@ -1,7 +1,8 @@
 # Firebase Android — preparación de notificaciones HU06
 
-Estado al 25/11/2026: configuración cliente instalada y compilación Dart correcta.
-Pruebas nativas de Flutter, compilación Android y recepción real pendientes.
+Estado al 25/11/2026: configuración cliente instalada, compilación Dart correcta
+y 14 pruebas nativas Flutter aprobadas por Pierre. Compilación Android y recepción
+real pendientes.
 La publicación de avisos y cancelaciones todavía no envía push desde Django.
 
 ## Configuración
@@ -58,9 +59,9 @@ la prueba debe usar exclusivamente un título y mensaje genéricos.
 - JSON validado, opciones Dart coherentes, dependencias y APIs instaladas comprobadas.
 - Aplicación y seis pruebas nuevas de interfaz compiladas con el frontend Dart.
   Esto no equivale a ejecución nativa ni a recepción de un mensaje.
-- Se preparan seis pruebas de acción explícita, permiso denegado, copia controlada,
+- Pierre confirmó seis pruebas aprobadas de acción explícita, permiso denegado, copia controlada,
   error sin filtración, recepción genérica y finalización tardía tras salir.
-  Se ejecutarán con las ocho existentes de login/cierre (14 en total).
+  Se ejecutaron con las ocho existentes de login/cierre (14 en total).
 - La instancia Pixel_8 utiliza una imagen Google Play compatible con Messaging.
 - El terminal automático de Flutter falla al ejecutar su subproceso Git; se
   resolvieron los paquetes con el ejecutable Dart y `FLUTTER_ROOT`. La comprobación
