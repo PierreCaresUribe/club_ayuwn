@@ -202,6 +202,16 @@ git push origin main
 git push origin mvp-cobros-extraordinarios-verificado-v1
 ```
 
+## Anulación de cobros verificada
+
+Etiqueta anotada: `mvp-anulacion-cobros-verificada-v1`.
+Incluye anulación de mensualidades y extraordinarios por Súper Admin, motivo,
+auditoría, bloqueo de pagos/Flow incierto y exclusión de totales del apoderado.
+Backend, migración aislada y 28 pruebas nativas Flutter verificados. Pierre
+confirmó el flujo desplegado como Administración y como apoderado.
+No incluye devoluciones ni resolución automática de excedentes (RC03),
+no declara completada HU09 y no contiene los datos de Neon.
+
 ## Recuperación segura
 
 Consultar el historial o abrir una rama desde la etiqueta permite revisar y

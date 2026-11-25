@@ -1,8 +1,8 @@
 # Anulación de cobros — HU09
 
 Decisión aprobada por Pierre para el MVP el 24/11/2026, sin atribuirla como
-política institucional definitiva. Implementación preparada y pruebas nativas
-de Flutter aprobadas; despliegue y comprobación manual remota pendientes.
+política institucional definitiva. Implementación desplegada, pruebas nativas
+de Flutter aprobadas y comprobación manual remota confirmada por Pierre.
 
 ## Regla
 
@@ -72,11 +72,22 @@ Migración `0025_charge_cancellations` aprobada en la rama temporal
 `br-silent-credit-bdc09kpl`: filas existentes, nueve alumnas y dos abonos conservados;
 restricciones e inserción con rol operativo verificadas y revertidas. UPDATE/DELETE
 de la evidencia de anulación denegados. Huellas de producción intactas;
-migración productiva pendiente de despliegue.
+migración productiva aplicada en el despliegue posterior.
 
-El arranque de Render aplicará `0025_charge_cancellations` y los permisos de
+El arranque de Render aplica `0025_charge_cancellations` y los permisos de
 solo inserción/consulta sobre la nueva tabla. No requiere secretos ni variables
 adicionales. Informes académicos 1 y 2 intactos; no se genera APK.
+
+Pierre creó «Materiales — prueba de anulación» para Emilia Rojas Solís por
+$1.000 CLP y confirmó su anulación con motivo. Administración conserva estado,
+motivo, fecha y responsable; no ofrece registrar transferencia. Desde Camila
+Solís confirmó estado Anulada, ausencia del botón de pago, exclusión de los
+$1.000 del pendiente y ocultación del motivo administrativo. No se realizó un pago.
+La consulta autenticada inicial también verificó los dos conceptos pagados sin
+facultad de anulación; la consulta posterior verificó un anulado visible a
+Administración y Camila, sin botón de pago ni motivo privado para ella.
+El bloqueo con Flow pendiente se probó en aislamiento;
+no se presenta como un ensayo manual remoto realizado.
 
 Comprobación manual posterior al despliegue:
 
