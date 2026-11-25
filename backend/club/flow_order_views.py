@@ -1,6 +1,8 @@
 import hmac
 
 from django.http import HttpResponse
+from django.db.models import Q, Value
+from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers
@@ -15,9 +17,32 @@ from config.time_display import format_club_datetime
 from rest_framework.permissions import IsAuthenticated
 from .flow_client import FlowError
 from .flow_payments import (authorize,create_order,fingerprint,order_data,source,verify_order)
-from .models import FlowOrder
+from .models import FlowOrder, FlowOrderEvent
 from .notice_views import NoticeBaseView
 from .tariff_views import paginate
+
+
+class FlowReviewQuery(StrictInputSerializer):
+    page=serializers.IntegerField(min_value=1,required=False)
+    state=serializers.ChoiceField(choices=['all','attention','creating','unknown','pending','review',
+        'paid','excess','rejected','cancelled'],required=False,default='all')
+    search=serializers.CharField(max_length=150,required=False,allow_blank=True,default='')
+
+
+def review_rows():
+    return FlowOrder.objects.select_related('monthly_charge__student','extraordinary_charge__student').annotate(
+        responsible_name=Concat('requested_by__first_name',Value(' '),'requested_by__last_name'))
+
+
+def admin_review_data(order,user):
+    data=order_data(order,user)
+    charge=source(order)
+    data.update(student_name=charge.student.display_name,
+        concept='Mensualidad ordinaria' if order.monthly_charge_id else charge.concept,
+        requested_by_name=order.responsible_name.strip() or 'Apoderado')
+    if order.state=='rejected' and data['state_name'].startswith('Correo no aceptado'):
+        data['state_name']='Creación rechazada: correo no aceptado'
+    return data
 
 
 class OrderInput(StrictInputSerializer):
@@ -45,9 +70,10 @@ class FlowOrderDetailView(NoticeBaseView):
     http_method_names = ['get']
 
     def get(self,request,order_id):
-        order=get_object_or_404(FlowOrder,pk=order_id)
+        order=get_object_or_404(review_rows(),pk=order_id)
         result={'order':order_data(order,request.user)}
         if User.objects.filter(pk=request.user.pk,is_active=True,role=UserRole.SUPER_ADMIN).exists():
+            result['order']=admin_review_data(order,request.user)
             result['history']=[{'action':row.action,'code':row.code,'at':format_club_datetime(row.created_at)}
                                for row in order.events.order_by('-id')[:20]]
             result['requested_by_id']=order.requested_by_id
@@ -59,13 +85,16 @@ class FlowOrderListView(NoticeBaseView):
     http_method_names=['get']
 
     def get(self,request):
-        if set(request.query_params)-{'page'}:
-            return Response({'detail':'Filtro no válido.'},status=400)
-        if 'page' in request.query_params:
-            field=serializers.IntegerField(min_value=1)
-            field.run_validation(request.query_params['page'])
-        rows=FlowOrder.objects.select_related('monthly_charge','extraordinary_charge').order_by('-created_at','pk')
-        return paginate(request,self,rows,lambda row:order_data(row,request.user))
+        query=FlowReviewQuery(data=request.query_params);query.is_valid(raise_exception=True)
+        filters=query.validated_data
+        rows=review_rows().order_by('-created_at','pk')
+        if filters['state']=='attention':
+            rows=rows.filter(state__in=['creating','unknown','pending','review','excess'])
+        elif filters['state']!='all':rows=rows.filter(state=filters['state'])
+        if filters['search']:
+            rows=rows.filter(Q(monthly_charge__student__display_name__icontains=filters['search']) |
+                             Q(extraordinary_charge__student__display_name__icontains=filters['search']))
+        return paginate(request,self,rows,lambda row:admin_review_data(row,request.user))
 
 
 class FlowOrderVerifyView(NoticeBaseView):
@@ -75,7 +104,9 @@ class FlowOrderVerifyView(NoticeBaseView):
         if request.query_params or request.data!={}:
             return Response({'detail':'La consulta no acepta parámetros.'},status=400)
         order=get_object_or_404(FlowOrder,pk=order_id)
-        authorize(request.user,source(order).student_id)
+        actor=authorize(request.user,source(order).student_id)
+        if actor.role==UserRole.SUPER_ADMIN:
+            FlowOrderEvent.objects.create(order=order,action='admin_recheck',code=f'actor:{actor.pk}')
         order,confirmed=verify_order(order)
         return Response({'order':order_data(order,request.user),'verification_confirmed':confirmed},
                         status=200 if confirmed else 202)

@@ -8,6 +8,7 @@ import 'api_config.dart';
 import 'charge_status_badge.dart';
 import 'bank_transfer_dialog.dart';
 import 'payment_history_page.dart';
+import 'flow_review_page.dart';
 import 'request_id.dart';
 import 'extraordinary_charges_page.dart';
 import 'flow_payment_page.dart';
@@ -241,6 +242,26 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (result == true) await _load();
   }
 
+  Future<void> _reviewFlow() async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FlowReviewPage(
+          accessToken: widget.accessToken,
+          clientFactory: widget.clientFactory,
+        ),
+      ),
+    );
+    if (!mounted || _expired) return;
+    if (expired == true) {
+      _expired = true;
+      _paymentDrafts.clear();
+      _transferDrafts.clear();
+      Navigator.pop(context, true);
+      return;
+    }
+    await _load(_page);
+  }
+
   Future<void> _history() async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -407,6 +428,12 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           const SizedBox(height: 12),
         ],
         if (_loaded && _canIssue) ...[
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _reviewFlow,
+            icon: const Icon(Icons.manage_search),
+            label: const Text('Revisar intentos de Flow'),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _busy || _pending != null
                 ? null
