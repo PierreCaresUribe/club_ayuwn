@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'charge_status_badge.dart';
 import 'bank_transfer_dialog.dart';
+import 'payment_history_page.dart';
 import 'request_id.dart';
 import 'extraordinary_charges_page.dart';
 import 'flow_payment_page.dart';
@@ -240,6 +241,26 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (result == true) await _load();
   }
 
+  Future<void> _history() async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PaymentHistoryPage(
+          accessToken: widget.accessToken,
+          clientFactory: widget.clientFactory,
+        ),
+      ),
+    );
+    if (!mounted || _expired) return;
+    if (expired == true) {
+      _expired = true;
+      _paymentDrafts.clear();
+      _transferDrafts.clear();
+      Navigator.pop(context, true);
+      return;
+    }
+    await _load(_page);
+  }
+
   Future<void> _pay(Map<String, dynamic> row) async {
     if (_busy ||
         !(ModalRoute.of(context)?.isCurrent ?? false) ||
@@ -377,6 +398,14 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           onSubmitted: (_) => _load(),
         ),
         const SizedBox(height: 16),
+        if (_loaded) ...[
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _history,
+            icon: const Icon(Icons.history),
+            label: const Text('Historial de pagos'),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (_loaded && _canIssue) ...[
           OutlinedButton.icon(
             onPressed: _busy || _pending != null
