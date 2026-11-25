@@ -5,7 +5,8 @@ y 14 pruebas nativas Flutter aprobadas por Pierre. Compilación Android, registr
 de la instalación y recepción real desde Firebase Console confirmados en el emulador.
 La publicación de avisos y cancelaciones todavía no envía push desde Django.
 El transporte privado del servidor y su diagnóstico OAuth se documentan en
-`FIREBASE_SERVER.md`; todavía no registran dispositivos ni envían avisos automáticamente.
+`FIREBASE_SERVER.md`. El registro por cuenta del backend se prepara en
+`FIREBASE_DEVICES.md`; la prueba móvil actual todavía no lo usa ni envía avisos automáticamente.
 
 ## Configuración
 
@@ -86,8 +87,10 @@ comprobando recepción en el emulador. No requiere generar una APK de distribuci
 ## Siguiente incremento
 
 La prueba no vincula dispositivos con cuentas ni implementa entrega automática de
-avisos. El siguiente bloque deberá registrar destinatarios desde una sesión válida,
-controlar renovación y cierre/cambio de cuenta, verificar tutela/asignación vigente
-y conservar el aviso aunque Firebase falle. Las credenciales de envío pertenecerán
-exclusivamente al backend en Render. No se declarará completada HU06 por obtener
-un FID o recibir un mensaje aislado desde la consola.
+avisos. El siguiente bloque móvil deberá integrar el protocolo preparado en
+`FIREBASE_DEVICES.md`, controlar renovación y cierre/cambio de cuenta y comprobar
+el desafío real a través de Render. Después se incorporarán destinatarios con
+tutela/asignación vigente y envío que conserve el aviso aunque Firebase falle.
+Las credenciales de envío pertenecen exclusivamente al backend en Render.
+No se declarará completada HU06 por obtener un FID o recibir un mensaje aislado
+desde la consola.

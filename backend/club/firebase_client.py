@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import ssl
 from threading import Lock
+from uuid import UUID
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
@@ -178,16 +179,11 @@ class FirebaseClient:
             self._lock.release()
 
     @sensitive_variables()
-    def _notice_signal(self, fid, *, validate_only):
+    def _send_message(self, fid, message, *, validate_only):
         if not isinstance(fid, str) or not re.fullmatch(r'[A-Za-z0-9_-]{22}', fid):
             raise FirebaseError('invalid_recipient')
         token = self._access_token()
-        message = {
-            'fid': fid,
-            'notification': {'title': 'Club Ayüwn', 'body': 'Tienes un aviso para consultar.'},
-            'android': {'restricted_package_name': PACKAGE, 'ttl': '300s',
-                        'notification': {'visibility': 'PRIVATE'}},
-        }
+        message = {**message, 'fid': fid}
         _, payload = self._post(
             f'https://fcm.googleapis.com/v1/projects/{self._project}/messages:send',
             json.dumps({'validate_only': validate_only, 'message': message}).encode('utf-8'),
@@ -200,10 +196,29 @@ class FirebaseClient:
             raise FirebaseError('invalid_response')
         return {'accepted': True, 'validation_only': validate_only}
 
+    @sensitive_variables()
     def validate_destination(self, fid):
         """Provider validation; never deliver a notification."""
         return self._notice_signal(fid, validate_only=True)
 
+    @sensitive_variables()
+    def _notice_signal(self, fid, *, validate_only):
+        return self._send_message(fid, {
+            'notification': {'title': 'Club Ayüwn', 'body': 'Tienes un aviso para consultar.'},
+            'android': {'restricted_package_name': PACKAGE, 'ttl': '300s',
+                        'notification': {'visibility': 'PRIVATE'}},
+        }, validate_only=validate_only)
+
+    @sensitive_variables()
+    def send_binding_challenge(self, fid, request_id, nonce):
+        if not isinstance(request_id, UUID) or not isinstance(nonce, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', nonce):
+            raise FirebaseError('invalid_challenge')
+        return self._send_message(fid, {
+            'data': {'type': 'device_binding', 'request_id': str(request_id), 'nonce': nonce},
+            'android': {'restricted_package_name': PACKAGE, 'ttl': '120s'},
+        }, validate_only=False)
+
+    @sensitive_variables()
     def send_notice_signal(self, fid):
         """Internal transport only. Caller must establish current authorization first."""
         return self._notice_signal(fid, validate_only=False)

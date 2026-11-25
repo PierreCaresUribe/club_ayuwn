@@ -6,10 +6,16 @@ from rest_framework.authentication import BaseAuthentication, get_authorization_
 from rest_framework.exceptions import AuthenticationFailed
 
 from .models import AuthSession
-from .tokens import decode_access_token
+from .tokens import decode_access_token, decode_logout_token
 
 
 class JWTSessionAuthentication(BaseAuthentication):
+    def decode_token(self, token):
+        return decode_access_token(token)
+
+    def sessions(self):
+        return AuthSession.objects.filter(expires_at__gt=timezone.now())
+
     def authenticate(self, request):
         header = get_authorization_header(request).split()
         if not header or header[0].lower() != b"bearer":
@@ -19,17 +25,16 @@ class JWTSessionAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Token de acceso inválido.")
 
         try:
-            claims = decode_access_token(header[1])
+            claims = self.decode_token(header[1])
             session_id = UUID(str(claims["sid"]))
         except (jwt.InvalidTokenError, ValueError) as exc:
             raise AuthenticationFailed("Token de acceso inválido.") from exc
 
         session = (
-            AuthSession.objects.select_related("user")
+            self.sessions().select_related("user")
             .filter(
                 pk=session_id,
                 revoked_at__isnull=True,
-                expires_at__gt=timezone.now(),
                 user__is_active=True,
             )
             .first()
@@ -42,3 +47,13 @@ class JWTSessionAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+class JWTLogoutAuthentication(JWTSessionAuthentication):
+    """Used exclusively by LogoutView; never grants access to any club resource."""
+
+    def decode_token(self, token):
+        return decode_logout_token(token)
+
+    def sessions(self):
+        return AuthSession.objects.all()

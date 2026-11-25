@@ -17,6 +17,7 @@ from club.models import GuardianshipKind
 from .models import AccountAccessChange, AccountActivation, AuthSession, RoleChange, User, UserRole
 from .tokens import ACCESS_TOKEN_LIFETIME, issue_access_token
 from .activation_service import IN_PERSON_ACTIVATION_MODE
+from .authentication import JWTLogoutAuthentication
 
 
 class LoginSerializer(serializers.Serializer):
@@ -57,7 +58,13 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
+    authentication_classes = [JWTLogoutAuthentication]
+
+    @transaction.atomic
     def post(self, request):
+        # Serialize with device confirmation and password recovery. An expired
+        # signed token can revoke only this session, never read data or register.
+        User.objects.select_for_update().get(pk=request.user.pk)
         AuthSession.objects.filter(
             pk=request.auth.pk,
             revoked_at__isnull=True,

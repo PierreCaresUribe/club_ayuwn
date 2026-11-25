@@ -1,8 +1,9 @@
 # Firebase servidor — transporte preparado
 
 Estado al 25/11/2026: cliente privado de envío preparado, sin conectarlo todavía
-a la publicación de avisos ni al registro de dispositivos por cuenta.
-Este bloque no modifica modelos, datos, endpoints ni Flutter.
+a la publicación de avisos. El incremento posterior de registro de dispositivos
+del backend está descrito en `FIREBASE_DEVICES.md`; su interfaz móvil sigue pendiente.
+El bloque inicial del transporte no modificó modelos, datos, endpoints ni Flutter.
 
 ## Credencial y configuración
 
@@ -78,9 +79,10 @@ errores, redirecciones, límites, TLS, privacidad y comando de diagnóstico.
 Ejecución consolidada con siete pruebas de configuración Render: 23 aprobadas.
 `manage.py check` y `pip check` correctos.
 
-Pendiente: registro seguro del dispositivo con prueba de posesión, tratamiento
-de cierre/cambio de cuenta y recuperación, destinatarios con permisos vigentes,
-cola durable posterior al commit, reintentos controlados y cancelaciones.
+El backend de prueba de posesión y elegibilidad tras revocación se incorpora en
+`FIREBASE_DEVICES.md`. Pendiente: interfaz y ciclo local del dispositivo en Flutter,
+prueba real del protocolo, destinatarios con permisos vigentes, cola durable
+posterior al commit, reintentos controlados y cancelaciones.
 No activar envío automático antes de completar esos controles y probarlos.
 No se declara completada HU06.
 

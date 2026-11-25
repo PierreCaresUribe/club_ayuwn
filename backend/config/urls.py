@@ -20,6 +20,7 @@ from accounts.views import LoginView, LogoutView, RoleAssignmentView, UserListVi
 from accounts.pending_registration_views import ActivationCodeReissueView, PendingAccountRegistrationView
 from accounts.activation_views import AccountActivationView
 from accounts.recovery_views import PasswordRecoveryView, RecoveryIssueView
+from accounts.device_views import DeviceChallengeView, DeviceConfirmView, DeviceDisableView
 from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
@@ -147,5 +148,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path("api/auth/login/", LoginView.as_view(), name="api-login"),
     path("api/auth/logout/", LogoutView.as_view(), name="api-logout"),
+    path('api/notifications/device/challenge/', DeviceChallengeView.as_view(), name='api-device-challenge'),
+    path('api/notifications/device/confirm/', DeviceConfirmView.as_view(), name='api-device-confirm'),
+    path('api/notifications/device/disable/', DeviceDisableView.as_view(), name='api-device-disable'),
     path("api/accounts/<int:user_id>/role/", RoleAssignmentView.as_view(), name="api-account-role"),
 ]

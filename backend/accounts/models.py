@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from .activation_codes import activation_attempt_limit, activation_expires_at
+from .device_models import DeviceChallenge, NotificationDevice  # noqa: F401
 
 
 class UserRole(models.TextChoices):

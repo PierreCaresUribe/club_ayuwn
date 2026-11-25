@@ -6,6 +6,7 @@ from email.message import Message
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
+from uuid import uuid4
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -110,6 +111,15 @@ class FirebaseClientTests(SimpleTestCase):
         self.assertEqual(payload['message']['android']['notification']['visibility'], 'PRIVATE')
         self.assertEqual(payload['message']['android']['ttl'], '300s')
         self.assertEqual(options['timeout'], TIMEOUT)
+
+    def test_binding_proof_is_data_only_without_names_or_django_session(self):
+        opener = Opener(oauth(), accepted())
+        identifier, nonce = uuid4(), 'n'*43
+        self.gateway(opener).send_binding_challenge(FID, identifier, nonce)
+        message = json.loads(opener.requests[1][0].data)['message']
+        self.assertEqual(message['data'], {'type': 'device_binding', 'request_id': str(identifier), 'nonce': nonce})
+        self.assertNotIn('notification', message)
+        self.assertEqual(message['android']['ttl'], '120s')
 
     def test_validation_never_sends_and_cached_oauth_is_reused(self):
         opener = Opener(oauth(), accepted(), accepted())
