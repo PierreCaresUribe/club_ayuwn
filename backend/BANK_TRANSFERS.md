@@ -65,14 +65,24 @@ transferencias y reservas de Flow. No hubo omisiones.
 `br-little-butterfly-bdwzeeen`, con caducidad 25/11/2026 23:22:15 UTC. Conservó
 todas las columnas y filas anteriores, las nueve alumnas y el abono existente de
 Flow. Las inserciones de prueba se revirtieron y se comprobaron restricciones y
-denegaciones de modificación con el rol operativo. Producción no se modificó.
+denegaciones de modificación con el rol operativo. La base de demostración no
+se modificó durante ese ensayo.
 
 Se compiló Dart para la aplicación y las siete pruebas nuevas del diálogo.
 Pierre confirmó 48 pruebas nativas de Flutter aprobadas: transferencias,
-mensualidades, extraordinarios y Flow. La comprobación manual, la migración y
-el nuevo backend aún requieren despliegue en Render.
+mensualidades, extraordinarios y Flow. Después del despliegue se verificaron
+la migración aplicada, las restricciones de modificación del rol operativo y
+la conservación del pago anterior de Flow.
 No se generó una APK de distribución ni se registró una transferencia real.
 
-Tras publicar, comprobar: registro por Súper Admin, consulta posterior del
-registro, estado verde en las vistas autorizadas, exclusión del total pendiente
-y ausencia del botón de registro en apoderados. Utilizar datos ficticios de prueba.
+Pierre registró y confirmó una transferencia ficticia de $11.000 CLP para
+Antonia. Neon confirmó un único abono, un evento de auditoría, responsable
+Súper Admin y fecha de servidor. La consulta autenticada del registro por
+Administración devolvió los datos esperados. Una apoderada recibió 403 al
+consultar ese detalle privado; su consulta financiera tampoco incluyó el cobro
+de Antonia porque carece de facultad de pago para ella. El pago previo de Flow
+siguió visible y pagado. Las sesiones de estas comprobaciones fueron revocadas.
+La visibilidad positiva de una transferencia en el resumen de un apoderado con
+facultad se verificó en las pruebas de backend; no se atribuye esa prueba manual
+a una cuenta que carece del permiso. Efectivo, devoluciones y RC03 siguen fuera
+de este incremento.
