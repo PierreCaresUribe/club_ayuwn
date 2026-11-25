@@ -51,6 +51,10 @@ PostgreSQL temporal independiente; base local intacta y sin omisiones.
 
 Compilación Dart de la aplicación y de ocho pruebas nuevas de interfaz correcta.
 Pierre confirmó 19 pruebas nativas de Flutter aprobadas: historial y mensualidades.
-La verificación manual sigue pendiente. Este incremento
-requiere desplegar el código en Render; utiliza el esquema `0023` ya aplicado.
+El código está desplegado en Render y utiliza el esquema `0023` ya aplicado.
+Pierre confirmó los dos registros de Administración y el historial limitado a
+Martina para Camila, incluida la consulta del detalle. Las comprobaciones
+autenticadas de la API verificaron ambos medios, referencia bancaria solo para
+Administración y 404 al solicitar un pago fuera del alcance de Camila. Se
+revocaron las sesiones temporales y no se enviaron escrituras financieras.
 Los informes 1 y 2 y las decisiones pendientes de conciliación no se modifican.
