@@ -4,7 +4,10 @@ Estado al 25/11/2026: vinculación segura preparada en Django y pantalla Flutter
 implementada. Pierre confirmó el registro manual real como `admin_demo` y una
 consulta posterior de solo lectura encontró su desafío consumido y el dispositivo
 ligado a esa misma sesión/FID. La nueva preparación automática tras iniciar sesión
-tiene 42 pruebas nativas aprobadas; su comprobación real en Android sigue pendiente.
+tiene 42 pruebas nativas aprobadas. Pierre reinició la app y confirmó en Android
+la vinculación automática al entrar, sin pulsar Activar. Otra consulta de solo
+lectura encontró dos pruebas consumidas y un único dispositivo elegible del
+administrador de demostración, conservando el registro anterior cerrado.
 La publicación de avisos todavía no genera notificaciones automáticas.
 
 ## Prueba de posesión
@@ -219,7 +222,11 @@ Se ejecutaron 23 escenarios del protocolo compartido, y con el motor Flutter:
 42 aprobadas, ninguna omitida. Incluyen primera solicitud, rechazo que no se repite,
 permiso concedido en accesos nuevos, opt-out de la app, respuestas tardías y login
 que permanece utilizable. Se usó el mismo lanzador directo del motor ya descrito.
-Las pruebas no sustituyen la comprobación del plugin nuevo y del diálogo en Android.
+Pierre confirmó la reconstrucción y el registro automático real con el permiso ya
+concedido. El diálogo en instalación nueva y la persistencia del opt-out tras
+reiniciar se cubren por las pruebas de lógica, pero no tienen todavía nueva
+comprobación manual Android. No se afirma haber revocado el permiso o borrado
+datos del emulador para comprobar esos dos casos.
 
 Por el componente nativo nuevo se debe salir de `flutter run` con `q` y volver a
 ejecutarlo, permitiendo la reconstrucción y el registro del plugin. Un hot restart

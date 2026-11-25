@@ -232,6 +232,27 @@ El envío automático de avisos desde Django y la autorización de destinatarios
 siguen pendientes. No declara completada HU06 ni incluye identificadores de
 dispositivos concretos o credenciales privadas de envío del servidor.
 
+## Registro de notificaciones verificado
+
+Etiqueta anotada: `mvp-registro-notificaciones-verificado-v1`.
+Incluye credencial de servidor separada, prueba de posesión FCM de uso único,
+vinculación por cuenta, cierre/cambio de sesión y selección de permiso posterior
+al login con respeto a rechazos y desactivación local. Se verificaron 71 pruebas
+de backend, migración aislada en Neon, 42 pruebas con motor Flutter y registro
+real manual y automático en Android con permiso concedido. La comprobación remota
+de solo lectura encontró los desafíos consumidos y un único dispositivo elegible
+del administrador de demostración.
+
+No incluye todavía envío automático de avisos/cancelaciones, audiencias y reintentos;
+no declara completada HU06. No contiene claves privadas, identificadores reales
+de instalaciones, contraseñas, datos de Neon ni APK de distribución. El primer
+diálogo en una instalación nueva y el opt-out tras reiniciar siguen sin una nueva
+comprobación manual física, aunque están cubiertos por pruebas de lógica.
+
+```powershell
+git push origin main --follow-tags
+```
+
 ## Recuperación segura
 
 Consultar el historial o abrir una rama desde la etiqueta permite revisar y

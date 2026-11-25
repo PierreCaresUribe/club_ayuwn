@@ -4,7 +4,7 @@ Estado al 25/11/2026: cliente privado de envío preparado, sin conectarlo todav�
 a la publicación de avisos. El incremento posterior de registro de dispositivos
 del backend está descrito en `FIREBASE_DEVICES.md`; su interfaz y registro manual
 real están verificados. El flujo automático posterior tiene 42 pruebas nativas
-aprobadas y comprobación real en Android aún pendiente.
+aprobadas y vinculación real en Android confirmada con el permiso ya concedido.
 El bloque inicial del transporte no modificó modelos, datos, endpoints ni Flutter.
 
 ## Credencial y configuración
@@ -70,6 +70,9 @@ Resultado real observado con la credencial descargada en el PC:
 
 Esto acredita autenticación OAuth; no acredita por sí solo el permiso de envío,
 la disponibilidad del Secret File en Render ni la recepción en un dispositivo.
+Posteriormente se confirmó el desafío real Render → FCM → Android → confirmación
+en Django, tanto manual como automático. Esa evidencia adicional se documenta en
+`FIREBASE_DEVICES.md`; no convierte un simple chequeo OAuth en prueba de entrega.
 La prueba real previa desde Firebase Console a Android sigue documentada en
 `FIREBASE_ANDROID.md` y es una evidencia independiente.
 
@@ -82,8 +85,7 @@ Ejecución consolidada con siete pruebas de configuración Render: 23 aprobadas.
 `manage.py check` y `pip check` correctos.
 
 El backend de prueba de posesión y elegibilidad tras revocación se incorpora en
-`FIREBASE_DEVICES.md`. Pendiente: comprobación real del flujo automático en Android,
-destinatarios con permisos vigentes, cola durable
+`FIREBASE_DEVICES.md`. Pendiente: destinatarios con permisos vigentes, cola durable
 posterior al commit, reintentos controlados y cancelaciones.
 No activar envío automático antes de completar esos controles y probarlos.
 No se declara completada HU06.
