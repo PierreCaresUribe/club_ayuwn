@@ -57,7 +57,7 @@ void main() {
       expect(find.text('Consultar alumnas'), findsOneWidget);
       expect(fixture.controller.enabled, isTrue);
       expect(fixture.path('/confirm/').length, 1);
-      await tester.tap(find.text('Notificaciones'));
+      await tester.tap(find.byTooltip('Notificaciones'));
       await tester.pumpAndSettle();
       expect(
         find.text('Este dispositivo quedó vinculado a tu cuenta.'),
@@ -154,9 +154,9 @@ void main() {
       );
       await tester.tap(find.text('Iniciar sesión'));
       await tester.pumpAndSettle();
-      expect(find.text('Notificaciones'), findsOneWidget);
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
       expect(find.text('Cuentas y acceso'), findsNothing);
-      await tester.tap(find.text('Notificaciones'));
+      await tester.tap(find.byTooltip('Notificaciones'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Activar en este dispositivo'));
       await tester.pumpAndSettle();

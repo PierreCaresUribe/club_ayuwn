@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:club_ayuwn/main.dart';
+import 'package:club_ayuwn/club_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -69,11 +70,15 @@ Future<List<_TrackedClient>> _signIn(
   await tester.tap(find.text('Iniciar sesión'));
   await tester.pumpAndSettle();
   expect(find.text('Consultar alumnas'), findsOneWidget);
-  expect(find.text('Cuentas y acceso'), findsOneWidget);
+  expect(find.byType(ClubShell), findsOneWidget);
+  expect(find.text('Gestión'), findsOneWidget);
   return clients;
 }
 
 void _expectLocalExit(WidgetTester tester) {
+  expect(find.byType(ClubShell), findsNothing);
+  expect(find.byType(NavigationRail), findsNothing);
+  expect(find.byType(NavigationBar), findsNothing);
   expect(find.text('Consultar alumnas'), findsNothing);
   expect(find.text('Cuentas y acceso'), findsNothing);
   expect(find.text('Avisos del club'), findsNothing);

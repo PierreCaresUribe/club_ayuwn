@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 
+import 'club_shell.dart';
 import 'students_page.dart';
 import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
@@ -95,8 +96,8 @@ class _LoginPageState extends State<LoginPage> {
   bool _closingSession = false;
   String? _error;
   String? _accessToken;
-  bool _canManageGuardianships = false;
-  bool _canConsultMonthlyCharges = false;
+  String _role = '';
+  int _sessionGeneration = 0;
   late final NotificationDeviceController _notifications;
 
   @override
@@ -127,8 +128,7 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     String? token;
-    var canManageGuardianships = false;
-    var canConsultMonthlyCharges = false;
+    var role = '';
     String? error;
     final client = widget.clientFactory?.call() ?? http.Client();
     try {
@@ -148,11 +148,7 @@ class _LoginPageState extends State<LoginPage> {
         final body = jsonDecode(response.body);
         if (body case {'access': final String access} when access.isNotEmpty) {
           token = access;
-          canManageGuardianships = body['role'] == 'super_admin';
-          canConsultMonthlyCharges = [
-            'super_admin',
-            'guardian',
-          ].contains(body['role']);
+          role = body['role'] is String ? body['role'] as String : '';
         } else {
           error = 'El servidor no devolvió un token de acceso.';
         }
@@ -178,8 +174,8 @@ class _LoginPageState extends State<LoginPage> {
     if (token != null) _notifications.attachSession(token);
     setState(() {
       _accessToken = token;
-      _canManageGuardianships = canManageGuardianships;
-      _canConsultMonthlyCharges = canConsultMonthlyCharges;
+      _role = role;
+      if (token != null) _sessionGeneration++;
       _error = error;
       _loading = false;
     });
@@ -216,33 +212,62 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Future<void> _openPage(Widget Function(String) buildPage) async {
-    final token = _accessToken;
-    if (token == null) return;
-    final expired = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (context) => buildPage(token)));
-    if (!mounted || expired != true || _accessToken != token) return;
+  void _expireSession(String token, int generation) {
+    if (!mounted || _accessToken != token || _sessionGeneration != generation)
+      return;
     unawaited(_notifications.endSession(revokeRemoteSession: true));
+    _username.clear();
+    _password.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       _accessToken = null;
-      _canManageGuardianships = false;
-      _canConsultMonthlyCharges = false;
+      _role = '';
+      _sessionGeneration++;
       _error = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
     });
   }
+
+  Widget _buildModule(ClubModule module, String token) => switch (module) {
+    ClubModule.students => StudentsPage(
+      accessToken: token,
+      canManageGuardianships: _role == 'super_admin',
+    ),
+    ClubModule.notices => NoticesPage(
+      accessToken: token,
+      clientFactory: widget.clientFactory,
+    ),
+    ClubModule.training => TrainingSessionsPage(accessToken: token),
+    ClubModule.absences => AbsenceNoticesPage(accessToken: token),
+    ClubModule.charges => MonthlyChargesPage(
+      accessToken: token,
+      clientFactory: widget.clientFactory,
+    ),
+    ClubModule.tariffs => TariffsPage(
+      accessToken: token,
+      clientFactory: widget.clientFactory,
+    ),
+    ClubModule.accounts => AccountsPage(accessToken: token),
+    ClubModule.assignments => TeachingAssignmentsPage(accessToken: token),
+    ClubModule.notifications => NotificationSettingsPage(
+      controller: _notifications,
+    ),
+    ClubModule.notificationProbe => const NotificationProbePage(),
+  };
 
   Future<void> _logout() async {
     final token = _accessToken;
     if (_loading || token == null) return;
 
-    // Local exit must not depend on connectivity or retain a usable menu.
+    // Local exit also removes root dialogs above the authenticated navigator.
+    Navigator.of(context).popUntil((route) => route.isFirst);
     _username.clear();
     _password.clear();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _accessToken = null;
-      _canManageGuardianships = false;
-      _canConsultMonthlyCharges = false;
+      _role = '';
+      _sessionGeneration++;
       _loading = true;
       _closingSession = true;
       _error = null;
@@ -281,7 +306,18 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final signedIn = _accessToken != null;
+    final token = _accessToken;
+    final generation = _sessionGeneration;
+    if (token != null) {
+      return ClubShell(
+        key: ValueKey(generation),
+        role: _role,
+        buildModule: (module) => _buildModule(module, token),
+        onLogout: _logout,
+        onSessionExpired: () => _expireSession(token, generation),
+        showNotificationProbe: kDebugMode,
+      );
+    }
 
     return Scaffold(
       backgroundColor: colors.surfaceContainerLow,
@@ -342,22 +378,9 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: signedIn
-                          ? _buildHome(context)
-                          : _buildLoginForm(context),
+                      child: _buildLoginForm(context),
                     ),
                   ),
-                  if (signedIn) ...[
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton.icon(
-                        onPressed: _loading ? null : _logout,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Cerrar sesión'),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -426,124 +449,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildHome(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FilledButton.tonalIcon(
-          onPressed: _loading
-              ? null
-              : () => _openPage(
-                  (token) => StudentsPage(
-                    accessToken: token,
-                    canManageGuardianships: _canManageGuardianships,
-                  ),
-                ),
-          icon: const Icon(Icons.groups_outlined),
-          label: const Text('Consultar alumnas'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _loading
-              ? null
-              : () => _openPage((token) => NoticesPage(accessToken: token)),
-          icon: const Icon(Icons.campaign_outlined),
-          label: const Text('Avisos del club'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _loading
-              ? null
-              : () => _openPage(
-                  (_) => NotificationSettingsPage(controller: _notifications),
-                ),
-          icon: const Icon(Icons.notifications_outlined),
-          label: const Text('Notificaciones'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _loading
-              ? null
-              : () => _openPage(
-                  (token) => TrainingSessionsPage(accessToken: token),
-                ),
-          icon: const Icon(Icons.event_outlined),
-          label: const Text('Entrenamientos'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _loading
-              ? null
-              : () => _openPage(
-                  (token) => AbsenceNoticesPage(accessToken: token),
-                ),
-          icon: const Icon(Icons.event_note_outlined),
-          label: const Text('Avisos de ausencia'),
-        ),
-        if (_canConsultMonthlyCharges) ...[
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _loading
-                ? null
-                : () => _openPage(
-                    (token) => MonthlyChargesPage(accessToken: token),
-                  ),
-            icon: const Icon(Icons.receipt_long_outlined),
-            label: Text(
-              _canManageGuardianships ? 'Mensualidades' : 'Mis cobros',
-            ),
-          ),
-        ],
-        if (_canManageGuardianships) ...[
-          if (kDebugMode) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _loading
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationProbePage(),
-                      ),
-                    ),
-              icon: const Icon(Icons.notifications_outlined),
-              label: const Text('Prueba de notificaciones'),
-            ),
-          ],
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _loading
-                ? null
-                : () => _openPage((token) => TariffsPage(accessToken: token)),
-            icon: const Icon(Icons.price_change_outlined),
-            label: const Text('Tarifas mensuales'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _loading
-                ? null
-                : () => _openPage(
-                    (token) => TeachingAssignmentsPage(accessToken: token),
-                  ),
-            icon: const Icon(Icons.event_available_outlined),
-            label: const Text('Asignaciones docentes'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _loading
-                ? null
-                : () => _openPage((token) => AccountsPage(accessToken: token)),
-            icon: const Icon(Icons.admin_panel_settings_outlined),
-            label: const Text('Cuentas y acceso'),
-          ),
-        ],
-        if (_error case final message?) ...[
-          const SizedBox(height: 16),
-          _ErrorNotice(message),
-        ],
-      ],
     );
   }
 }
