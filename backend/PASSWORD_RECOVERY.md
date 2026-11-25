@@ -1,7 +1,7 @@
 # Recuperación de acceso — HU01
 
-Estado al 25/11/2026: implementado y verificado en aislamiento. Pruebas nativas
-Flutter, despliegue en Render y comprobación manual remota pendientes.
+Estado al 25/11/2026: implementado, verificado en aislamiento y con pruebas
+nativas Flutter aprobadas. Despliegue en Render y comprobación manual remota pendientes.
 Decisión aprobada por Pierre para el MVP; el procedimiento institucional concreto
 de identificación aún debe validarse con el club. Informes 1 y 2 intactos.
 
@@ -101,9 +101,10 @@ y dos abonos conservados. Inserción/consumo y restricciones probados con el rol
 operativo y revertidos; UPDATE/DELETE de auditoría denegados. Huellas de producción
 intactas; migración productiva aún pendiente de despliegue.
 
-La aplicación Dart y las nuevas pruebas de interfaz compilan; falta su ejecución
-nativa en Windows. Se preparan diez casos nuevos y los ocho existentes de login/
-cierre de sesión. El arranque de Render aplicará la migración y los permisos sobre
+La aplicación Dart y las nuevas pruebas de interfaz compilan. Pierre confirmó
+las 18 pruebas nativas aprobadas en Windows: diez casos nuevos y los ocho
+existentes de login/cierre de sesión. Se corrigió la codificación de la respuesta
+simulada de recuperación para representar JSON UTF-8. El arranque de Render aplicará la migración y los permisos sobre
 la nueva auditoría. No requiere secretos, paquetes ni variables nuevas ni una APK.
 
 Tras desplegar, comprobar con una cuenta ficticia activa: emisión tras verificación,
