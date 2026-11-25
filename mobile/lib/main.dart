@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'club_shell.dart';
@@ -315,7 +315,7 @@ class _LoginPageState extends State<LoginPage> {
         buildModule: (module) => _buildModule(module, token),
         onLogout: _logout,
         onSessionExpired: () => _expireSession(token, generation),
-        showNotificationProbe: kDebugMode,
+        showNotificationProbe: kDebugMode && !kIsWeb,
       );
     }
 

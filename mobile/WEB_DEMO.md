@@ -1,0 +1,82 @@
+# Portal web — prueba local
+
+Esta etapa permite usar el proyecto Flutter existente en el navegador del PC.
+Comparte usuarios, permisos y datos con la aplicación Android: las solicitudes
+siguen llegando a Django en Render y PostgreSQL en Neon. El menú lateral aparece
+en pantallas grandes. La autorización sigue dependiendo del servidor.
+
+El portal todavía no está publicado. El servidor de vista previa escucha solo
+en `127.0.0.1`, sirve exclusivamente `build/web` y dirige `/api/` al servicio
+HTTPS fijo de Render. No contiene claves de la base de datos o Firebase, no
+guarda tokens, no reenvía cookies ni cabeceras de identidad del proxy, rechaza
+otros orígenes y no sigue redirecciones. Desactiva la caché de respuestas.
+No se cambió CORS ni la configuración remota de Render o Neon.
+
+## Compilar
+
+Desde PowerShell normal o integrado en VS Code:
+
+```powershell
+cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
+& "C:\dev\flutter\bin\flutter.bat" build web --debug --no-pub --no-wasm-dry-run --pwa-strategy=none --no-web-resources-cdn --csp "--dart-define=API_BASE_URL=http://127.0.0.1:8765"
+```
+
+Es una compilación local de prueba. `--pwa-strategy=none` evita instalar una
+caché offline y está disponible, aunque deprecado, en el SDK 3.47.8 utilizado.
+El destino HTTP de loopback se admite únicamente en desarrollo; una compilación
+productiva continúa exigiendo HTTPS. El puerto debe coincidir con el servidor.
+
+El SDK creó `web/` mediante `flutter create . --platforms=web --no-pub`.
+Se conservaron los archivos de Android y su entrada de migración en `.metadata`.
+No se actualizaron dependencias ni se creó una APK.
+
+## Abrir
+
+```powershell
+cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
+..\.venv\Scripts\python.exe -B .\tools\preview_web.py
+```
+
+Mantener esa terminal abierta y visitar **http://127.0.0.1:8765/**, con esa dirección
+exacta. El servidor utiliza `certifi`, ya incluido en el entorno Python existente.
+Ctrl+C detiene la vista previa. No hace falta iniciar Django ni PostgreSQL locales.
+Si Render está dormido, la primera solicitud puede tardar; el formulario permite
+volver a intentar sin conservar la contraseña después de un acceso exitoso.
+
+Primera comprobación manual: iniciar sesión como `admin_demo`, abrir Alumnas y
+comprobar los registros de demostración. Después revisar Gestión y cerrar sesión;
+Atrás o recargar no debe recuperar la sesión anterior. El acceso autenticado en
+el navegador sigue pendiente de confirmación del usuario.
+
+Las notificaciones de dispositivo siguen siendo una función Android. En web se
+muestra una explicación y continúa disponible la bandeja de Avisos; no se solicita
+permiso de notificaciones ni se configura Firebase Web. La prueba técnica de
+notificaciones tampoco aparece en el navegador.
+
+## Verificado el 25 de noviembre de 2026
+
+- Compilación real del punto de entrada web y sus plugins a JavaScript mediante
+  `dart2js` del SDK instalado; generación de ocho entradas de recursos con el
+  generador oficial Flutter y dos shaders compilados para web con `impellerc`.
+- El comando habitual de Flutter no pudo lanzar su compilador hijo debido a
+  `CreateFile failed 5` en el entorno del agente. Se invocaron directamente los
+  componentes oficiales; no se afirma que el comando completo haya terminado.
+  El proyecto conserva el procedimiento estándar para ejecutarlo desde PowerShell.
+- Carga visual del formulario real en Brave del PC.
+- Vista previa y API remota: `/healthz/` devuelve 200 y `/api/alumnas/` sin sesión
+  devuelve 401. Se comprobó la conexión después del arranque de Render.
+- Seis pruebas del servidor local: caché, origen/host, rutas fuera de `build/web`,
+  cabeceras reenviadas, redirecciones y tamaño/método de solicitudes.
+- Veintiocho pruebas nativas de notificaciones Android aprobadas.
+
+```powershell
+cd "C:\Users\Pier\Desktop\tesis\club_ayuwn\mobile"
+..\.venv\Scripts\python.exe -B -m unittest discover -s tools -p test_preview_web.py -v
+```
+
+No se declara comprobado todavía cada módulo financiero en navegador ni se
+habilitan pagos reales. La publicación HTTPS será un bloque posterior, tras la
+verificación manual del portal. Los informes académicos no se modificaron.
+
+Referencia del procedimiento estándar: [Flutter Web](https://docs.flutter.dev/platform-integration/web/building)
+y [compilación y publicación](https://docs.flutter.dev/deployment/web).

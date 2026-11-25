@@ -1,0 +1,17 @@
+{
+  "name": "Club Ayüwn",
+  "short_name": "Club Ayüwn",
+  "start_url": ".",
+  "display": "browser",
+  "background_color": "#F3FAF7",
+  "theme_color": "#225A50",
+  "description": "Portal de gestión de Club Ayüwn.",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

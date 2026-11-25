@@ -47,7 +47,8 @@ En la terminal de `flutter run`, pulsar **R** para reiniciar la app. Comprobar:
 2. Apoderado: acceso visible a Mis cobros y ausencia de gestión administrativa.
 3. Cerrar sesión y comprobar que Atrás no recupera la cuenta anterior.
 
-La adaptación a pantallas grandes prepara la interfaz para un portal web, pero
-todavía no se ha habilitado, compilado ni publicado Flutter Web. Ese trabajo
-requiere verificar los módulos en navegador y su integración con la API. No se
-generó una APK de distribución ni se cambió Render, Neon o los informes académicos.
+La adaptación a pantallas grandes se utiliza ahora también en la prueba local
+de Flutter Web descrita en [WEB_DEMO.md](WEB_DEMO.md). El formulario carga en el
+navegador y la conexión con la API se comprobó; la revisión autenticada por el
+usuario y la publicación HTTPS siguen pendientes. No se generó una APK de
+distribución ni se cambió Render, Neon o los informes académicos.
