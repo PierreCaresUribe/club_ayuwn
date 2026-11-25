@@ -1,6 +1,8 @@
 # Reconsulta programada de Flow Sandbox — HU09
 
-Preparado el 24/11/2026. Pendiente de despliegue, comprobación remota y activación.
+Estado al 24/11/2026: desplegado y habilitado por Pierre en Render y GitHub.
+Ejecución manual completa GitHub → Render → Flow Sandbox confirmada.
+Primera ejecución automática de evento `schedule` pendiente de observar.
 114 pruebas enfocadas aprobadas, sin omisiones, en PostgreSQL temporal; base local
 intacta. Incluyen el programador, pagos Flow, conexión, mensualidades y transferencias.
 No se genera APK ni se modifican informes académicos.
@@ -9,8 +11,30 @@ Migración `0024_flow_recheck_runs` verificada en la rama temporal
 `br-gentle-snow-bdmaafiu` (caduca el 25/11/2026 a las 22:23 de Santiago).
 Se conservaron las filas de negocio, nueve alumnas y dos abonos existentes;
 inserción, cierre y restricciones de recibos probados con el rol de ejecución y
-revertidos. Huellas de producción intactas; migración productiva aún no aplicada.
+revertidos. Huellas de producción intactas durante el ensayo aislado. El despliegue
+posterior aplicó la migración productiva: las consultas firmadas y sus recibos
+funcionaron en remoto.
 Compilación Dart de la aplicación correcta; no sustituye pruebas nativas de Flutter.
+
+## Comprobación remota
+
+La simulación firmada no encontró pendientes. La prueba funcional verificó la
+orden Sandbox ya pagada; el historial de pagos y la cantidad de órdenes se
+conservaron. Quedó un evento `scheduled_probe` y las sesiones de comprobación
+se revocaron. Una petición sin firma fue denegada.
+
+Pierre confirmó `FLOW_RECHECK_JOB_ENABLED=true` en Render y la variable de
+repositorio `FLOW_RECHECK_SCHEDULE_ENABLED=true`. Después ejecutó manualmente
+el workflow en `main`, modo `apply`, con este resultado:
+
+```json
+{"mode":"apply","eligible":0,"checked":0,"confirmed":0,"unconfirmed":0,"paid":0,"review":0,"probe":"confirmed"}
+```
+
+Demuestra la conexión completa y la comprobación funcional sin un nuevo abono.
+No demuestra todavía la recuperación remota de una orden pendiente ni que una
+ejecución de evento `schedule` haya ocurrido. Esos límites se mantienen explícitos;
+no se declara completada toda HU09.
 
 ## Alcance
 
