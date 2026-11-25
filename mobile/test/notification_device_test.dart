@@ -5,6 +5,7 @@ import 'package:club_ayuwn/notification_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:club_ayuwn/notification_device_controller.dart';
 
 import 'support/notification_device_scenarios.dart';
 
@@ -26,6 +27,46 @@ void main() {
   for (final scenario in deviceScenarios()) {
     test(scenario.name, () => runDeviceScenario(scenario));
   }
+
+  testWidgets(
+    'Iniciar sesión vincula automáticamente y deja disponible el menú',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final fixture = DeviceHarness();
+      fixture.gateway.automaticState = NotificationPermission.granted;
+      addTearDown(fixture.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: NoSplash.splashFactory),
+          home: LoginPage(
+            clientFactory: fixture.clientFactory,
+            notificationController: fixture.controller,
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField).at(0), 'camila.rivera');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'frase ficticia de verificación',
+      );
+      await tester.tap(find.text('Iniciar sesión'));
+      await tester.pumpAndSettle();
+      expect(find.text('Consultar alumnas'), findsOneWidget);
+      expect(fixture.controller.enabled, isTrue);
+      expect(fixture.path('/confirm/').length, 1);
+      await tester.tap(find.text('Notificaciones'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Este dispositivo quedó vinculado a tu cuenta.'),
+        findsOneWidget,
+      );
+      expect(find.text('Desactivar en este dispositivo'), findsOneWidget);
+      expect(find.text('Activar en este dispositivo'), findsNothing);
+    },
+  );
 
   testWidgets(
     'Activa con una acción expresa y muestra solo la confirmación genérica',
@@ -80,7 +121,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Notificaciones desactivadas para esta cuenta en este dispositivo.',
+          'Notificaciones desactivadas en este dispositivo. No se activarán automáticamente al volver a entrar.',
         ),
         findsOneWidget,
       );

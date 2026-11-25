@@ -7,7 +7,9 @@ La publicación de avisos y cancelaciones todavía no envía push desde Django.
 El transporte privado del servidor y su diagnóstico OAuth se documentan en
 `FIREBASE_SERVER.md`. El registro por cuenta del backend se prepara en
 `FIREBASE_DEVICES.md`; la pantalla de desarrollo de prueba no lo usa. La pantalla nueva
-«Notificaciones» incorpora ese protocolo, aún pendiente de comprobación nativa y real.
+«Notificaciones» incorpora ese protocolo, con pruebas nativas y registro manual
+real verificados. Su nueva preparación automática tiene pruebas nativas aprobadas
+y comprobación real Android pendiente; ver `FIREBASE_DEVICES.md`.
 La publicación de avisos todavía no genera push automáticamente.
 
 ## Configuración

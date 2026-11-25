@@ -2,8 +2,9 @@
 
 Estado al 25/11/2026: cliente privado de envío preparado, sin conectarlo todavía
 a la publicación de avisos. El incremento posterior de registro de dispositivos
-del backend está descrito en `FIREBASE_DEVICES.md`; su interfaz móvil está preparada
-con pruebas nativas y comprobación real del desafío aún pendientes.
+del backend está descrito en `FIREBASE_DEVICES.md`; su interfaz y registro manual
+real están verificados. El flujo automático posterior tiene 42 pruebas nativas
+aprobadas y comprobación real en Android aún pendiente.
 El bloque inicial del transporte no modificó modelos, datos, endpoints ni Flutter.
 
 ## Credencial y configuración
@@ -81,8 +82,8 @@ Ejecución consolidada con siete pruebas de configuración Render: 23 aprobadas.
 `manage.py check` y `pip check` correctos.
 
 El backend de prueba de posesión y elegibilidad tras revocación se incorpora en
-`FIREBASE_DEVICES.md`. Pendiente: pruebas nativas de la interfaz y ciclo local Flutter,
-prueba real del protocolo, destinatarios con permisos vigentes, cola durable
+`FIREBASE_DEVICES.md`. Pendiente: comprobación real del flujo automático en Android,
+destinatarios con permisos vigentes, cola durable
 posterior al commit, reintentos controlados y cancelaciones.
 No activar envío automático antes de completar esos controles y probarlos.
 No se declara completada HU06.

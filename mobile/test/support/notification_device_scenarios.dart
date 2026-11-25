@@ -30,12 +30,37 @@ class FakeDeviceGateway implements NotificationDeviceGateway {
   final order = <String>[];
   int registrations = 0, unregistrations = 0;
   bool permission = true;
+  NotificationPermission automaticState = NotificationPermission.unavailable;
+  bool automaticSuppressed = false;
+  int automaticChecks = 0;
+  Future<NotificationPermission> Function()? automaticAction;
+  Future<void> Function(bool enabled)? preferenceAction;
+  @override
+  Future<NotificationPermission> automaticPermission() async {
+    automaticChecks++;
+    if (automaticAction != null) return automaticAction!();
+    return automaticSuppressed
+        ? NotificationPermission.disabledInApp
+        : automaticState;
+  }
+
+  @override
+  Future<void> setAutomaticEnabled(bool enabled) async {
+    if (preferenceAction != null) return preferenceAction!(enabled);
+    automaticSuppressed = !enabled;
+  }
+
   @override
   Stream<Map<String, dynamic>> get challenges => events.stream;
   @override
   Future<String?> register() async {
     registrations++;
     order.add('register');
+    if (automaticState == NotificationPermission.notAsked) {
+      automaticState = permission
+          ? NotificationPermission.granted
+          : NotificationPermission.denied;
+    }
     return registerAction != null
         ? registerAction!()
         : (permission ? testFid : null);
@@ -133,6 +158,139 @@ typedef DeviceScenario = ({
 });
 
 List<DeviceScenario> deviceScenarios() => [
+  (
+    name: 'El primer acceso prepara el permiso y vincula automáticamente',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.notAsked;
+      await h.controller.activate(automatic: true);
+      verify(
+        h.controller.enabled && h.gateway.registrations == 1,
+        'First-login preparation did not complete',
+      );
+      verify(
+        h.gateway.automaticState == NotificationPermission.granted,
+        'Permission decision was not retained',
+      );
+    },
+  ),
+  (
+    name:
+        'Con permiso concedido vincula al nuevo acceso sin un botón adicional',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.granted;
+      await h.controller.activate(automatic: true);
+      verify(
+        h.controller.enabled,
+        'Existing permission did not allow preparation',
+      );
+      await h.controller.endSession();
+      h.controller.attachSession('synthetic-session-B');
+      await h.controller.activate(automatic: true);
+      verify(
+        h.controller.enabled && h.path('/confirm/').length == 2,
+        'New account did not get its own proof',
+      );
+      verify(
+        h.path('/confirm/').last.headers['Authorization'] ==
+            'Bearer synthetic-session-B',
+        'Wrong account automatically registered',
+      );
+    },
+  ),
+  (
+    name: 'Un rechazo previo de Android no vuelve a solicitar permiso',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.denied;
+      await h.controller.activate(automatic: true);
+      verify(
+        h.controller.denied && h.gateway.registrations == 0 && h.calls.isEmpty,
+        'Denial triggered a new prompt',
+      );
+    },
+  ),
+  (
+    name: 'Rechazar el primer permiso se respeta al volver a iniciar sesión',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.notAsked;
+      h.gateway.permission = false;
+      await h.controller.activate(automatic: true);
+      await h.controller.endSession();
+      h.controller.attachSession('synthetic-session-B');
+      await h.controller.activate(automatic: true);
+      verify(
+        h.gateway.registrations == 1 && h.calls.isEmpty,
+        'A rejected prompt was repeated',
+      );
+    },
+  ),
+  (
+    name: 'La preparación automática no se repite dentro de la misma sesión',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.denied;
+      await h.controller.activate(automatic: true);
+      await h.controller.activate(automatic: true);
+      verify(h.gateway.automaticChecks == 1, 'Repeated automatic preparation');
+    },
+  ),
+  (
+    name: 'Desactivar en la app se conserva y solo una activación expresa lo revierte',
+    run: (h) async {
+      h.gateway.automaticState = NotificationPermission.granted;
+      await h.controller.activate(automatic: true);
+      await h.controller.deactivate();
+      await h.controller.endSession();
+      h.controller.attachSession('synthetic-session-B');
+      await h.controller.activate(automatic: true);
+      verify(
+        !h.controller.enabled && h.gateway.registrations == 1,
+        'App opt-out was overridden',
+      );
+      await h.controller.activate();
+      verify(
+        h.controller.enabled && !h.gateway.automaticSuppressed,
+        'Explicit opt-in could not restore preparation',
+      );
+    },
+  ),
+  (
+    name: 'Una consulta de permiso tardía no activa una cuenta que ya salió',
+    run: (h) async {
+      final pending = Completer<NotificationPermission>();
+      h.gateway.automaticAction = () => pending.future;
+      final activation = h.controller.activate(automatic: true);
+      await until(() => h.gateway.automaticChecks == 1);
+      final exit = h.controller.endSession();
+      pending.complete(NotificationPermission.granted);
+      await Future.wait([activation, exit]);
+      verify(
+        h.gateway.registrations == 0 &&
+            h.calls.isEmpty &&
+            !h.controller.enabled,
+        'Late permission restored old consent',
+      );
+    },
+  ),
+  (
+    name: 'Un error al guardar la elección no impide la desactivación remota ni promete persistencia',
+    run: (h) async {
+      await h.controller.activate();
+      h.gateway.preferenceAction = (_) async =>
+          throw StateError('private-storage-detail');
+      await h.controller.deactivate();
+      verify(
+        h.path('/disable/').length == 1 && !h.controller.canDisable,
+        'Preference failure prevented remote disable',
+      );
+      verify(
+        (h.controller.message ?? '').contains('No pudimos guardar'),
+        'Failed persistence was promised',
+      );
+      verify(
+        !(h.controller.message ?? '').contains('private-storage-detail'),
+        'Storage detail leaked',
+      );
+    },
+  ),
   (
     name: 'Requiere una acción expresa para registrar el dispositivo',
     run: (h) async {

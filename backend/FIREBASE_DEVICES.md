@@ -1,8 +1,10 @@
 # Dispositivos por cuenta — backend
 
 Estado al 25/11/2026: vinculación segura preparada en Django y pantalla Flutter
-implementada. La ejecución nativa de sus pruebas nuevas y la comprobación real
-del desafío Render → FCM → Android siguen pendientes.
+implementada. Pierre confirmó el registro manual real como `admin_demo` y una
+consulta posterior de solo lectura encontró su desafío consumido y el dispositivo
+ligado a esa misma sesión/FID. La nueva preparación automática tras iniciar sesión
+tiene 42 pruebas nativas aprobadas; su comprobación real en Android sigue pendiente.
 La publicación de avisos todavía no genera notificaciones automáticas.
 
 ## Prueba de posesión
@@ -11,12 +13,12 @@ El FID es una dirección pública de instalación y no autentica a su propietari
 Conocerlo no permite registrar un dispositivo para otra cuenta ni quitarle su
 vinculación. Se aplica el siguiente protocolo desde una sesión Django vigente:
 
-1. Flutter deberá crear un UUID y escuchar mensajes antes de solicitar el desafío.
+1. Flutter crea un UUID y escucha mensajes antes de solicitar el desafío.
 2. Django crea `DeviceChallenge` con sesión, FID, hash SHA-256 de un secreto aleatorio
    de 256 bits y caducidad de dos minutos. Confirma la transacción antes de HTTP.
 3. El secreto viaja únicamente como datos FCM al FID indicado. No se devuelve por
    HTTP ni se almacena en claro. El mensaje no tiene título ni cuerpo visible.
-4. Flutter deberá devolver el secreto solo si el UUID coincide con una preparación
+4. Flutter devuelve el secreto solo si el UUID coincide con una preparación
    iniciada localmente y la cuenta/pantalla siguen vigentes.
 5. Django consume el desafío y crea `NotificationDevice`, ligado a la sesión.
    Cinco fallos agotan ese desafío; cinco preparaciones por cuenta en quince minutos
@@ -72,7 +74,7 @@ Una salida sin conexión no garantiza una revocación remota inmediata: el mensa
 existente de Flutter sigue indicando que no pudo confirmarla. Tampoco se puede
 retirar una notificación que Google ya haya encolado. Los mensajes serán genéricos
 y cualquier detalle seguirá requiriendo autorización vigente en Django.
-El ciclo local de Firebase y el cambio de cuenta se completarán en Flutter.
+El ciclo local y el cambio de cuenta se describen en la integración Flutter.
 
 ## API
 
@@ -122,8 +124,9 @@ localmente y un secreto con formato correcto. La prueba puede llegar antes del a
 HTTP. El UUID del acuse y el booleano de la confirmación se comprueban expresamente.
 No se muestran cuerpos del proveedor, FID, códigos o tokens en la interfaz.
 
-Al iniciar sesión se limpia cualquier registro SDK anterior. Por ahora, cada acceso
-nuevo requiere activar otra vez las notificaciones de forma expresa. Al salir se
+Al iniciar sesión se limpia cualquier registro SDK anterior. La primera versión
+exigía activar desde la pantalla; el flujo automático posterior se describe abajo.
+Al salir se
 invalida inmediatamente la preparación local y se solicita la desregistración SDK;
 el POST habitual de logout revoca su elegibilidad remota. Si una pantalla devuelve
 sesión expirada, se intenta también el logout remoto que admite únicamente revocación.
@@ -150,9 +153,9 @@ entre controladores. Se compilan también aplicación y pruebas con el frontend 
 Esto no equivale a ejecutar los widgets con el motor Flutter o recibir un desafío real.
 El analizador no pudo lanzar su subproceso por la restricción del terminal automático.
 
-Se preparan 19 pruebas nuevas (15 del protocolo compartido y 4 widgets). La ejecución
+Se prepararon inicialmente 19 pruebas nuevas (15 del protocolo compartido y 4 widgets). La ejecución
 nativa solicitada incluye las 8 existentes de login/logout y 6 de la prueba Firebase
-(33 en total). No requiere paquetes nuevos, APK de distribución o cambios de backend.
+(33 en total). Esa primera versión no requería paquetes nuevos, APK de distribución o cambios de backend.
 Durante la primera ejecución nativa, la preparación de los widgets quedó esperando
 un timer de duración cero antes del primer frame. Se eliminaron esas dos esperas:
 `pumpWidget` inicia el widget y drena su preparación bajo el reloj de Flutter.
@@ -175,8 +178,54 @@ Este lanzador directo evita el subproceso Git bloqueado del CLI; no se afirma ha
 ejecutado con éxito el comando `flutter test` del CLI desde el terminal del agente.
 Los logs y el lanzador se conservan en el workspace privado, fuera del repositorio.
 No hubo conexión real a FCM ni cambios de datos durante esas pruebas.
-Para comprobar el menú nuevo se debe hacer hot restart (`R`) o volver a ejecutar
-`flutter run`, pues la pantalla de acceso incorpora estado inicial nuevo.
+La primera versión manual requería hot restart (`R`) o volver a ejecutar `flutter run`.
+
+## Permiso y registro automáticos tras iniciar sesión
+
+Decisión de Pierre: solicitar el permiso después del primer inicio de sesión,
+preparar automáticamente el dispositivo si ya está concedido y no insistir si
+se rechaza. La pantalla Notificaciones queda para consulta, activación expresa
+y desactivación. Un error de este servicio no impide usar el menú o entrar a la API.
+
+La solicitud se programa después de dibujar el primer frame del menú. Se captura
+el token del acceso y se comprueba que siga siendo el actual antes de comenzar.
+El controlador permite un intento automático por sesión y conserva los controles
+de generación, UUID, prueba de posesión y autorización remota.
+
+`automaticPermission()` consulta los ajustes actuales: autorizado/provisional
+permite registrar, `notDetermined` permite la primera solicitud y denegado/permanente
+evita llamar otra vez a `requestPermission` durante la preparación automática.
+La implementación Android instalada de `firebase_messaging 17.1.0` ya conserva
+su propia marca de solicitud para distinguir esos estados. No se agrega otra
+solicitud al instalar o al abrir una app sin autenticar.
+
+La desactivación expresa dentro de la app también debe respetarse al volver a
+entrar, aunque Android aún conceda el permiso. Se incorpora el paquete oficial
+`shared_preferences 2.5.6` y su API asíncrona: solo escribe el booleano local
+`notification_automatic_opt_out_v1`. Es una elección del dispositivo, compartida
+entre sus accesos; no almacena cuentas, identificadores, FID, JWT, contraseñas o
+datos del club. No es una autoridad de seguridad ni una caché sensible: el permiso
+de Android y las comprobaciones de Django siguen siendo obligatorios.
+
+Desactivar guarda esa elección y revoca la vinculación de la cuenta actual; no
+restablece el permiso automáticamente en accesos siguientes. Una activación
+manual expresa permite volver a preparar el dispositivo. Las lecturas/escrituras
+de esa preferencia se serializan. Si falla el almacenamiento, se mantiene la
+revocación remota y la interfaz explica que no pudo conservarse la elección.
+
+Se resolvieron las dependencias y lockfile sin actualizar paquetes anteriores.
+Se ejecutaron 23 escenarios del protocolo compartido, y con el motor Flutter:
+28 pruebas de registro/pantalla, 6 de prueba Firebase y 8 de login/logout,
+42 aprobadas, ninguna omitida. Incluyen primera solicitud, rechazo que no se repite,
+permiso concedido en accesos nuevos, opt-out de la app, respuestas tardías y login
+que permanece utilizable. Se usó el mismo lanzador directo del motor ya descrito.
+Las pruebas no sustituyen la comprobación del plugin nuevo y del diálogo en Android.
+
+Por el componente nativo nuevo se debe salir de `flutter run` con `q` y volver a
+ejecutarlo, permitiendo la reconstrucción y el registro del plugin. Un hot restart
+no incorpora ese componente. No requiere otro deploy de Render ni crear una APK
+de distribución. Si el permiso ya fue concedido durante las pruebas previas,
+no aparecerá otro diálogo: el dispositivo se vinculará automáticamente.
 
 Sigue pendiente el envío de avisos y cancelaciones con audiencia vigente, cola durable
 y reintentos. No se declara completada HU06 por preparar registro o interfaz.

@@ -183,6 +183,13 @@ class _LoginPageState extends State<LoginPage> {
       _error = error;
       _loading = false;
     });
+    if (token != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _accessToken == token) {
+          unawaited(_notifications.activate(automatic: true));
+        }
+      });
+    }
   }
 
   Future<void> _openActivation([bool recovery = false]) async {

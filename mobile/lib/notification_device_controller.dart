@@ -7,10 +7,20 @@ import 'api_config.dart';
 import 'request_id.dart';
 import 'serial_notification_operations.dart';
 
+enum NotificationPermission {
+  notAsked,
+  granted,
+  denied,
+  disabledInApp,
+  unavailable,
+}
+
 abstract class NotificationDeviceGateway {
   Stream<Map<String, dynamic>> get challenges;
   Future<String?> register();
   Future<void> unregister();
+  Future<NotificationPermission> automaticPermission();
+  Future<void> setAutomaticEnabled(bool enabled);
 }
 
 class _DeviceFailure implements Exception {
@@ -38,6 +48,7 @@ class NotificationDeviceController {
   String? _token, _fid;
   int _generation = 0;
   bool _disposed = false;
+  bool _autoAttempted = false;
   bool busy = false, enabled = false, denied = false, expired = false;
   String? message;
 
@@ -68,6 +79,7 @@ class NotificationDeviceController {
     }
     _clients.clear();
     _fid = null;
+    _autoAttempted = false;
     busy = enabled = denied = expired = false;
     message = null;
   }
@@ -145,15 +157,42 @@ class NotificationDeviceController {
     }
   }
 
-  Future<void> activate() async {
+  Future<void> activate({bool automatic = false}) async {
     if (_disposed || busy || _token == null || canDisable) return;
+    if (automatic && _autoAttempted) return;
+    if (automatic) _autoAttempted = true;
     final generation = _generation, token = _token!;
     busy = true;
     denied = expired = false;
     message = null;
     _notify();
     StreamSubscription<Map<String, dynamic>>? subscription;
+    var preferenceSaved = true;
     try {
+      if (automatic) {
+        final permission = await _native(() async {
+          if (!_current(generation)) return NotificationPermission.unavailable;
+          return gateway.automaticPermission();
+        }).timeout(operationTimeout);
+        if (!_current(generation)) return;
+        if (permission != NotificationPermission.granted &&
+            permission != NotificationPermission.notAsked) {
+          denied = permission == NotificationPermission.denied;
+          message = switch (permission) {
+            NotificationPermission.disabledInApp => 'Las notificaciones siguen desactivadas en este dispositivo. Puedes activarlas cuando quieras.',
+            NotificationPermission.denied => 'Las notificaciones están desactivadas en Android. Puedes seguir usando la app.',
+            _ => 'Las notificaciones no están disponibles en este dispositivo.',
+          };
+          return;
+        }
+      } else {
+        try {
+          await gateway.setAutomaticEnabled(true).timeout(operationTimeout);
+        } catch (_) {
+          preferenceSaved = false;
+        }
+        if (!_current(generation)) return;
+      }
       final fid = await _native<String?>(() async {
         if (!_current(generation)) return null;
         return gateway.register();
@@ -210,7 +249,9 @@ class NotificationDeviceController {
         throw const FormatException();
       _fid = fid;
       enabled = true;
-      message = 'Este dispositivo quedó vinculado a tu cuenta.';
+      message = preferenceSaved
+          ? 'Este dispositivo quedó vinculado a tu cuenta.'
+          : 'Este dispositivo quedó vinculado a tu cuenta. Quizá debas volver a activarlo cuando inicies sesión de nuevo.';
     } on _DeviceFailure catch (error) {
       if (_current(generation)) _failure(error.status);
     } catch (_) {
@@ -248,6 +289,13 @@ class NotificationDeviceController {
     message = null;
     expired = false;
     _notify();
+    var preferenceSaved = true;
+    try {
+      await gateway.setAutomaticEnabled(false).timeout(operationTimeout);
+    } catch (_) {
+      preferenceSaved = false;
+    }
+    if (!_current(generation)) return;
     final cleanup = _cleanNative();
     try {
       await _post(token, '/api/notifications/device/disable/', {
@@ -255,8 +303,9 @@ class NotificationDeviceController {
       }, 204);
       if (!_current(generation)) return;
       _fid = null;
-      message =
-          'Notificaciones desactivadas para esta cuenta en este dispositivo.';
+      message = preferenceSaved
+          ? 'Notificaciones desactivadas en este dispositivo. No se activarán automáticamente al volver a entrar.'
+          : 'Notificaciones desactivadas para esta cuenta. No pudimos guardar tu elección; desactívalas en los ajustes de Android para conservarla al volver a entrar.';
     } on _DeviceFailure catch (error) {
       if (_current(generation)) _failure(error.status);
     } catch (_) {
