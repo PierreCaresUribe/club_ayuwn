@@ -1,8 +1,8 @@
 # Anulación de cobros — HU09
 
 Decisión aprobada por Pierre para el MVP el 24/11/2026, sin atribuirla como
-política institucional definitiva. Implementación preparada; pruebas nativas
-de Flutter, despliegue y comprobación manual remota pendientes.
+política institucional definitiva. Implementación preparada y pruebas nativas
+de Flutter aprobadas; despliegue y comprobación manual remota pendientes.
 
 ## Regla
 
@@ -65,8 +65,9 @@ Flow incierto, cierre sin pago, confirmación tardía, totales, rollback, revoca
 del rol durante HTTP y carreras reales entre dos conexiones. Base local intacta.
 La compilación Dart no sustituye la ejecución nativa de las pruebas Flutter.
 
-Aplicación y siete pruebas nuevas de Flutter compiladas correctamente. Se ejecutarán
-en Windows junto con las once de mensualidades y diez de extraordinarios (28).
+Aplicación y siete pruebas nuevas de Flutter compiladas correctamente. Pierre
+confirmó las 28 pruebas nativas aprobadas en Windows: siete de anulación,
+once de mensualidades y diez de extraordinarios.
 Migración `0025_charge_cancellations` aprobada en la rama temporal
 `br-silent-credit-bdc09kpl`: filas existentes, nueve alumnas y dos abonos conservados;
 restricciones e inserción con rol operativo verificadas y revertidas. UPDATE/DELETE
