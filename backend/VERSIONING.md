@@ -222,6 +222,16 @@ Pierre verificó la recuperación de Natalia Ferrada desplegada en Render; la co
 posterior confirmó el consumo, la auditoría y las sesiones anteriores revocadas.
 No declara completada toda HU01 ni contiene datos de Neon o la contraseña nueva.
 
+## Firebase Android verificado
+
+Etiqueta anotada: `mvp-firebase-android-verificado-v1`.
+Incluye configuración pública del proyecto Firebase, SDKs oficiales, prueba de
+registro FID y recepción genérica. Pierre confirmó 14 pruebas nativas, compilación
+Android y recepción real de un mensaje de Firebase Console en el emulador.
+El envío automático de avisos desde Django y la autorización de destinatarios
+siguen pendientes. No declara completada HU06 ni incluye identificadores de
+dispositivos concretos o credenciales privadas de envío del servidor.
+
 ## Recuperación segura
 
 Consultar el historial o abrir una rama desde la etiqueta permite revisar y
