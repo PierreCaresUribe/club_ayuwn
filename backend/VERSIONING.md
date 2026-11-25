@@ -212,6 +212,16 @@ confirmó el flujo desplegado como Administración y como apoderado.
 No incluye devoluciones ni resolución automática de excedentes (RC03),
 no declara completada HU09 y no contiene los datos de Neon.
 
+## Recuperación de acceso verificada
+
+Etiqueta anotada: `mvp-recuperacion-acceso-verificada-v1`.
+Incluye recuperación por identidad verificada por administración, código de treinta
+minutos/cinco intentos, consumo único, contraseña definida por la persona, auditoría
+y revocación de sesiones. Migración aislada, backend y 18 pruebas nativas aprobados.
+Pierre verificó la recuperación de Natalia Ferrada desplegada en Render; la consulta
+posterior confirmó el consumo, la auditoría y las sesiones anteriores revocadas.
+No declara completada toda HU01 ni contiene datos de Neon o la contraseña nueva.
+
 ## Recuperación segura
 
 Consultar el historial o abrir una rama desde la etiqueta permite revisar y

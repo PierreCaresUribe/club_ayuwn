@@ -1,7 +1,7 @@
 # Recuperación de acceso — HU01
 
-Estado al 25/11/2026: implementado, verificado en aislamiento y con pruebas
-nativas Flutter aprobadas. Despliegue en Render y comprobación manual remota pendientes.
+Estado al 25/11/2026: implementado, desplegado en Render y verificado en aislamiento,
+con 18 pruebas nativas Flutter aprobadas y comprobación manual remota confirmada.
 Decisión aprobada por Pierre para el MVP; el procedimiento institucional concreto
 de identificación aún debe validarse con el club. Informes 1 y 2 intactos.
 
@@ -99,13 +99,29 @@ Migración `accounts.0009_password_recovery` verificada en la rama temporal
 `br-jolly-pine-bdhp9sjg`: filas existentes, contraseñas, roles, sesiones, nueve alumnas
 y dos abonos conservados. Inserción/consumo y restricciones probados con el rol
 operativo y revertidos; UPDATE/DELETE de auditoría denegados. Huellas de producción
-intactas; migración productiva aún pendiente de despliegue.
+intactas durante el ensayo aislado; migración productiva aplicada y consultada
+posteriormente en solo lectura.
 
 La aplicación Dart y las nuevas pruebas de interfaz compilan. Pierre confirmó
 las 18 pruebas nativas aprobadas en Windows: diez casos nuevos y los ocho
 existentes de login/cierre de sesión. Se corrigió la codificación de la respuesta
-simulada de recuperación para representar JSON UTF-8. El arranque de Render aplicará la migración y los permisos sobre
+simulada de recuperación para representar JSON UTF-8. El arranque de Render aplica la migración y los permisos sobre
 la nueva auditoría. No requiere secretos, paquetes ni variables nuevas ni una APK.
+
+Pierre emitió el código para la cuenta ficticia Natalia Ferrada desde Administración,
+completó la recuperación en Flutter y confirmó el login con su nueva contraseña y
+el rechazo de la credencial anterior. La contraseña nueva solo la conoce Pierre;
+la credencial antigua del archivo privado de datos de demostración quedó obsoleta.
+La consulta remota de solo lectura confirmó emisión por `admin_demo`, código
+consumido, exactamente un evento de finalización atribuido a Natalia, hashes
+Argon2id, caducidad de treinta minutos y conservación del rol docente y acceso
+activo. Las quince sesiones anteriores al cambio figuran revocadas; no se infiere
+que todas estuvieran vigentes antes del cambio. No se solicitó ni almacenó su
+contraseña nueva durante esta comprobación.
+
+Los cinco intentos, caducidad, código ajeno/consumido, JWT anterior, sesión web y
+carreras se verificaron en aislamiento; no se presentan como ensayos manuales
+remotos adicionales. Este incremento no declara completada toda HU01.
 
 Tras desplegar, comprobar con una cuenta ficticia activa: emisión tras verificación,
 código incorrecto, contraseña fuerte, login nuevo, rechazo de contraseña anterior,
