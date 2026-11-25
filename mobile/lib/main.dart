@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 
 import 'students_page.dart';
@@ -14,10 +15,15 @@ import 'training_sessions_page.dart';
 import 'absence_notices_page.dart';
 import 'tariffs_page.dart';
 import 'monthly_charges_page.dart';
+import 'firebase_notification_probe.dart';
+import 'notification_probe_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   try {
     apiUri('/healthz/');
+    // Notification configuration failure must not prevent API access.
+    await prepareFirebaseAndroid();
     runApp(const MyApp());
   } on FormatException {
     runApp(
@@ -454,6 +460,20 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
         if (_canManageGuardianships) ...[
+          if (kDebugMode) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _loading
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationProbePage(),
+                      ),
+                    ),
+              icon: const Icon(Icons.notifications_outlined),
+              label: const Text('Prueba de notificaciones'),
+            ),
+          ],
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _loading

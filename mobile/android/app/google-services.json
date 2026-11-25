@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "91728869463",
+    "project_id": "club-ayuwn-demo",
+    "storage_bucket": "club-ayuwn-demo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:91728869463:android:5290fec257f5776801cb12",
+        "android_client_info": {
+          "package_name": "com.example.club_ayuwn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJLP9BlpZv2yIym2mwVKuYHO4HmxUJgRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
