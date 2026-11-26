@@ -826,3 +826,35 @@ class PaymentCredit(models.Model):
                 models.Q(monthly_charge__isnull=True,extraordinary_charge__isnull=False)),name='club_credit_one_charge'),
             models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647),name='club_credit_amount'),
         ]
+
+
+class PaymentRefund(models.Model):
+    """Administrative evidence of a completed Flow refund; never initiates money movement."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.ForeignKey(PaymentCredit, on_delete=models.PROTECT, related_name='refunds')
+    amount = models.PositiveIntegerField()
+    reference = models.CharField(max_length=30)
+    reference_key = models.CharField(max_length=30)
+    environment = models.CharField(max_length=12, choices=[('sandbox','Sandbox'),('production','Producción')])
+    refunded_on = models.DateField()
+    reason = models.CharField(max_length=300)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647),name='club_refund_amount'),
+            models.CheckConstraint(condition=~models.Q(reason=''),name='club_refund_reason'),
+            models.CheckConstraint(condition=models.Q(environment__in=['sandbox','production']),name='club_refund_environment'),
+            models.UniqueConstraint(fields=['environment','reference_key'],name='club_refund_reference_unique'),
+            models.UniqueConstraint(fields=['recorded_by','request_id'],name='club_refund_request_unique'),
+        ]
+
+
+class PaymentRefundEvent(models.Model):
+    refund = models.OneToOneField(PaymentRefund, on_delete=models.PROTECT, related_name='audit')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=30, default='recorded_completed')
+    created_at = models.DateTimeField(auto_now_add=True)

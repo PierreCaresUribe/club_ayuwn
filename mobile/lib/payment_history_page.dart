@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'payment_refunds_page.dart';
 import 'tariffs_page.dart' show billingMonthName, selectBillingMonth;
 
 class _Failure implements Exception {
@@ -61,7 +62,9 @@ bool _valid(dynamic row) =>
     row['registered_by_name'] is String &&
     row['period'] is String &&
     row['collection_month'] is String &&
-    (row['received_on'] == null || row['received_on'] is String);
+    (row['received_on'] == null || row['received_on'] is String) &&
+    (row['refund_summary'] == null ||
+        validRefundSummary(row['refund_summary'], row['amount']));
 
 String _money(dynamic amount) =>
     '\$${'$amount'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')} CLP';
@@ -120,18 +123,19 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
         queryParameters: {
           'page': '$page',
           'search': _search.text.trim(),
-          if (_month != null) 'month': _month!,
+          'month': ?_month,
         },
       ).toString();
       final data = await _get(_client, widget.accessToken, path);
-      if (!_active) return;
+      if (!mounted || !_active) return;
       if (data['results'] is! List ||
           !(data['results'] as List).every(_valid) ||
           data['count'] is! int ||
           data['count'] < 0 ||
           data['current_month'] is! String ||
-          !RegExp(r'^\d{4}-\d{2}$').hasMatch(data['current_month']))
+          !RegExp(r'^\d{4}-\d{2}$').hasMatch(data['current_month'])) {
         throw const FormatException();
+      }
       setState(() {
         _rows = List<Map<String, dynamic>>.from(data['results']);
         _loaded = true;
@@ -140,7 +144,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
         _page = page;
       });
     } catch (error) {
-      if (!_active) return;
+      if (!mounted || !_active) return;
       if (error is _Failure && error.status == 401) {
         _expired = true;
         _rows = [];
@@ -268,6 +272,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
                       status: row['status'],
                       label: row['status_name'],
                     ),
+                    RefundSummaryNote(payment: row),
                     const SizedBox(height: 12),
                     Text('Registrado: ${row['registered_at_display']}'),
                     const SizedBox(height: 8),
@@ -351,18 +356,19 @@ class _PaymentDetailPageState extends State<_PaymentDetailPage> {
         widget.accessToken,
         '/api/pagos/historial/${selected['source']}/${selected['id']}/',
       );
-      if (!_active) return;
+      if (!mounted || !_active) return;
       final row = data['payment'];
       if (!_valid(row) ||
           row['id'] != selected['id'] ||
           row['source'] != selected['source'] ||
           row['charge_id'] != selected['charge_id'] ||
           row['amount'] != selected['amount'] ||
-          (row['bank_reference'] != null && row['bank_reference'] is! String))
+          (row['bank_reference'] != null && row['bank_reference'] is! String)) {
         throw const FormatException();
+      }
       setState(() => _payment = Map<String, dynamic>.from(row));
     } catch (error) {
-      if (!_active) return;
+      if (!mounted || !_active) return;
       if (error is _Failure && error.status == 401) {
         _expired = true;
         Navigator.pop(context, true);
@@ -410,6 +416,7 @@ class _PaymentDetailPageState extends State<_PaymentDetailPage> {
             ),
             const SizedBox(height: 12),
             ChargeStatusBadge(status: row['status'], label: row['status_name']),
+            RefundSummaryNote(payment: row),
             const SizedBox(height: 16),
             Text('Medio: ${row['method_name']}'),
             Text('Registrado: ${row['registered_at_display']}'),
@@ -424,6 +431,38 @@ class _PaymentDetailPageState extends State<_PaymentDetailPage> {
               Text('Referencia bancaria: ${row['bank_reference']}'),
             const SizedBox(height: 16),
             Text('Referencia interna: ${row['id']}'),
+            if (row['source'] == 'flow' && row['refund_summary'] != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.assignment_return),
+                label: Text(
+                  row['can_register_refund'] == true
+                      ? 'Consultar o registrar devoluciones'
+                      : 'Ver devoluciones',
+                ),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final expired = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => PaymentRefundsPage(
+                              accessToken: widget.accessToken,
+                              payment: row,
+                              clientFactory: widget.clientFactory,
+                            ),
+                          ),
+                        );
+                        if (!mounted || !context.mounted) return;
+                        if (expired == true) {
+                          _expired = true;
+                          _payment = null;
+                          Navigator.pop(context, true);
+                          return;
+                        }
+                        await _load();
+                      },
+              ),
+            ],
           ],
           const SizedBox(height: 16),
           OutlinedButton.icon(

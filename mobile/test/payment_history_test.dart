@@ -97,13 +97,52 @@ Future<List<bool?>> open(
 
 void main() {
   testWidgets(
+    'Detalle conserva pago original y abre consulta actualizada de devoluciones',
+    (tester) async {
+      final row = {
+        ...payment(),
+        'can_register_refund': true,
+        'refund_summary': {
+          'refunded_amount': 3000,
+          'retained_amount': 8000,
+          'refund_count': 1,
+          'status_name': 'Devolución parcial registrada',
+        },
+      };
+      final paths = <String>[];
+      await open(tester, (request) async {
+        paths.add(request.url.path);
+        if (request.url.path == '/api/pagos/historial/') {
+          return json(listing([row]));
+        }
+        if (request.url.path.endsWith('/devoluciones/')) {
+          return json({
+            'payment': row,
+            'server_date': '2026-11-26',
+            'results': [],
+            'count': 0,
+            'next': null,
+          });
+        }
+        return json({'payment': row});
+      });
+      expect(find.text('Devolución parcial registrada'), findsOneWidget);
+      await tap(tester, find.text('Ver detalle'));
+      await tap(tester, find.text('Consultar o registrar devoluciones'));
+      expect(paths.last, '/api/pagos/flow/$flowId/devoluciones/');
+      expect(find.text('Pago original: \$11.000 CLP'), findsOneWidget);
+      expect(find.text('Registrar devolución completada'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'Lista Flow y transferencias y reconsulta el detalle privado autorizado',
     (tester) async {
       final paths = <String>[];
       await open(tester, (request) async {
         paths.add(request.url.path);
-        if (request.url.path == '/api/pagos/historial/')
+        if (request.url.path == '/api/pagos/historial/') {
           return json(listing([payment(source: 'transfer'), payment()]));
+        }
         return json({
           'payment': {
             ...payment(source: 'transfer'),

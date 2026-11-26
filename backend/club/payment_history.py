@@ -1,5 +1,5 @@
 """Read-only payment history: current financial scope, minimal fields, no Flow calls."""
-from django.db.models import Q, Subquery, OuterRef
+from django.db.models import Q, Subquery, OuterRef, Sum, Count
 from .models import FlowOrder
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.shortcuts import get_object_or_404
@@ -22,8 +22,10 @@ def payment_rows(user, *, private=False):
         'transfer__id','transfer__received_on']
     if private and user.role==UserRole.SUPER_ADMIN:
         fields.append('transfer__reference')
+        rows=rows.annotate(public_flow_number=Subquery(FlowOrder.objects.filter(pk=OuterRef('order_id')).values('flow_id')[:1]))
     # Select only the environment, never token, checkout URL or payer contact.
     rows=rows.annotate(payment_environment=Subquery(FlowOrder.objects.filter(pk=OuterRef('order_id')).values('environment')[:1]))
+    rows=rows.annotate(refunded_total=Sum('refunds__amount',default=0),refund_count=Count('refunds'))
     return rows.select_related('monthly_charge__student','extraordinary_charge__student','transfer').only(*fields)
 
 
@@ -44,8 +46,13 @@ def payment_data(row, user, *, detail=False):
         'registered_by_name':'Administración' if transfer else 'Flow real' if real else 'Flow Sandbox',
         'status':'paid','status_name':'Pagado · transferencia de prueba' if transfer else 'Pagado · Flow real' if real else 'Pagado en pruebas',
         'is_test':not real,'environment':'manual' if transfer else 'production' if real else 'sandbox'}
+    from .payment_refunds import summary
+    result['refund_summary']=summary(row.amount,row.refunded_total,row.refund_count)
+    result['can_register_refund']=user.role==UserRole.SUPER_ADMIN and not transfer and row.refunded_total < row.amount
     if detail and transfer and user.role==UserRole.SUPER_ADMIN:
         result['bank_reference']=row.transfer.reference
+    if detail and not transfer and user.role==UserRole.SUPER_ADMIN:
+        result['flow_order_number']=row.public_flow_number
     return result
 
 
