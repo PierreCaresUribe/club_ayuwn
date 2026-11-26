@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'appearance.dart';
+
 enum ClubModule {
   students,
   notices,
@@ -178,6 +180,15 @@ class _ClubShellState extends State<ClubShell> {
         ),
       ],
       const _GroupTitle('Preferencias'),
+      if (AppearanceScope.maybeOf(context) != null)
+        _tile(
+          'Configuración',
+          'Apariencia clara u oscura en este dispositivo.',
+          Icons.settings_outlined,
+          () => _navigator.currentState!.push<void>(
+            MaterialPageRoute(builder: (_) => const AppearanceSettingsPage()),
+          ),
+        ),
       _tile(
         'Notificaciones',
         'Permisos y avisos en este dispositivo.',
@@ -276,6 +287,7 @@ class _ClubShellState extends State<ClubShell> {
       title: 'Club Ayüwn',
       description: roleLabel,
       actions: [
+        if (MediaQuery.sizeOf(context).width < 900) const DesktopThemeToggle(),
         IconButton(
           tooltip: 'Notificaciones',
           onPressed: () => _openModule(ClubModule.notifications),
@@ -395,9 +407,19 @@ class _ClubShellState extends State<ClubShell> {
                 scrollable: true,
                 leading: const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Club Ayüwn',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Club Ayüwn',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      DesktopThemeToggle(showLabel: true),
+                    ],
                   ),
                 ),
                 trailing: Padding(

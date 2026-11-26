@@ -57,23 +57,30 @@ class ChargeStatusBadge extends StatelessWidget {
       ),
     };
 
+    final darkColors = Theme.of(context).brightness == Brightness.dark
+        ? ColorScheme.fromSeed(
+            seedColor: foreground,
+            brightness: Brightness.dark,
+          )
+        : null;
+    final textColor = darkColors?.onPrimaryContainer ?? foreground;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: background,
-        border: Border.all(color: border),
+        color: darkColors?.primaryContainer ?? background,
+        border: Border.all(color: darkColors?.outline ?? border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: foreground),
+          Icon(icon, size: 20, color: textColor),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
+                  ?.copyWith(color: textColor, fontWeight: FontWeight.w600),
             ),
           ),
         ],

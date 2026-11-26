@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'club_shell.dart';
+import 'appearance.dart';
 import 'students_page.dart';
 import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
@@ -50,29 +51,43 @@ Future<void> main() async {
   }
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _appearance = AppearanceController();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_appearance.load());
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Club Ayüwn',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF225A50)),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
+    return AppearanceScope(
+      controller: _appearance,
+      child: ListenableBuilder(
+        listenable: _appearance,
+        builder: (context, _) => MaterialApp(
+          title: 'Club Ayüwn',
+          debugShowCheckedModeBanner: false,
+          theme: clubTheme(Brightness.light),
+          darkTheme: clubTheme(Brightness.dark),
+          themeMode: _appearance.mode,
+          home: const LoginPage(),
         ),
       ),
-      home: const LoginPage(),
     );
   }
 }
@@ -321,6 +336,12 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       backgroundColor: colors.surfaceContainerLow,
+      appBar: isDesktopAppearance
+          ? AppBar(
+              backgroundColor: colors.surfaceContainerLow,
+              actions: const [DesktopThemeToggle(), SizedBox(width: 12)],
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
