@@ -26,6 +26,7 @@ from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_recheck_job import FlowRecheckJobView
 from club.charge_cancellations import ChargeCancellationView
+from club.charge_corrections import ChargeCorrectionView
 from club.flow_views import FlowConnectionCheckView, FlowProductionConnectionCheckView
 from club.bank_transfer_views import BankTransferCreateView, BankTransferDetailView
 from club.payment_history_views import PaymentHistoryListView, PaymentHistoryDetailView
@@ -63,6 +64,7 @@ urlpatterns = [
     path('api/auth/recover/',PasswordRecoveryView.as_view(),name='api-password-recovery'),
     path('api/accounts/<int:user_id>/recovery/',RecoveryIssueView.as_view(),name='api-recovery-issue'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/anular/', ChargeCancellationView.as_view(), name='api-charge-cancel'),
+    path('api/cobros/<str:kind>/<uuid:charge_id>/corregir/', ChargeCorrectionView.as_view(), name='api-charge-correct'),
     path('api/jobs/flow-reconsulta/',FlowRecheckJobView.as_view(),name='api-flow-recheck-job'),
     path('api/pagos/historial/',PaymentHistoryListView.as_view(),name='api-payment-history'),
     path('api/pagos/historial/<str:source>/<uuid:payment_id>/',PaymentHistoryDetailView.as_view(),name='api-payment-history-detail'),

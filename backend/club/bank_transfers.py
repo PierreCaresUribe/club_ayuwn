@@ -72,6 +72,8 @@ def confirm_transfer(user, kind, charge_id, data):
     charge = get_object_or_404(source_model(kind).objects.select_for_update(), pk=charge_id)
     target = {kind+'_charge':charge}
     if cancelled(charge): raise SessionConflict('Este cobro está anulado y no admite pagos.')
+    from .charge_corrections import guard_correction_lineage
+    guard_correction_lineage(charge)
     if data['amount'] != charge.amount or charge.amount <= 0:
         raise ValidationError('La transferencia debe cubrir exactamente el importe pendiente del concepto.')
     month = charge.month if kind == 'monthly' else charge.collection_month

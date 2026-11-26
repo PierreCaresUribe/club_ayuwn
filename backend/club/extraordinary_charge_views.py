@@ -47,7 +47,7 @@ class ExtraordinaryChargeListView(MonthlyChargeListView):
         query=ChargeQuery(data=request.query_params);query.is_valid(raise_exception=True)
         data=query.validated_data;students=financial_students(request.user)
         if 'student_id' in data:students=students.filter(pk=get_object_or_404(students,pk=data['student_id']).pk)
-        rows=ExtraordinaryCharge.objects.filter(student_id__in=students.values('pk'),student__display_name__icontains=data['search']).select_related('student','cancellation').order_by('-collection_month','student__display_name','-issued_at','pk')
+        rows=ExtraordinaryCharge.objects.filter(student_id__in=students.values('pk'),student__display_name__icontains=data['search']).select_related('student','cancellation','replacement').order_by('-collection_month','student__display_name','-issued_at','pk')
         rows=rows.annotate(payment_recorded=Exists(PaymentCredit.objects.filter(extraordinary_charge_id=OuterRef('pk'))),
             recorded_transfer_id=Subquery(PaymentCredit.objects.filter(extraordinary_charge_id=OuterRef('pk')).values('transfer_id')[:1]))
         if 'month' in data:rows=rows.filter(collection_month=data['month'])

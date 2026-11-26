@@ -21,12 +21,13 @@ def production_charge_ids():
         raise FlowError('production_not_configured') from None
 
 
-def creation_environment(kind, charge_id):
+def creation_environment(kind, charge_id, *, correction_root_id=None):
     targets = production_charge_ids()
     if kind != 'extraordinary' or not targets:
         return 'sandbox'
     try:
-        selected = UUID(str(charge_id)) in targets
+        selected = UUID(str(charge_id)) in targets or (
+            correction_root_id is not None and UUID(str(correction_root_id)) in targets)
     except (ValueError, TypeError, AttributeError):
         raise FlowError('production_not_configured') from None
     return 'production' if selected else 'sandbox'
@@ -46,9 +47,9 @@ def production_merchant(amount):
     return name.strip()
 
 
-def checkout_policy(kind, charge_id, amount):
+def checkout_policy(kind, charge_id, amount, *, correction_root_id=None):
     try:
-        environment = creation_environment(kind, charge_id)
+        environment = creation_environment(kind, charge_id, correction_root_id=correction_root_id)
     except FlowError:
         return {'flow_environment':'sandbox','flow_merchant_name':'Flow Sandbox','flow_creation_enabled':False}
     enabled = settings.FLOW_ENABLED and settings.FLOW_ENVIRONMENT == 'sandbox'

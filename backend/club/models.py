@@ -625,10 +625,14 @@ class MonthlyCharge(models.Model):
     issued_at = models.DateTimeField(auto_now_add=True)
     request_id = models.UUIDField()
     payload_digest = models.CharField(max_length=64)
+    correction_of = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replacement')
+    correction_reason = models.CharField(max_length=300, blank=True, default='', db_default='')
+    correction_root = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='correction_versions')
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['student','month'], name='club_charge_student_month'),
+            models.UniqueConstraint(fields=['student','month'], condition=models.Q(correction_of__isnull=True), name='club_charge_student_month'),
+            models.CheckConstraint(condition=(models.Q(correction_of__isnull=True, correction_reason='') | (models.Q(correction_of__isnull=False) & ~models.Q(correction_reason=''))), name='club_monthly_correction_reason'),
             models.UniqueConstraint(fields=['issued_by','request_id'], name='club_charge_issue_request'),
             models.CheckConstraint(condition=models.Q(month__day=1), name='club_charge_month_start'),
             models.CheckConstraint(condition=models.Q(amount__gte=0, amount__lte=models.F('base_amount'), base_amount__lte=2147483647), name='club_charge_amount'),
@@ -664,12 +668,16 @@ class ExtraordinaryCharge(models.Model):
     issued_at = models.DateTimeField(auto_now_add=True)
     request_id = models.UUIDField()
     payload_digest = models.CharField(max_length=64)
+    correction_of = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replacement')
+    correction_reason = models.CharField(max_length=300, blank=True, default='', db_default='')
+    correction_root = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='correction_versions')
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['issued_by','request_id'], name='club_extra_charge_request'),
-            models.UniqueConstraint(fields=['student','period','concept_key'], name='club_extra_charge_concept_period'),
-            models.UniqueConstraint(fields=['student','period'], condition=models.Q(purpose='entry'), name='club_extra_charge_one_entry'),
+            models.UniqueConstraint(fields=['student','period','concept_key'], condition=models.Q(correction_of__isnull=True), name='club_extra_charge_concept_period'),
+            models.UniqueConstraint(fields=['student','period'], condition=models.Q(purpose='entry', correction_of__isnull=True), name='club_extra_charge_one_entry'),
+            models.CheckConstraint(condition=(models.Q(correction_of__isnull=True, correction_reason='') | (models.Q(correction_of__isnull=False) & ~models.Q(correction_reason=''))), name='club_extra_correction_reason'),
             models.CheckConstraint(condition=models.Q(amount__gt=0,amount__lte=2147483647), name='club_extra_charge_amount'),
             models.CheckConstraint(condition=models.Q(period__day=1, collection_month__day=1, due_date__gte=models.F('collection_month')), name='club_extra_charge_dates'),
             models.CheckConstraint(condition=models.Q(timing__in=['immediate','next_month']), name='club_extra_charge_timing'),

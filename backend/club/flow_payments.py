@@ -99,7 +99,9 @@ def reserve(user, kind, charge_id, data, merchant_digest, *, environment='sandbo
         raise NotFound('Cobro no disponible.')
     from .charge_cancellations import cancelled
     if cancelled(charge): raise SessionConflict('Este cobro está anulado y no admite pagos.')
-    if environment != creation_environment(kind, charge.pk):
+    from .charge_corrections import guard_correction_lineage
+    guard_correction_lineage(charge)
+    if environment != creation_environment(kind, charge.pk, correction_root_id=charge.correction_root_id):
         raise FlowError('invalid_environment')
     merchant_name = production_merchant(charge.amount) if environment=='production' else ''
     digest = command_digest({'kind':kind,'charge_id':str(charge.pk),**data})
@@ -216,7 +218,8 @@ def create_order(user, kind, charge_id, data):
         raise PermissionDenied('Solo un apoderado autorizado puede iniciar un pago.')
     if not settings.FLOW_ENABLED:
         raise FlowError('disabled')
-    environment = creation_environment(kind,charge_id)
+    charge = get_object_or_404(source_model(kind).objects.only('correction_root_id'), pk=charge_id)
+    environment = creation_environment(kind,charge_id,correction_root_id=charge.correction_root_id)
     if (environment == 'production') != (data.get('confirm_real_payment') is True):
         raise ValidationError({'detail':'Confirma expresamente el entorno y el importe del pago antes de continuar.'})
     client = client_for_environment(environment)

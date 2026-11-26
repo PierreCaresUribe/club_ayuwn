@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'charge_correction.dart';
+
 import 'request_id.dart';
 
 typedef CancellationCall = Future<Map<String, dynamic>> Function(
@@ -56,6 +58,19 @@ class _ChargeCancellationControlState extends State<ChargeCancellationControl> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ChargeCorrectionControl(
+            key: ValueKey('correction-${widget.charge['id']}'),
+            charge: widget.charge,
+            enabled: widget.enabled,
+            onChanged: widget.onChanged,
+            call: (method, path, [body]) async {
+              try {
+                return await widget.call(method, path, body);
+              } on CancellationFailure catch (error) {
+                throw CorrectionFailure(error.status);
+              }
+            },
+          ),
           if (receipt is Map) ...[
             Text('Anulada: ${receipt['at']} · Administración'),
             const SizedBox(height: 6),

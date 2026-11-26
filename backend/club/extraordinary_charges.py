@@ -63,6 +63,7 @@ def entry_suggestion(user, student_id, period):
 
 
 def extraordinary_data(row, user, *, today=None):
+    from .charge_corrections import correction_data
     from .charge_cancellations import cancellation_data
     from .flow_payments import credit_exists, credit_transfer_id, credit_production
     today = today or timezone.localdate(timezone=club_timezone())
@@ -79,6 +80,8 @@ def extraordinary_data(row, user, *, today=None):
         'status_name':{'cancelled':'Anulada','paid':'Pagado · transferencia de prueba' if transferred else 'Pagado · Flow real' if real else 'Pagado en pruebas','scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state],
         'cancellation':cancellation if user.role=='super_admin' else None,
         'can_cancel':user.role=='super_admin' and not paid and not cancellation,
+        'can_correct':user.role=='super_admin' and not paid and not cancellation,
+        'correction':correction_data(row, administrative=user.role=='super_admin'),
         'payment_method':'bank_transfer' if transferred else 'flow_production' if real else 'flow_sandbox' if paid else None,
         'transfer_id':str(transfer_id) if transferred and user.role=='super_admin' else None,
         'reason':row.reason if user.role=='super_admin' else None,

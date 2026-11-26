@@ -87,11 +87,8 @@ def finish(user, kind, identifier, data, digest, proofs):
     return receipt, False
 
 
-def cancel_charge(user, kind, identifier, data):
+def verify_closed_orders(orders):
     from .flow_payments import verify_order, EMAIL_REJECTION
-    digest = command_digest({'kind':kind,'charge_id':str(identifier),**data})
-    receipt, orders = prepare(user, kind, identifier, data, digest)
-    if receipt: return receipt, True
     proofs = {}
     # No financial transaction spans provider HTTP; every final state is revalidated.
     for order in orders:
@@ -103,6 +100,14 @@ def cancel_charge(user, kind, identifier, data):
         if not verified or updated.state not in ('rejected','cancelled') or not acceptable:
             raise SessionConflict('Flow no confirmó un cierre sin pago. El cobro se conserva para revisión.')
         proofs[order.pk] = latest.pk
+    return proofs
+
+
+def cancel_charge(user, kind, identifier, data):
+    digest = command_digest({'kind':kind,'charge_id':str(identifier),**data})
+    receipt, orders = prepare(user, kind, identifier, data, digest)
+    if receipt: return receipt, True
+    proofs = verify_closed_orders(orders)
     return finish(user, kind, identifier, data, digest, proofs)
 
 

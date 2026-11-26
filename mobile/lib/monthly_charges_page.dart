@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'charge_status_badge.dart';
 import 'charge_cancellation.dart';
+import 'charge_correction.dart';
 import 'bank_transfer_dialog.dart';
 import 'payment_history_page.dart';
 import 'flow_review_page.dart';
@@ -495,6 +496,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
             row: row,
             cancellationAction: _canIssue
                 ? ChargeCancellationControl(
+                    key: ValueKey('charge-actions-${row['id']}'),
                     charge: row,
                     enabled: !_busy,
                     onChanged: () => _load(_page),
@@ -583,7 +585,9 @@ class _ChargeCard extends StatelessWidget {
           const SizedBox(height: 8),
           ChargeStatusBadge(status: row['status'], label: row['status_name']),
           const SizedBox(height: 12),
-          if (row['kind'] != 'extraordinary' &&
+          if (row['calculation_kind'] == 'corrected')
+            const Text('Monto corregido por Administración')
+          else if (row['kind'] != 'extraordinary' &&
               (row['calculation_kind'] == 'legacy_prorated' ||
                   row['covered_days'] != row['days_in_month']))
             Text(
@@ -596,6 +600,7 @@ class _ChargeCard extends StatelessWidget {
             const Text('Incluye cinco días desde la emisión tardía.'),
           const SizedBox(height: 10),
           Text('Emitida: ${row['issued_at_display']} · Administración'),
+          ChargeCorrectionNote(charge: row),
           if (cancellationAction != null) cancellationAction!,
           if (row['status'] == 'cancelled')
             const Padding(

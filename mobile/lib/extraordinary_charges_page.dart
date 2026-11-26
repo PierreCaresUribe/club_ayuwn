@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'charge_status_badge.dart';
 import 'charge_cancellation.dart';
+import 'charge_correction.dart';
 import 'bank_transfer_dialog.dart';
 import 'request_id.dart';
 import 'tariffs_page.dart'
@@ -356,6 +357,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
                   ),
                   if (_canCreate)
                     ChargeCancellationControl(
+                      key: ValueKey('charge-actions-${row['id']}'),
                       charge: row,
                       enabled: !_busy,
                       onChanged: () => _load(_page),
@@ -367,6 +369,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
                         }
                       },
                     ),
+                  ChargeCorrectionNote(charge: row),
                   if (row['status'] == 'cancelled')
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
