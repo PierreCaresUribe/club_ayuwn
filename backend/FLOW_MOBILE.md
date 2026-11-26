@@ -1,5 +1,10 @@
 # HU09 — Pago de prueba desde Flutter
 
+La preparación posterior para un pago real acotado, todavía desactivado, se
+documenta en [FLOW_PRODUCTION_DEMO.md](FLOW_PRODUCTION_DEMO.md). Exige una versión
+actualizada de Flutter y confirmación expresa de dinero real; no cambia los
+pagos Sandbox ya verificados en este documento.
+
 Interfaz preparada sobre las órdenes de `FLOW_PAYMENTS.md`. Pierre confirmó las
 20 pruebas nativas nuevas de Flow tras corregir la simulación del ciclo de vida;
 las 19 de mensualidades/cierre de sesión pasaron en la ejecución anterior.

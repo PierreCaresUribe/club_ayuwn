@@ -709,7 +709,7 @@ class ChargeCancellation(models.Model):
 
 
 class FlowOrder(models.Model):
-    """Durable intent recorded before contacting the sandbox provider."""
+    """Durable intent; its stored environment selects all subsequent verification."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     monthly_charge = models.ForeignKey(MonthlyCharge, null=True, on_delete=models.PROTECT)
     extraordinary_charge = models.ForeignKey(ExtraordinaryCharge, null=True, on_delete=models.PROTECT)
@@ -718,14 +718,15 @@ class FlowOrder(models.Model):
     payload_digest = models.CharField(max_length=64)
     amount = models.PositiveIntegerField()
     currency = models.CharField(max_length=3, default='CLP')
-    environment = models.CharField(max_length=7, default='sandbox')
+    environment = models.CharField(max_length=10, default='sandbox')
+    merchant_name = models.CharField(max_length=150, blank=True, default='')
     merchant_digest = models.CharField(max_length=64)
     payer_email = models.EmailField(max_length=254)
     callback_digest = models.CharField(max_length=64)
     state = models.CharField(max_length=10, default='creating')
     active = models.BooleanField(default=True)
-    flow_id = models.PositiveBigIntegerField(null=True, unique=True)
-    token = models.CharField(max_length=512, null=True, unique=True)
+    flow_id = models.PositiveBigIntegerField(null=True)
+    token = models.CharField(max_length=512, null=True)
     checkout_url = models.URLField(max_length=2048, blank=True)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -735,7 +736,10 @@ class FlowOrder(models.Model):
         constraints = [
             models.CheckConstraint(condition=(models.Q(monthly_charge__isnull=False,extraordinary_charge__isnull=True) |
                 models.Q(monthly_charge__isnull=True,extraordinary_charge__isnull=False)), name='club_flow_one_charge'),
-            models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647,currency='CLP',environment='sandbox'), name='club_flow_amount_env'),
+            models.CheckConstraint(condition=(models.Q(amount__gte=1,amount__lte=2147483647,currency='CLP') &
+                (models.Q(environment='sandbox') | models.Q(environment='production',monthly_charge__isnull=True,amount__gte=351,amount__lte=1000) & ~models.Q(merchant_name=''))),name='club_flow_amount_env'),
+            models.UniqueConstraint(fields=['environment','flow_id'],name='club_flow_provider_id'),
+            models.UniqueConstraint(fields=['environment','token'],name='club_flow_provider_token'),
             models.CheckConstraint(condition=models.Q(state__in=['creating','unknown','pending','review','paid','excess','rejected','cancelled']),name='club_flow_state'),
             models.UniqueConstraint(fields=['requested_by','request_id'],name='club_flow_request'),
             models.UniqueConstraint(fields=['monthly_charge'],condition=models.Q(active=True),name='club_flow_active_monthly'),

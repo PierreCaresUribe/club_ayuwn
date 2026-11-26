@@ -625,7 +625,11 @@ class _ChargeCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onPay,
                 icon: const Icon(Icons.open_in_browser),
-                label: const Text('Pagar en Flow · prueba'),
+                label: Text(
+                  row['flow_environment'] == 'production'
+                      ? 'Pagar en Flow · dinero real'
+                      : 'Pagar en Flow · prueba',
+                ),
               ),
             ),
           if (onPay == null &&
@@ -635,7 +639,7 @@ class _ChargeCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                guardianView ? 'El pago de prueba aún no está habilitado.' : 'El pago en Flow se inicia desde la cuenta del apoderado autorizado.',
+                guardianView ? 'El pago en Flow aún no está habilitado.' : 'El pago en Flow se inicia desde la cuenta del apoderado autorizado.',
               ),
             ),
         ],

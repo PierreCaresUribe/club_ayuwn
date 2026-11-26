@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.utils.urls import replace_query_param
 from config.time_display import club_timezone,format_club_datetime,time_context
 from .monthly_charges import financial_students
+from .flow_environment import checkout_policy
 
 
 def statement_now():return timezone.now()
@@ -32,14 +33,16 @@ def guardian_statement(request,filters):
         c.snapshot->>'source' AS source,COALESCE((c.snapshot->>'late_issue')::boolean,false) AS late_issue,
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.monthly_charge_id=c.id) AS paid,
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.monthly_charge_id=c.id AND p.transfer_id IS NOT NULL) AS transferred,
-        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.monthly_charge_id=c.id) AS cancelled
+        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.monthly_charge_id=c.id) AS cancelled,
+        EXISTS(SELECT 1 FROM club_paymentcredit p JOIN club_floworder o ON o.id=p.order_id WHERE p.monthly_charge_id=c.id AND o.environment='production') AS real
       FROM club_monthlycharge c JOIN visible_students s ON s.id=c.student_id
       UNION ALL
       SELECT c.id::text,'extraordinary',s.id,s.display_name,c.period,c.collection_month,c.amount,
         NULL::integer,NULL::integer,NULL::integer,c.due_date,c.issued_at,c.concept,NULL::text,false,
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.extraordinary_charge_id=c.id),
         EXISTS(SELECT 1 FROM club_paymentcredit p WHERE p.extraordinary_charge_id=c.id AND p.transfer_id IS NOT NULL),
-        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.extraordinary_charge_id=c.id)
+        EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.extraordinary_charge_id=c.id),
+        EXISTS(SELECT 1 FROM club_paymentcredit p JOIN club_floworder o ON o.id=p.order_id WHERE p.extraordinary_charge_id=c.id AND o.environment='production')
       FROM club_extraordinarycharge c JOIN visible_students s ON s.id=c.student_id
     ), filtered AS (
       SELECT * FROM concepts WHERE student_name ILIKE %s
@@ -67,18 +70,20 @@ def guardian_statement(request,filters):
     results=[]
     for row in rows:
         state='cancelled' if row['cancelled'] else 'paid' if row['paid'] else 'no_charge' if row['amount']==0 else 'scheduled' if row['collection_month']>current_month else 'overdue' if row['due_date']<today else 'pending'
-        label={'cancelled':'Anulada','paid':'Pagado · transferencia de prueba' if row['transferred'] else 'Pagado en pruebas','no_charge':'Beca completa' if row['base_amount']==0 else 'Sin cobro por redondeo',
+        label={'cancelled':'Anulada','paid':'Pagado · transferencia de prueba' if row['transferred'] else 'Pagado · Flow real' if row['real'] else 'Pagado en pruebas','no_charge':'Beca completa' if row['base_amount']==0 else 'Sin cobro por redondeo',
             'scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state]
+        policy=checkout_policy(row['kind'],row['id'],row['amount'])
         data={'id':row['id'],'kind':row['kind'],'student_id':row['student_id'],'student_name':row['student_name'],
             'month':row['collection_month'].strftime('%Y-%m'),'collection_month':row['collection_month'].strftime('%Y-%m'),
             'period':row['period'].strftime('%Y-%m'),'concept':row['concept'],'amount':row['amount'],
             'due_date':row['due_date'].isoformat(),'status':state,'status_name':label,
             'issued_at_display':format_club_datetime(row['issued_at']),'issuer_name':'Administración',
             'payable':not row['cancelled'] and not row['paid'] and row['amount']>0 and row['collection_month']<=current_month,
-            'can_pay_online':bool(settings.FLOW_ENABLED and settings.FLOW_ENVIRONMENT=='sandbox' and
+            **policy,
+            'can_pay_online':bool(policy['flow_creation_enabled'] and
                 not row['cancelled'] and not row['paid'] and row['amount']>0 and row['collection_month']<=current_month),
-            'payment_is_test':row['paid'],
-            'payment_method':'bank_transfer' if row['transferred'] else 'flow_sandbox' if row['paid'] else None}
+            'payment_is_test':row['paid'] and not row['real'],
+            'payment_method':'bank_transfer' if row['transferred'] else 'flow_production' if row['real'] else 'flow_sandbox' if row['paid'] else None}
         if row['kind']=='monthly':
             data.update(base_amount=row['base_amount'],covered_days=row['covered_days'],days_in_month=row['days_in_month'],
                 source=row['source'],late_issue=row['late_issue'],calculation_kind='legacy_prorated' if

@@ -109,9 +109,12 @@ class PaymentHistoryTests(TransferFixtures, TestCase):
         self.assertEqual(self.listing().data['count'],2)
         self.assertEqual(self.detail(source='flow',identifier=pending['id']).status_code,404)
 
-    def test_serializing_guardian_results_is_one_query_without_loading_provider_order(self):
+    def test_serializing_guardian_results_is_one_query_with_only_public_order_environment(self):
         rows=payment_rows(self.guardian)
-        self.assertNotIn('club_floworder',str(rows.query))
+        query=str(rows.query)
+        self.assertIn('"environment"',query)
+        for field in ('"token"','"checkout_url"','"payer_email"','"merchant_digest"','"callback_digest"'):
+            self.assertNotIn(field,query)
         with self.assertNumQueries(1):
             data=[payment_data(row,self.guardian) for row in rows]
         self.assertEqual(len(data),2)

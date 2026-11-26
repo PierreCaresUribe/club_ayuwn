@@ -26,7 +26,7 @@ from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_recheck_job import FlowRecheckJobView
 from club.charge_cancellations import ChargeCancellationView
-from club.flow_views import FlowConnectionCheckView
+from club.flow_views import FlowConnectionCheckView, FlowProductionConnectionCheckView
 from club.bank_transfer_views import BankTransferCreateView, BankTransferDetailView
 from club.payment_history_views import PaymentHistoryListView, PaymentHistoryDetailView
 from club.flow_order_views import (FlowOrderCreateView,FlowOrderDetailView,FlowOrderVerifyView,FlowOrderListView,FlowConfirmationView,flow_return)
@@ -75,6 +75,7 @@ urlpatterns = [
     path('api/pagos/flow/confirmacion/<uuid:order_id>/',FlowConfirmationView.as_view(),name='api-flow-confirmation'),
     path('pagos/flow/retorno/',flow_return,name='flow-return'),
     path('api/pagos/flow/comprobar/', FlowConnectionCheckView.as_view(), name='api-flow-connection-check'),
+    path('api/pagos/flow/produccion/comprobar/', FlowProductionConnectionCheckView.as_view(), name='api-flow-production-check'),
     path('api/jobs/mensualidades/', MonthlyJobView.as_view(), name='api-monthly-job'),
     path('api/alumnas/<int:student_id>/cobros-extraordinarios/sugerencia/',EntrySuggestionView.as_view(),name='api-entry-charge-suggestion'),
     path('api/cobros-extraordinarios/',ExtraordinaryChargeListView.as_view(),name='api-extraordinary-charges'),

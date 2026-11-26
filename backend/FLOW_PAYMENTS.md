@@ -1,5 +1,9 @@
 # HU09 — Órdenes y acreditación verificadas en Flow Sandbox
 
+Preparación posterior, aún desactivada y sin pago real verificado:
+[demostración acotada de producción](FLOW_PRODUCTION_DEMO.md). El historial y las
+claves de Sandbox se conservan separados de esa nueva capacidad.
+
 Estado: checkout completo **en Sandbox** verificado el 24/11/2026; un único
 abono de $11.000 CLP y actualización del saldo confirmados. Las pruebas nativas
 de la interfaz Flow están verificadas en `FLOW_MOBILE.md`. No se habilita dinero

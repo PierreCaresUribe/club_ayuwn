@@ -44,7 +44,16 @@ bool _valid(dynamic row) =>
     row['amount'] is int &&
     row['amount'] > 0 &&
     row['currency'] == 'CLP' &&
-    row['is_test'] == true &&
+    ((row['is_test'] == true &&
+            ((row['source'] == 'flow' &&
+                    (row['environment'] == null ||
+                        row['environment'] == 'sandbox')) ||
+                (row['source'] == 'transfer' &&
+                    (row['environment'] == null ||
+                        row['environment'] == 'manual')))) ||
+        (row['is_test'] == false &&
+            row['source'] == 'flow' &&
+            row['environment'] == 'production')) &&
     row['status'] == 'paid' &&
     row['status_name'] is String &&
     row['method_name'] is String &&
@@ -380,7 +389,11 @@ class _PaymentDetailPageState extends State<_PaymentDetailPage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (row != null) ...[
-            const Text('Registro de prueba de Club Ayüwn'),
+            Text(
+              _payment!['is_test'] == true
+                  ? 'Registro de prueba de Club Ayüwn'
+                  : 'Registro de pago real de Club Ayüwn',
+            ),
             const SizedBox(height: 16),
             Text(
               row['student_name'],

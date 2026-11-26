@@ -35,8 +35,13 @@ bool _valid(dynamic row) =>
     row['amount'] is int &&
     row['amount'] > 0 &&
     row['currency'] == 'CLP' &&
-    row['environment'] == 'sandbox' &&
-    row['is_test'] == true &&
+    ((row['environment'] == 'sandbox' && row['is_test'] == true) ||
+        (row['environment'] == 'production' &&
+            row['is_test'] == false &&
+            row['amount'] >= 351 &&
+            row['amount'] <= 1000 &&
+            row['merchant_name'] is String &&
+            row['merchant_name'].isNotEmpty)) &&
     _states.contains(row['state']) &&
     row['state_name'] is String &&
     row['checkout_url'] == null &&

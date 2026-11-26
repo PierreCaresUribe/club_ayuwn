@@ -48,6 +48,7 @@ def admin_review_data(order,user):
 class OrderInput(StrictInputSerializer):
     request_id = serializers.UUIDField()
     email = serializers.EmailField(max_length=254)
+    confirm_real_payment = serializers.BooleanField(required=False)
 
 
 class FlowOrderCreateView(NoticeBaseView):
@@ -60,7 +61,7 @@ class FlowOrderCreateView(NoticeBaseView):
         try:
             order,replayed=create_order(request.user,kind,charge_id,data.validated_data)
         except FlowError as error:
-            return Response({'detail':'Los pagos de prueba no están habilitados o requieren revisar la configuración.',
+            return Response({'detail':'Los pagos no están habilitados o requieren revisar la configuración.',
                              'code':error.code},status=503)
         return Response({'order':order_data(order,request.user),'replayed':replayed},
                         status=202 if order.state in ('creating','unknown','review') else 200 if replayed else 201)
@@ -137,8 +138,8 @@ class FlowConfirmationView(NoticeBaseView):
 def flow_return(request):
     response=HttpResponse('<!doctype html><html lang="es"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>Club Ayüwn · Pago de prueba</title><h1>Vuelve a Club Ayüwn</h1>'
-        '<p>La aplicación comprobará el resultado con Flow Sandbox. Esta página no confirma que el pago se haya realizado.</p>'
+        '<title>Club Ayüwn · Resultado del pago</title><h1>Vuelve a Club Ayüwn</h1>'
+        '<p>La aplicación comprobará el resultado directamente con Flow. Esta página no confirma que el pago se haya realizado.</p>'
         '</html>',content_type='text/html; charset=utf-8')
     response['Cache-Control']='no-store'
     response['Content-Security-Policy']="default-src 'none'; frame-ancestors 'none'; base-uri 'none'"

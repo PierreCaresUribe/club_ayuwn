@@ -14,10 +14,13 @@ enum FlowPaymentExit { refresh, expired }
 Future<bool> launchFlowBrowser(Uri uri) =>
     launchUrl(uri, mode: LaunchMode.externalApplication);
 
-Uri validateFlowCheckout(String value) {
+Uri validateFlowCheckout(String value, {String environment = 'sandbox'}) {
+  if (!{'sandbox', 'production'}.contains(environment))
+    throw const FormatException();
   final uri = Uri.parse(value);
   if (uri.scheme != 'https' ||
-      uri.host != 'sandbox.flow.cl' ||
+      uri.host !=
+          (environment == 'production' ? 'www.flow.cl' : 'sandbox.flow.cl') ||
       uri.userInfo.isNotEmpty ||
       uri.hasPort ||
       uri.hasFragment ||
@@ -179,8 +182,10 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
         order['amount'] <= 0 ||
         order['amount'] != widget.charge['amount'] ||
         order['currency'] != 'CLP' ||
-        order['environment'] != 'sandbox' ||
-        order['is_test'] != true ||
+        order['environment'] != _environment ||
+        order['is_test'] != !_real ||
+        (_real &&
+            (order['merchant_name'] != widget.charge['flow_merchant_name'])) ||
         !_states.contains(order['state']) ||
         order['state_name'] is! String ||
         order['expires_at_display'] is! String ||
@@ -189,7 +194,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
       throw const FormatException();
     }
     if (order['checkout_url'] != null)
-      validateFlowCheckout(order['checkout_url']);
+      validateFlowCheckout(order['checkout_url'], environment: _environment);
     if (!_active) return;
     setState(() {
       _order = Map<String, dynamic>.from(order);
@@ -209,10 +214,42 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     if (_active) _accept(data);
   }
 
+  bool get _real => widget.charge['flow_environment'] == 'production';
+  String get _environment => _real ? 'production' : 'sandbox';
+
   Future<void> _create() async {
     if (_body == null) {
       if (!_form.currentState!.validate()) return;
+      if (_real) {
+        final merchant = widget.charge['flow_merchant_name'];
+        if (merchant is! String ||
+            merchant.trim().isEmpty ||
+            widget.charge['amount'] < 351 ||
+            widget.charge['amount'] > 1000)
+          throw const FormatException();
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Continuar con un pago real'),
+            content: Text(
+              'Este cobro es de dinero real: \$${widget.charge['amount']} CLP. Comercio receptor: $merchant. Flow puede aplicar una comisión al receptor. El pago se completa en su página segura.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Continuar a Flow real'),
+              ),
+            ],
+          ),
+        );
+        if (!_active || accepted != true) return;
+      }
       _body = {'request_id': newRequestId(), 'email': _email.text.trim()};
+      if (_real) _body!['confirm_real_payment'] = true;
       _remember();
     }
     final data = await _request(
@@ -252,7 +289,10 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
         _order?['state'] != 'pending' ||
         _order?['checkout_url'] == null)
       return;
-    final uri = validateFlowCheckout(_order!['checkout_url']);
+    final uri = validateFlowCheckout(
+      _order!['checkout_url'],
+      environment: _environment,
+    );
     _waitingBrowser = true;
     try {
       final opened = await (widget.launcher ?? launchFlowBrowser)(uri);
@@ -337,16 +377,20 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     final state = _order?['state'];
     final blocked = _busy || _expired || _denied;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pago de prueba')),
+      appBar: AppBar(
+        title: Text(_real ? 'Pago real con Flow' : 'Pago de prueba'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           if (!_denied) ...[
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Flow Sandbox · Prueba sin dinero real. No ingreses datos de una tarjeta real.',
+                  _real
+                      ? 'Flow real · Este cobro mueve dinero real. Comercio receptor: ${widget.charge['flow_merchant_name']}.'
+                      : 'Flow Sandbox · Prueba sin dinero real. No ingreses datos de una tarjeta real.',
                 ),
               ),
             ),
@@ -390,7 +434,9 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
                       onPressed: blocked ? null : () => _run(_create),
                       child: Text(
                         _body == null
-                            ? 'Continuar con Flow'
+                            ? (_real
+                                  ? 'Continuar con Flow real'
+                                  : 'Continuar con Flow')
                             : 'Reintentar el mismo envío',
                       ),
                     ),
@@ -404,8 +450,10 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
               ),
               const SizedBox(height: 12),
               if (state == 'paid')
-                const Text(
-                  'El servidor confirmó este pago de prueba. El concepto ya no se suma al pendiente.',
+                Text(
+                  _real
+                      ? 'El servidor confirmó el pago real con Flow. El concepto ya no se suma al pendiente.'
+                      : 'El servidor confirmó este pago de prueba. El concepto ya no se suma al pendiente.',
                 ),
               if (state == 'excess')
                 const Text(

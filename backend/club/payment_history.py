@@ -1,5 +1,6 @@
 """Read-only payment history: current financial scope, minimal fields, no Flow calls."""
-from django.db.models import Q
+from django.db.models import Q, Subquery, OuterRef
+from .models import FlowOrder
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.shortcuts import get_object_or_404
 
@@ -21,7 +22,8 @@ def payment_rows(user, *, private=False):
         'transfer__id','transfer__received_on']
     if private and user.role==UserRole.SUPER_ADMIN:
         fields.append('transfer__reference')
-    # Do not join FlowOrder: tokens, checkout URLs and payer contact are irrelevant here.
+    # Select only the environment, never token, checkout URL or payer contact.
+    rows=rows.annotate(payment_environment=Subquery(FlowOrder.objects.filter(pk=OuterRef('order_id')).values('environment')[:1]))
     return rows.select_related('monthly_charge__student','extraordinary_charge__student','transfer').only(*fields)
 
 
@@ -29,18 +31,19 @@ def payment_data(row, user, *, detail=False):
     monthly=row.monthly_charge_id is not None
     charge=row.monthly_charge if monthly else row.extraordinary_charge
     transfer=row.transfer_id is not None
+    real=not transfer and row.payment_environment=='production'
     result={'id':str(row.transfer_id or row.order_id),'source':'transfer' if transfer else 'flow',
         'charge_id':str(charge.pk),'kind':'monthly' if monthly else 'extraordinary',
         'student_name':charge.student.display_name,'amount':row.amount,'currency':'CLP',
         'concept':'Mensualidad ordinaria' if monthly else charge.concept,
         'period':(charge.month if monthly else charge.period).strftime('%Y-%m'),
         'collection_month':(charge.month if monthly else charge.collection_month).strftime('%Y-%m'),
-        'method_name':'Transferencia de prueba' if transfer else 'Flow Sandbox',
+        'method_name':'Transferencia de prueba' if transfer else 'Flow real' if real else 'Flow Sandbox',
         'registered_at_display':format_club_datetime(row.created_at),
         'received_on':row.transfer.received_on.isoformat() if transfer else None,
-        'registered_by_name':'Administración' if transfer else 'Flow Sandbox',
-        'status':'paid','status_name':'Pagado · transferencia de prueba' if transfer else 'Pagado en pruebas',
-        'is_test':True}
+        'registered_by_name':'Administración' if transfer else 'Flow real' if real else 'Flow Sandbox',
+        'status':'paid','status_name':'Pagado · transferencia de prueba' if transfer else 'Pagado · Flow real' if real else 'Pagado en pruebas',
+        'is_test':not real,'environment':'manual' if transfer else 'production' if real else 'sandbox'}
     if detail and transfer and user.role==UserRole.SUPER_ADMIN:
         result['bank_reference']=row.transfer.reference
     return result

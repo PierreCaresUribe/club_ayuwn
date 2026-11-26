@@ -1,4 +1,4 @@
-"""Bounded, signed Flow Sandbox requests. Provider data never directly credits debt."""
+"""Bounded signed Flow requests to fixed hosts. Provider data never directly credits debt."""
 import hashlib
 import hmac
 import json
@@ -78,10 +78,14 @@ def reject_constant(value):
 
 
 class FlowSandboxClient:
+    environment = 'sandbox'
+    api_url = SANDBOX_API
+    checkout_host = 'sandbox.flow.cl'
+    subject = 'Club Ayuwn - pago de prueba'
     @sensitive_variables('self', 'api_key', 'secret_key')
     def __init__(self, *, api_key, secret_key, environment, opener=None):
-        if environment != 'sandbox':
-            raise FlowError('sandbox_required')
+        if environment != self.environment:
+            raise FlowError('sandbox_required' if self.environment == 'sandbox' else 'production_required')
         if any(not isinstance(key, str) or not 16 <= len(key) <= 512 or
                key != key.strip() or any(ord(c) < 33 or ord(c) > 126 for c in key)
                for key in (api_key, secret_key)) or api_key == secret_key:
@@ -104,7 +108,7 @@ class FlowSandboxClient:
             raise ValueError('A server calendar date is required')
         parameters = {'apiKey': self.api_key, 'date': day.isoformat(), 'start': '0', 'limit': '1'}
         parameters['s'] = sign_parameters(parameters, self.secret_key)
-        request = Request(SANDBOX_API + '/payment/getTransactions?' + urlencode(parameters),
+        request = Request(self.api_url + '/payment/getTransactions?' + urlencode(parameters),
                           method='GET', headers={'Accept': 'application/json'})
         try:
             with self.opener.open(request, timeout=15) as response:
@@ -129,14 +133,15 @@ class FlowSandboxClient:
         except (ValueError, RecursionError):
             raise FlowError('invalid_response') from None
         # Intentionally discard all provider transaction/payer data.
-        return {'connected': True, 'environment': 'sandbox', 'payment_creation_available': settings.FLOW_ENABLED}
+        return {'connected': True, 'environment': self.environment, 'payment_creation_available':
+                settings.FLOW_ENABLED and (self.environment == 'sandbox' or settings.FLOW_PRODUCTION_ENABLED)}
 
     @sensitive_variables('self','parameters','request','raw','payload','token')
     def _payment_request(self, endpoint, parameters, *, post=False):
         parameters = {**parameters, 'apiKey': self.api_key}
         parameters['s'] = sign_parameters(parameters, self.secret_key)
         encoded = urlencode(parameters)
-        url = SANDBOX_API + '/' + endpoint
+        url = self.api_url + '/' + endpoint
         headers = {'Accept':'application/json'}
         if post:
             headers['Content-Type'] = 'application/x-www-form-urlencoded'
@@ -163,10 +168,12 @@ class FlowSandboxClient:
     def create_payment(self, reference, amount, email, confirmation_url, return_url):
         if not settings.FLOW_ENABLED:
             raise FlowError('disabled')
+        if self.environment == 'production' and (not settings.FLOW_PRODUCTION_ENABLED or not 351 <= amount <= 1000):
+            raise FlowError('production_disabled')
         payload = self._payment_request('payment/create', {
-            'commerceOrder':reference,'subject':'Club Ayuwn - pago de prueba', 'currency':'CLP',
+            'commerceOrder':reference,'subject':self.subject, 'currency':'CLP',
             'amount':str(amount),'email':email,'urlConfirmation':confirmation_url,'urlReturn':return_url,
-            'timeout':'1800','paymentMethod':'9',
+            'timeout':'1800','paymentMethod':'1' if self.environment == 'production' else '9',
         },post=True)
         token = payload.get('token')
         url = payload.get('url')
@@ -178,7 +185,7 @@ class FlowSandboxClient:
             target = urlsplit(url)
         except ValueError:
             raise FlowError('invalid_response') from None
-        if (target.scheme!='https' or target.netloc!='sandbox.flow.cl' or target.query or target.fragment or
+        if (target.scheme!='https' or target.netloc!=self.checkout_host or target.query or target.fragment or
                 target.username or target.password):
             raise FlowError('invalid_response')
         return {'flow_id':flow_id,'token':token,'checkout_url':url+'?'+urlencode({'token':token})}
@@ -198,3 +205,25 @@ class FlowSandboxClient:
             raise FlowError('invalid_response') from None
         return {'flow_id':payload['flowOrder'],'reference':payload['commerceOrder'],
                 'amount':int(amount),'status':payload['status']}
+
+
+class FlowProductionClient(FlowSandboxClient):
+    environment = 'production'
+    api_url = 'https://www.flow.cl/api'
+    checkout_host = 'www.flow.cl'
+    subject = 'Club Ayuwn - demostracion real autorizada'
+
+    @classmethod
+    def from_settings(cls):
+        key, secret = settings.FLOW_PRODUCTION_API_KEY, settings.FLOW_PRODUCTION_SECRET_KEY
+        if key == settings.FLOW_API_KEY or secret == settings.FLOW_SECRET_KEY:
+            raise FlowError('independent_key_required')
+        return cls(api_key=key, secret_key=secret, environment='production')
+
+
+def client_for_environment(environment):
+    if environment == 'sandbox':
+        return FlowSandboxClient.from_settings()
+    if environment == 'production':
+        return FlowProductionClient.from_settings()
+    raise FlowError('invalid_environment')

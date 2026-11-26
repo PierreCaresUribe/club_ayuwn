@@ -204,11 +204,19 @@ MONTHLY_JOB_START_MONTH = os.environ.get('MONTHLY_JOB_START_MONTH', '')
 MONTHLY_JOB_DUE_DAY = os.environ.get('MONTHLY_JOB_DUE_DAY', '5')
 FLOW_RECHECK_JOB_ENABLED = os.environ.get('FLOW_RECHECK_JOB_ENABLED', 'false').lower() == 'true'
 
-# This increment only checks the sandbox connection; it cannot create payments.
+# Sandbox remains the default; live demonstration uses separate, disabled settings below.
 FLOW_API_KEY = os.environ.get('FLOW_API_KEY', '')
 FLOW_SECRET_KEY = os.environ.get('FLOW_SECRET_KEY', '')
 FLOW_ENVIRONMENT = os.environ.get('FLOW_ENVIRONMENT', 'sandbox')
 FLOW_ENABLED = os.environ.get('FLOW_ENABLED', 'false').lower() == 'true'
+
+# Independent live credentials and one bounded, explicitly selected demo charge.
+FLOW_PRODUCTION_API_KEY = os.environ.get('FLOW_PRODUCTION_API_KEY', '')
+FLOW_PRODUCTION_SECRET_KEY = os.environ.get('FLOW_PRODUCTION_SECRET_KEY', '')
+FLOW_PRODUCTION_ENABLED = os.environ.get('FLOW_PRODUCTION_ENABLED', 'false').lower() == 'true'
+FLOW_PRODUCTION_CHARGE_ID = os.environ.get('FLOW_PRODUCTION_CHARGE_ID', '')
+FLOW_PRODUCTION_DEMO_AMOUNT = os.environ.get('FLOW_PRODUCTION_DEMO_AMOUNT', '351')
+FLOW_PRODUCTION_MERCHANT_NAME = os.environ.get('FLOW_PRODUCTION_MERCHANT_NAME', '')
 
 # Server-only Firebase sender; never copy its credential into Flutter or Git.
 # Not loaded at startup: missing Firebase must not prevent login or notice storage.
