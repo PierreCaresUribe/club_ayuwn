@@ -4,7 +4,8 @@ import jwt
 from django.conf import settings
 from django.utils import timezone
 
-ACCESS_TOKEN_LIFETIME = timedelta(minutes=5)
+# Absolute lifetime from login; activity does not silently extend the session.
+ACCESS_TOKEN_LIFETIME = timedelta(minutes=30)
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = "club-ayuwn"
 JWT_AUDIENCE = "club-ayuwn-api"

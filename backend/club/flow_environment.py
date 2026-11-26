@@ -1,18 +1,35 @@
-"""Server-selected environment; production is one explicitly named demo charge."""
+"""Server-selected environment; only explicitly selected demo charges are live."""
 from uuid import UUID
 from django.conf import settings
 from .flow_client import FlowError
 
 
-def creation_environment(kind, charge_id):
-    configured = settings.FLOW_PRODUCTION_CHARGE_ID
-    if not configured:
-        return 'sandbox'
+MAX_PRODUCTION_DEMO_CHARGES = 10
+
+
+def production_charge_ids():
+    """Keep the legacy single ID and accept up to ten distinct configured IDs."""
     try:
-        target = UUID(str(configured))
+        single = settings.FLOW_PRODUCTION_CHARGE_ID.strip()
+        multiple = settings.FLOW_PRODUCTION_CHARGE_IDS.strip()
+        values = ([single] if single else []) + (multiple.split(',') if multiple else [])
+        targets = {UUID(value.strip()) for value in values}
+        if len(targets) > MAX_PRODUCTION_DEMO_CHARGES:
+            raise ValueError('Too many demonstration charges')
+        return targets
     except (ValueError, TypeError, AttributeError):
         raise FlowError('production_not_configured') from None
-    return 'production' if kind == 'extraordinary' and str(charge_id) == str(target) else 'sandbox'
+
+
+def creation_environment(kind, charge_id):
+    targets = production_charge_ids()
+    if kind != 'extraordinary' or not targets:
+        return 'sandbox'
+    try:
+        selected = UUID(str(charge_id)) in targets
+    except (ValueError, TypeError, AttributeError):
+        raise FlowError('production_not_configured') from None
+    return 'production' if selected else 'sandbox'
 
 
 def production_merchant(amount):

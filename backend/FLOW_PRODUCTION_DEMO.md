@@ -12,8 +12,10 @@ Las variables existentes `FLOW_API_KEY`, `FLOW_SECRET_KEY` y
 `FLOW_ENVIRONMENT=sandbox` permanecen para Sandbox. Sus órdenes conservan ese
 entorno y se siguen consultando con sus propias credenciales.
 
-La demostración real admite exclusivamente el UUID de **un cobro extraordinario**
-configurado por el servidor y su importe exacto. El valor inicial es $351 CLP,
+La demostración real admite exclusivamente una lista de hasta **10 cobros
+extraordinarios** configurados por UUID en el servidor y su importe exacto.
+Cada demostración requiere un cobro independiente: un concepto pagado no vuelve
+a cobrarse, y reconsultar el mismo intento no crea otro pago. El valor inicial es $351 CLP,
 según el mínimo entero derivado de la ayuda de Flow: importe mayor a $350.
 El medio disponible y la comisión dependen de la cuenta real; la demostración
 solicita el medio de tarjetas `paymentMethod=1`. La frontera técnica de esta
@@ -26,11 +28,20 @@ Variables nuevas de Render:
 | `FLOW_PRODUCTION_API_KEY` | API Key de la cuenta real. Privada. |
 | `FLOW_PRODUCTION_SECRET_KEY` | Secret Key real, independiente de Sandbox y de las claves Django/JWT. Privada. |
 | `FLOW_PRODUCTION_ENABLED` | `false` inicialmente. Permite detener nuevas órdenes y ocultar el checkout local. |
-| `FLOW_PRODUCTION_CHARGE_ID` | UUID exacto del extraordinario nuevo autorizado. |
+| `FLOW_PRODUCTION_CHARGE_ID` | UUID del primer extraordinario autorizado; compatible con la configuración anterior. |
+| `FLOW_PRODUCTION_CHARGE_IDS` | UUID de otros extraordinarios autorizados, separados por comas. Máximo 10 distintos contando el anterior. |
 | `FLOW_PRODUCTION_DEMO_AMOUNT` | `351`; debe coincidir con el cobro, sin recalcularlo ni modificarlo. |
 | `FLOW_PRODUCTION_MERCHANT_NAME` | Nombre público del titular/comercio receptor confirmado en Flow. |
 
 Las claves se introducen en Render, nunca en el chat, Flutter, Git ni el portal.
+Para preparar varias demostraciones, Administración registra previamente varios
+extraordinarios de $351 con conceptos distintos (por ejemplo «Demostración real
+1» y «Demostración real 2»), y agrega sus UUID a la lista. Cada pago completado
+mueve otros $351 reales y está sujeto a las condiciones y comisiones de Flow.
+Tener el mismo importe no incorpora un cobro automáticamente a producción.
+Una lista inválida o con más de 10 UUID distintos bloquea la creación; no se
+recorta silenciosamente. Conservar los UUID anteriores evita cambiar su
+clasificación. Pausar se hace con `FLOW_PRODUCTION_ENABLED=false`.
 El nombre mostrado se declara administrativamente; no sustituye la comprobación
 de titularidad y habilitación en Flow. Una consulta técnica de API no acredita
 por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
@@ -77,8 +88,8 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
    `POST /api/pagos/flow/produccion/comprobar/`, cuerpo `{}`. Esta comprobación
    únicamente consulta `payment/getTransactions`; descarta los datos y no crea
    órdenes ni pagos. El endpoint rechaza a docentes/apoderados y parámetros extra.
-6. Verificar la versión actualizada de Flutter; habilitar únicamente el cobro
-   autorizado y realizar manualmente el pago en la página oficial de Flow.
+6. Verificar la versión actualizada de Flutter; habilitar únicamente los cobros
+   autorizados y realizar manualmente cada pago en la página oficial de Flow.
    El titular introduce sus datos y completa personalmente la autorización.
 7. Comprobar confirmación del servidor, historial, saldo y registro en Flow.
    Repetir la consulta debe conservar una sola acreditación.
@@ -86,7 +97,27 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
    de cada entorno para verificar operaciones pendientes; no sobrescribir las
    claves de Sandbox con las de producción.
 
+## Duración de la sesión
+
+Las sesiones nuevas de la API duran 30 minutos absolutos desde el login. La
+actividad no renueva ese plazo y los tokens anteriores conservan su vencimiento
+original. El JWT permanece solo en memoria. Logout, desactivación y recuperación
+siguen invalidando el acceso mediante la sesión de Django. No se incorpora un
+refresh token ni almacenamiento persistente de credenciales.
+
+Vencer o cerrar la sesión no cancela una orden abierta en Flow. La confirmación
+se verifica entre servidores usando las credenciales del entorno guardado en la
+orden, independientemente del login del apoderado. Tras volver a iniciar sesión,
+se consulta el mismo cobro/intento antes de considerar cualquier pago nuevo.
+
 ## Evidencia preparada
+
+La ampliación a varios cobros y sesiones de 30 minutos pasó 98 pruebas enfocadas
+de autenticación, recuperación y pagos en PostgreSQL temporal. Incluyen dos
+demostraciones con recibos independientes, bloqueo de repetición de un cobro
+pagado, límites de la lista y callback sin sesión después de pausar la creación.
+Todas las llamadas a Flow en esas pruebas fueron simuladas. No hay cambios de
+esquema ni es necesaria una nueva migración para esta ampliación.
 
 164 pruebas de backend aprobadas en PostgreSQL temporal separado de la aplicación,
 incluyendo transporte real simulado, alcance de un cobro, roles, confirmación

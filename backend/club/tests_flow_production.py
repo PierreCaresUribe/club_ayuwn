@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from config.time_display import club_timezone
 from .flow_client import FlowError, FlowProductionClient, FlowSandboxClient
-from .flow_environment import checkout_policy
+from .flow_environment import checkout_policy, creation_environment
 from .flow_payments import order_data
 from .models import ExtraordinaryCharge, FlowOrder, PaymentCredit
 from .payment_history import payment_rows, payment_data
@@ -79,6 +79,36 @@ class ProductionTransportTests(SimpleTestCase):
         self.assertEqual((result['environment'],result['payment_creation_available']),('production',False))
 
 
+@override_settings(FLOW_PRODUCTION_CHARGE_ID='', FLOW_PRODUCTION_CHARGE_IDS='')
+class ProductionSelectionTests(SimpleTestCase):
+    def test_csv_and_legacy_id_select_only_named_extraordinary_charges(self):
+        first, second, other = uuid4(), uuid4(), uuid4()
+        with override_settings(FLOW_PRODUCTION_CHARGE_ID=str(first),
+                               FLOW_PRODUCTION_CHARGE_IDS=f' {second}, {second} '):
+            for charge in (first, second):
+                self.assertEqual(creation_environment('extraordinary', charge), 'production')
+                self.assertEqual(creation_environment('monthly', charge), 'sandbox')
+            self.assertEqual(creation_environment('extraordinary', other), 'sandbox')
+
+    def test_empty_selection_keeps_sandbox(self):
+        self.assertEqual(creation_environment('extraordinary', uuid4()), 'sandbox')
+
+    def test_malformed_selection_fails_closed(self):
+        for value in ('not-a-uuid', str(uuid4()) + ',', ['invalid']):
+            with override_settings(FLOW_PRODUCTION_CHARGE_IDS=value):
+                with self.assertRaises(FlowError):
+                    creation_environment('extraordinary', uuid4())
+                self.assertFalse(checkout_policy('extraordinary', uuid4(), 351)['flow_creation_enabled'])
+
+    def test_ten_distinct_ids_allowed_and_eleventh_rejected(self):
+        ids = [str(uuid4()) for _ in range(11)]
+        with override_settings(FLOW_PRODUCTION_CHARGE_IDS=','.join(ids[:10])):
+            self.assertEqual(creation_environment('extraordinary', ids[9]), 'production')
+        with override_settings(FLOW_PRODUCTION_CHARGE_IDS=','.join(ids)):
+            with self.assertRaises(FlowError):
+                creation_environment('extraordinary', ids[0])
+
+
 class ProductionPaymentTests(PaymentFixtures,TestCase):
     def setUp(self):
         self.prepare_payments()
@@ -87,7 +117,7 @@ class ProductionPaymentTests(PaymentFixtures,TestCase):
             concept_key='demostracion real autorizada',purpose='other',period=today.replace(day=1),amount=351,
             reason='Prueba sintética sin dinero real',timing='immediate',collection_month=today.replace(day=1),
             due_date=today,issued_by=self.root,request_id=uuid4(),payload_digest='f'*64)
-        config=override_settings(**LIVE,FLOW_PRODUCTION_CHARGE_ID=str(self.extra.pk))
+        config=override_settings(**LIVE,FLOW_PRODUCTION_CHARGE_ID=str(self.extra.pk),FLOW_PRODUCTION_CHARGE_IDS='')
         config.enable();self.addCleanup(config.disable)
         self.live=LiveGateway()
         transport=patch('club.flow_payments.client_for_environment',side_effect=lambda env:self.live if env=='production' else self.gateway)
@@ -186,3 +216,51 @@ class ProductionPaymentTests(PaymentFixtures,TestCase):
         self.assertFalse(result.data['verification_confirmed'])
         self.assertEqual(result.data['order']['state'],'review')
         self.assertFalse(PaymentCredit.objects.exists())
+
+    def test_separate_allowlisted_demos_each_have_one_payment_and_receipt(self):
+        other = ExtraordinaryCharge.objects.get(pk=self.extra.pk)
+        other.pk = uuid4(); other.request_id = uuid4()
+        other.concept = 'Segunda demostración'; other.concept_key = 'segunda demostracion'
+        other.save(force_insert=True)
+        with override_settings(FLOW_PRODUCTION_CHARGE_IDS=str(other.pk)):
+            first = self.real_create()
+            second = self.create(kind='extraordinary', charge_id=other.pk, confirm_real_payment=True)
+            self.assertEqual((first.status_code, second.status_code), (201, 201))
+            self.assertNotEqual(first.data['order']['id'], second.data['order']['id'])
+            self.live.status = 2
+            for order in FlowOrder.objects.order_by('id'):
+                self.assertTrue(self.verify(order).data['verification_confirmed'])
+                self.assertTrue(self.verify(order).data['verification_confirmed'])
+            self.assertEqual(PaymentCredit.objects.count(), 2)
+            self.assertEqual(PaymentCredit.objects.values('extraordinary_charge_id').distinct().count(), 2)
+            self.assertEqual(self.real_create().status_code, 409)
+            self.assertEqual(self.create(kind='extraordinary', charge_id=other.pk, confirm_real_payment=True).status_code, 409)
+        self.assertEqual(len(self.live.calls), 2)
+
+    def test_matching_amount_alone_does_not_authorize_a_new_demo(self):
+        with override_settings(FLOW_PRODUCTION_CHARGE_ID=''):
+            policy = checkout_policy('extraordinary', self.extra.pk, 351)
+            self.assertEqual(policy['flow_environment'], 'sandbox')
+            self.assertEqual(self.real_create().status_code, 400)
+        self.assertEqual(self.live.calls, [])
+
+    def test_invalid_multi_selection_prevents_provider_contact(self):
+        with override_settings(FLOW_PRODUCTION_CHARGE_IDS='invalid'):
+            self.assertEqual(self.real_create().status_code, 503)
+        self.assertEqual(self.live.calls, [])
+        self.assertFalse(FlowOrder.objects.exists())
+
+    def test_callback_confirms_after_logout_or_expiry_without_relying_on_selection(self):
+        from accounts.models import AuthSession
+        from datetime import timedelta
+        self.real_create(); order = FlowOrder.objects.get()
+        AuthSession.objects.create(user=self.guardian, expires_at=timezone.now()-timedelta(minutes=1),
+                                   revoked_at=timezone.now())
+        self.live.status = 2
+        nonce = parse_qs(urlsplit(self.live.calls[0][3]).query)['nonce'][0]
+        with override_settings(FLOW_PRODUCTION_ENABLED=False, FLOW_PRODUCTION_CHARGE_ID='',
+                               FLOW_PRODUCTION_CHARGE_IDS=''):
+            for _ in range(2):
+                self.assertEqual(self.callback(order, nonce=nonce).status_code, 200)
+        self.assertEqual(PaymentCredit.objects.count(), 1)
+        self.assertEqual(PaymentCredit.objects.get().order.environment, 'production')

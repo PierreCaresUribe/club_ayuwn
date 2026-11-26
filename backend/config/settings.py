@@ -210,11 +210,12 @@ FLOW_SECRET_KEY = os.environ.get('FLOW_SECRET_KEY', '')
 FLOW_ENVIRONMENT = os.environ.get('FLOW_ENVIRONMENT', 'sandbox')
 FLOW_ENABLED = os.environ.get('FLOW_ENABLED', 'false').lower() == 'true'
 
-# Independent live credentials and one bounded, explicitly selected demo charge.
+# Independent live credentials and a bounded list of explicitly selected demo charges.
 FLOW_PRODUCTION_API_KEY = os.environ.get('FLOW_PRODUCTION_API_KEY', '')
 FLOW_PRODUCTION_SECRET_KEY = os.environ.get('FLOW_PRODUCTION_SECRET_KEY', '')
 FLOW_PRODUCTION_ENABLED = os.environ.get('FLOW_PRODUCTION_ENABLED', 'false').lower() == 'true'
 FLOW_PRODUCTION_CHARGE_ID = os.environ.get('FLOW_PRODUCTION_CHARGE_ID', '')
+FLOW_PRODUCTION_CHARGE_IDS = os.environ.get('FLOW_PRODUCTION_CHARGE_IDS', '')
 FLOW_PRODUCTION_DEMO_AMOUNT = os.environ.get('FLOW_PRODUCTION_DEMO_AMOUNT', '351')
 FLOW_PRODUCTION_MERCHANT_NAME = os.environ.get('FLOW_PRODUCTION_MERCHANT_NAME', '')
 
