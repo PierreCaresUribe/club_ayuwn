@@ -31,8 +31,10 @@ Future<void> open(
   WidgetTester tester,
   Map<String, dynamic> response,
   List<Map<String, dynamic>> requests,
-  List<Uri> launches,
-) async {
+  List<Uri> launches, {
+  bool openBrowserOnTap = false,
+  Map<String, dynamic>? verification,
+}) async {
   await sandbox.lifecycle(tester, AppLifecycleState.resumed);
   tester.view.physicalSize = const Size(1000, 1800);
   tester.view.devicePixelRatio = 1;
@@ -46,8 +48,11 @@ Future<void> open(
         accessToken: 'synthetic-session',
         charge: liveCharge(),
         remember: (_) {},
+        openBrowserOnTap: openBrowserOnTap,
         clientFactory: () => MockClient((request) async {
           requests.add(jsonDecode(request.body));
+          if (request.url.path.endsWith('/consultar/') && verification != null)
+            return sandbox.json(verification);
           return sandbox.json({'order': response}, 201);
         }),
         launcher: (uri) async {
@@ -169,6 +174,80 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Prueba sin dinero real'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Web abre la orden existente solo con un clic directo y sin otra petición',
+    (tester) async {
+      final requests = <Map<String, dynamic>>[], launches = <Uri>[];
+      await open(
+        tester,
+        liveOrder(),
+        requests,
+        launches,
+        openBrowserOnTap: true,
+      );
+      await start(tester);
+      await tester.tap(find.text('Continuar a Flow real'));
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(1));
+      expect(launches, isEmpty);
+      expect(find.text('Abrir Flow'), findsOneWidget);
+      await tester.tap(find.text('Abrir Flow'));
+      expect(
+        launches,
+        hasLength(1),
+        reason:
+            'El launcher se llama antes de esperar cualquier Future de red.',
+      );
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(1));
+      expect(launches.single.toString(), liveCheckout);
+    },
+  );
+
+  testWidgets('Web bloquea abrir después de una consulta incierta', (
+    tester,
+  ) async {
+    final requests = <Map<String, dynamic>>[], launches = <Uri>[];
+    await open(
+      tester,
+      liveOrder(),
+      requests,
+      launches,
+      openBrowserOnTap: true,
+      verification: {'order': liveOrder(), 'verification_confirmed': false},
+    );
+    await start(tester);
+    await tester.tap(find.text('Continuar a Flow real'));
+    await tester.pumpAndSettle();
+    await sandbox.tap(tester, find.text('Comprobar estado'));
+    final button = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Abrir Flow'),
+    );
+    expect(button.onPressed, isNull);
+    expect(launches, isEmpty);
+    expect(requests, hasLength(2));
+  });
+
+  testWidgets(
+    'Web sin enlace autorizado no ofrece abrir ni lanza el navegador',
+    (tester) async {
+      final requests = <Map<String, dynamic>>[], launches = <Uri>[];
+      await open(
+        tester,
+        {...liveOrder(), 'checkout_url': null},
+        requests,
+        launches,
+        openBrowserOnTap: true,
+      );
+      await start(tester);
+      await tester.tap(find.text('Continuar a Flow real'));
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir Flow'), findsNothing);
+      expect(launches, isEmpty);
+      expect(find.text('Comprobar estado'), findsOneWidget);
     },
   );
 

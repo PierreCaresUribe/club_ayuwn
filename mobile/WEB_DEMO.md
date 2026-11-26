@@ -78,5 +78,18 @@ No se declara comprobado todavía cada módulo financiero en navegador ni se
 habilitan pagos reales. La publicación HTTPS será un bloque posterior, tras la
 verificación manual del portal. Los informes académicos no se modificaron.
 
+## Checkout Flow en web
+
+El soporte posterior de demostración real está descrito en
+`backend/FLOW_PRODUCTION_DEMO.md`. Una orden pendiente y autorizada ofrece
+**Abrir Flow**. Crear la orden no intenta abrir automáticamente una pestaña:
+el usuario pulsa ese botón con el enlace ya preparado, sin esperar otra consulta
+HTTP antes del lanzamiento. Así se conserva el gesto directo que exige el
+navegador. Al volver se comprueba el resultado en el servidor. Una consulta
+incierta deshabilita la apertura hasta obtener una confirmación válida.
+Android conserva la apertura automática y la reconsulta antes de reabrir.
+
+Referencia: [limitaciones web de url_launcher](https://pub.dev/documentation/url_launcher_web/latest/).
+
 Referencia del procedimiento estándar: [Flutter Web](https://docs.flutter.dev/platform-integration/web/building)
 y [compilación y publicación](https://docs.flutter.dev/deployment/web).

@@ -64,7 +64,9 @@ def order_data(order, user):
     from django.conf import settings
     charge = source(order)
     fresh = authorize(user,charge.student_id)
-    candidate = (settings.FLOW_ENABLED and order.merchant_digest==fingerprint(settings.FLOW_API_KEY)
+    api_key = (settings.FLOW_PRODUCTION_API_KEY if order.environment == 'production'
+               else settings.FLOW_API_KEY if order.environment == 'sandbox' else '')
+    candidate = (settings.FLOW_ENABLED and bool(api_key) and order.merchant_digest==fingerprint(api_key)
                  and fresh.role==UserRole.GUARDIAN and fresh.pk==order.requested_by_id
                  and (order.environment=='sandbox' or settings.FLOW_PRODUCTION_ENABLED)
                  and order.state=='pending' and order.expires_at>timezone.now())

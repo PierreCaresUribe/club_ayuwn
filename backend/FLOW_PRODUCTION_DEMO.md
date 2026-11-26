@@ -48,6 +48,9 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
 
 ## Controles
 
+- El enlace de checkout se entrega solo al apoderado que creó la orden, con
+  facultad vigente, importe pendiente y plazo no vencido. La huella del comercio
+  se compara con la clave del entorno de esa orden (producción o Sandbox).
 - El servidor elige el entorno; el cliente no puede elegir URL, monto, moneda o
   entorno de la orden. El cobro elegido para producción no vuelve a Sandbox al
   pausar su habilitación.
@@ -111,6 +114,11 @@ orden, independientemente del login del apoderado. Tras volver a iniciar sesión
 se consulta el mismo cobro/intento antes de considerar cualquier pago nuevo.
 
 ## Evidencia preparada
+
+La corrección del enlace de producción pasó 71 pruebas de backend y 33 pruebas
+nativas de interfaz. Incluyen un enlace real no nulo para su apoderado creador,
+ocultación a otros usuarios/órdenes pagadas o vencidas y apertura web directa sin
+otra petición previa. No se crearon nuevas órdenes remotas durante esa revisión.
 
 La ampliación a varios cobros y sesiones de 30 minutos pasó 98 pruebas enfocadas
 de autenticación, recuperación y pagos en PostgreSQL temporal. Incluyen dos

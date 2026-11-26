@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -47,6 +48,7 @@ class FlowPaymentPage extends StatefulWidget {
     this.draft,
     this.clientFactory,
     this.launcher,
+    this.openBrowserOnTap = kIsWeb,
   });
   final String accessToken;
   final Map<String, dynamic> charge;
@@ -54,6 +56,8 @@ class FlowPaymentPage extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>?> remember;
   final http.Client Function()? clientFactory;
   final FlowLauncher? launcher;
+  // Browsers require the URL launch directly in a click, without awaiting HTTP.
+  final bool openBrowserOnTap;
   @override
   State<FlowPaymentPage> createState() => _FlowPaymentPageState();
 }
@@ -69,6 +73,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
   bool _busy = false,
       _denied = false,
       _expired = false,
+      _webOpenAllowed = false,
       _waitingBrowser = false,
       _resumeQueued = false;
   static const _states = {
@@ -169,7 +174,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     return data;
   }
 
-  void _accept(Map<String, dynamic> data) {
+  void _accept(Map<String, dynamic> data, {bool allowWebOpen = true}) {
     final order = data['order'];
     if (order is! Map<String, dynamic> ||
         order['id'] is! String ||
@@ -199,6 +204,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     setState(() {
       _order = Map<String, dynamic>.from(order);
       _orderId = order['id'];
+      _webOpenAllowed = allowWebOpen;
     });
     if ({'paid', 'excess'}.contains(order['state'])) {
       _body = null;
@@ -259,12 +265,15 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     );
     if (!_active) return;
     _accept(data);
-    if (_order?['state'] == 'pending' && _order?['checkout_url'] != null)
+    if (!widget.openBrowserOnTap &&
+        _order?['state'] == 'pending' &&
+        _order?['checkout_url'] != null)
       await _launch();
   }
 
   Future<bool> _verify() async {
     if (_orderId == null) return false;
+    _webOpenAllowed = false;
     final data = await _request(
       'POST',
       '/api/pagos/flow/ordenes/$_orderId/consultar/',
@@ -272,7 +281,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
     );
     if (!_active) return false;
     if (data['verification_confirmed'] is! bool) throw const FormatException();
-    _accept(data);
+    _accept(data, allowWebOpen: data['verification_confirmed'] == true);
     if (data['verification_confirmed'] != true) {
       setState(
         () => _error = 'No se pudo confirmar la última consulta. Conservamos el estado registrado; vuelve a comprobarlo.',
@@ -285,6 +294,7 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
   Future<void> _launch() async {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (!_active ||
+        (widget.openBrowserOnTap && !_webOpenAllowed) ||
         (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
         _order?['state'] != 'pending' ||
         _order?['checkout_url'] == null)
@@ -469,9 +479,24 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
                 ),
               if (state == 'pending' && _order!['checkout_url'] != null)
                 OutlinedButton.icon(
-                  onPressed: blocked ? null : () => _run(_openExisting),
+                  onPressed:
+                      blocked || (widget.openBrowserOnTap && !_webOpenAllowed)
+                      ? null
+                      : () => _run(
+                          widget.openBrowserOnTap ? _launch : _openExisting,
+                        ),
                   icon: const Icon(Icons.open_in_browser),
-                  label: const Text('Abrir Flow de nuevo'),
+                  label: Text(
+                    widget.openBrowserOnTap
+                        ? 'Abrir Flow'
+                        : 'Abrir Flow de nuevo',
+                  ),
+                ),
+              if (widget.openBrowserOnTap &&
+                  state == 'pending' &&
+                  _order!['checkout_url'] != null)
+                const Text(
+                  'Pulsa Abrir Flow para continuar en una pestaña nueva. Al volver, comprueba el estado del mismo pago.',
                 ),
               if (!{'paid', 'excess'}.contains(state))
                 OutlinedButton.icon(

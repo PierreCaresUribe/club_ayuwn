@@ -147,6 +147,35 @@ class ProductionPaymentTests(PaymentFixtures,TestCase):
             self.assertEqual(again.data['order']['id'],first.data['order']['id'])
         self.assertEqual(len(self.live.calls),1)
 
+    def test_live_checkout_uses_live_key_and_is_visible_only_to_requesting_guardian(self):
+        response = self.real_create()
+        self.assertEqual(response.status_code, 201)
+        checkout = response.data['order']['checkout_url']
+        self.assertIsNotNone(checkout)
+        self.assertEqual(urlsplit(checkout).netloc, 'www.flow.cl')
+        order = FlowOrder.objects.get()
+        self.assertEqual(order_data(order, self.guardian)['checkout_url'], checkout)
+        self.assertIsNone(order_data(order, self.root)['checkout_url'])
+        from .models import Guardianship
+        Guardianship.objects.create(student=self.student, guardian=self.other, kind='secondary', can_pay=True)
+        self.assertIsNone(order_data(order, self.other)['checkout_url'])
+        with override_settings(FLOW_API_KEY='changed-sandbox-key'):
+            self.assertEqual(order_data(order, self.guardian)['checkout_url'], checkout)
+        with override_settings(FLOW_PRODUCTION_API_KEY='different-live-merchant'):
+            self.assertIsNone(order_data(order, self.guardian)['checkout_url'])
+
+    def test_live_checkout_hidden_when_paid_expired_or_paused(self):
+        from datetime import timedelta
+        self.real_create(); order = FlowOrder.objects.get()
+        with override_settings(FLOW_PRODUCTION_ENABLED=False):
+            self.assertIsNone(order_data(order, self.guardian)['checkout_url'])
+        order.expires_at = timezone.now()-timedelta(seconds=1)
+        self.assertIsNone(order_data(order, self.guardian)['checkout_url'])
+        order.refresh_from_db()
+        self.live.status = 2
+        self.verify(order); order.refresh_from_db()
+        self.assertIsNone(order_data(order, self.guardian)['checkout_url'])
+
     def test_verified_live_payment_updates_statement_and_history_without_test_label(self):
         self.real_create();order=FlowOrder.objects.get()
         self.live.status=2
