@@ -17,6 +17,7 @@ from .activation_invitation import build_activation_invitation
 from .activation_service import IN_PERSON_ACTIVATION_MODE, issue_activation_code
 from .models import AccountActivation, AccountRegistration, RoleChange, User, UserRole
 from .registration_views import AccountRegistrationConflict, create_named_account
+from .contact_fields import GuardianPhoneField, phone_digest
 from .views import IsClubSuperAdmin
 
 
@@ -37,9 +38,17 @@ class PendingAccountRegistrationSerializer(StrictInputSerializer):
     request_id = serializers.UUIDField()
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
+    contact_phone = GuardianPhoneField(required=False)
     role = serializers.ChoiceField(choices=[
         (UserRole.GUARDIAN, "Apoderado"), (UserRole.TEACHER, "Docente"),
     ])
+
+    def validate(self, data):
+        if data['role'] == UserRole.GUARDIAN and not data.get('contact_phone'):
+            raise serializers.ValidationError({'contact_phone':'Registra el celular del apoderado.'})
+        if data['role'] != UserRole.GUARDIAN and data.get('contact_phone'):
+            raise serializers.ValidationError({'contact_phone':'Este contacto corresponde a un apoderado.'})
+        return data
 
 
 class ActivationReissueSerializer(StrictInputSerializer):
@@ -65,6 +74,7 @@ class PendingAccountRegistrationView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         public_data = {key: data[key] for key in ("first_name", "last_name", "role")}
+        phone = data.get('contact_phone', '')
         actor = User.objects.select_for_update().filter(
             pk=request.user.pk, is_active=True, role=UserRole.SUPER_ADMIN,
         ).first()
@@ -75,7 +85,8 @@ class PendingAccountRegistrationView(APIView):
         ).first()
         if registration is not None:
             original = {key: registration.payload.get(key) for key in public_data}
-            if original != public_data or registration.payload.get("activation_mode") != ACTIVATION_MODE:
+            if (original != public_data or registration.payload.get("activation_mode") != ACTIVATION_MODE
+                    or registration.payload.get('contact_phone_digest', phone_digest('')) != phone_digest(phone)):
                 raise AccountRegistrationConflict(
                     "Este envío ya creó una cuenta con otros datos. Revisa la lista antes de crear otra."
                 )
@@ -83,11 +94,13 @@ class PendingAccountRegistrationView(APIView):
             # la cuenta existente; no debe generar otro código automáticamente.
             return self.account_response(registration.target, status.HTTP_200_OK)
 
-        user = create_named_account(public_data, password=None, is_active=False)
+        user = create_named_account({**public_data, 'contact_phone':phone,
+            'contact_revision':1 if phone else 0}, password=None, is_active=False)
         RoleChange.objects.create(actor=actor, target=user, previous_role="", new_role=user.role)
         AccountRegistration.objects.create(
             actor=actor, target=user, request_id=data["request_id"],
-            payload={**public_data, "username": user.username, "activation_mode": ACTIVATION_MODE},
+            payload={**public_data, "username": user.username, "activation_mode": ACTIVATION_MODE,
+                     'contact_phone_digest':phone_digest(phone)},
         )
         activation = issue_activation_code(actor_id=actor.pk, user_id=user.pk)
         return self.account_response(user, status.HTTP_201_CREATED, activation=activation)

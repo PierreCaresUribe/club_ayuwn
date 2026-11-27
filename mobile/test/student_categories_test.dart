@@ -436,13 +436,10 @@ void main() {
       'Julieta Fuentes Contreras',
     );
     final guardian = find.byKey(const ValueKey('registration-guardian'));
-    for (final entry in {
-      'student-birth-date': '2014-06-10',
-      'student-contact-phone': '+56900000000',
-    }.entries) {
+    for (final entry in {'student-birth-date': '2014-06-10'}.entries) {
       final field = find.byKey(ValueKey(entry.key));
       await tester.ensureVisible(field);
-      await tester.enterText(field, entry.value);
+      tester.widget<TextFormField>(field).controller!.text = entry.value;
     }
     await tester.ensureVisible(guardian);
     await tester.tap(
@@ -466,7 +463,7 @@ void main() {
       expect(data['display_name'], 'Julieta Fuentes Contreras');
       expect(data['request_id'], isA<String>());
       expect(data['birth_date'], '2014-06-10');
-      expect(data['contact_phone'], '+56900000000');
+      expect(data, isNot(contains('contact_phone')));
       expect(data['address'], '');
       expect(data['run'], '');
     });

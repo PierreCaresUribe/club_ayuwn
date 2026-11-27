@@ -2,33 +2,25 @@ import 'package:flutter/material.dart';
 
 class StudentIdentityControllers {
   final birth = TextEditingController();
-  final phone = TextEditingController();
   final address = TextEditingController();
   final run = TextEditingController();
-  List<TextEditingController> get all => [birth, phone, address, run];
+  List<TextEditingController> get all => [birth, address, run];
   void load(dynamic data) {
     final map = data is Map ? data : const {};
     for (final entry in {
       birth: 'birth_date',
-      phone: 'contact_phone',
       address: 'address',
       run: 'run',
     }.entries) {
       final value = map[entry.value];
       if (value != null && value is! String) throw const FormatException();
       final text = value as String? ?? '';
-      entry.key.text = entry.key == phone && text.startsWith('+569')
-          ? text.substring(4).trimLeft()
-          : text;
+      entry.key.text = text;
     }
   }
 
   Map<String, Object> get payload => {
     'birth_date': birth.text.trim(),
-    'contact_phone':
-        phone.text.trim().isEmpty || phone.text.trim().startsWith('+')
-        ? phone.text.trim()
-        : '+569${phone.text.trim()}',
     'address': address.text.trim(),
     'run': run.text.trim(),
   };
@@ -58,11 +50,33 @@ class StudentIdentityFields extends StatelessWidget {
         parsed == null ||
         parsed.year < 1 ||
         parsed.toIso8601String().substring(0, 10) != text) {
-      return 'Escribe una fecha válida: AAAA-MM-DD.';
+      return 'Selecciona la fecha de nacimiento con el calendario.';
     }
     if (today != null && parsed.isAfter(today!))
       return 'La fecha no puede ser futura.';
     return null;
+  }
+
+  Future<void> _pickBirth(BuildContext context) async {
+    if (!enabled || today == null) return;
+    final parsed = DateTime.tryParse(values.birth.text);
+    final day = await showDatePicker(
+      context: context,
+      initialDate: parsed != null && parsed.year >= 1 && !parsed.isAfter(today!)
+          ? parsed
+          : DateTime(today!.year - 10, today!.month, today!.day),
+      firstDate: DateTime(1),
+      lastDate: today!,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: 'Fecha de nacimiento',
+      cancelText: 'Cancelar',
+      confirmText: 'Seleccionar',
+    );
+    if (context.mounted && day != null) {
+      values.birth.text =
+          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    }
   }
 
   @override
@@ -73,67 +87,27 @@ class StudentIdentityFields extends StatelessWidget {
         key: const ValueKey('student-birth-date'),
         controller: values.birth,
         enabled: enabled,
+        readOnly: true,
+        enableInteractiveSelection: false,
+        showCursor: false,
+        onTap: () => _pickBirth(context),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         decoration: InputDecoration(
           labelText: 'Fecha de nacimiento',
-          hintText: 'AAAA-MM-DD',
+          hintText: 'Seleccionar fecha',
           errorText: errors['birth_date'],
           suffixIcon: IconButton(
             tooltip: 'Elegir nacimiento',
             onPressed: !enabled || today == null
                 ? null
-                : () async {
-                    final parsed = DateTime.tryParse(values.birth.text);
-                    final day = await showDatePicker(
-                      context: context,
-                      initialDate:
-                          parsed != null &&
-                              parsed.year >= 1 &&
-                              !parsed.isAfter(today!)
-                          ? parsed
-                          : today!,
-                      firstDate: DateTime(1),
-                      lastDate: today!,
-                      helpText: 'Fecha de nacimiento',
-                    );
-                    if (day != null)
-                      values.birth.text =
-                          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                  },
+                : () => _pickBirth(context),
             icon: const Icon(Icons.calendar_month_outlined),
           ),
         ),
         validator: _birthError,
       ),
       const SizedBox(height: 16),
-      ValueListenableBuilder<TextEditingValue>(
-        valueListenable: values.phone,
-        builder: (context, value, child) => TextFormField(
-          key: const ValueKey('student-contact-phone'),
-          controller: values.phone,
-          enabled: enabled,
-          keyboardType: TextInputType.phone,
-          maxLength: 64,
-          decoration: InputDecoration(
-            labelText: 'Teléfono de contacto',
-            floatingLabelBehavior: FloatingLabelBehavior.always,
-            prefixText: value.text.trimLeft().startsWith('+') ? null : '+56 9 ',
-            hintText: '1234 5678',
-            helperText: 'Otro prefijo: escribe el número completo con +.',
-            counterText: '',
-            errorText: errors['contact_phone'],
-          ),
-          validator: (value) {
-            final text = value?.trim() ?? '';
-            if (text.isEmpty) return 'Registra un teléfono de contacto.';
-            if (!text.startsWith('+') &&
-                !RegExp(r'^[0-9]{8}$')
-                    .hasMatch(text.replaceAll(RegExp(r'[ ()-]'), ''))) {
-              return 'Escribe los 8 dígitos restantes del celular.';
-            }
-            return null;
-          },
-        ),
-      ),
+      const Text('El contacto se gestiona en la cuenta del apoderado.'),
       const SizedBox(height: 16),
       TextFormField(
         key: const ValueKey('student-address'),

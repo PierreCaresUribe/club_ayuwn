@@ -38,8 +38,8 @@ class IdentityValidationTests(SimpleTestCase):
 class StudentIdentityTests(CategoryFixtures, TestCase):
     def setUp(self): self.people()
 
-    def test_new_registration_requires_birth_phone_and_full_name_without_partial_writes(self):
-        for field in ('birth_date', 'contact_phone', 'display_name', 'group_id', 'guardian_id', 'category'):
+    def test_new_registration_requires_birth_and_full_name_without_partial_writes(self):
+        for field in ('birth_date', 'display_name', 'group_id', 'guardian_id', 'category'):
             data=self.registration(); data.pop(field)
             self.assertEqual(self.register(data).status_code, 400)
         self.assertEqual(self.register(self.registration(display_name='Emilia')).status_code, 400)
@@ -51,7 +51,7 @@ class StudentIdentityTests(CategoryFixtures, TestCase):
         self.assertEqual(result.status_code, 201)
         student=Student.objects.get(pk=result.data['id'])
         self.assertEqual(student.birth_date.isoformat(), '2014-06-10')
-        self.assertTrue(student.contact_phone)
+        self.assertEqual(student.contact_phone, '')
         self.assertIsNone(student.run)
         self.assertEqual(student.address, '')
         self.assertIsNotNone(student.public_id)
@@ -73,9 +73,9 @@ class StudentIdentityTests(CategoryFixtures, TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Student.objects.create(display_name='Otra Alumna', run='12345678-5')
 
-    def test_future_birth_bad_phone_and_bad_run_are_rejected(self):
+    def test_future_birth_and_bad_run_are_rejected(self):
         for changes in ({'birth_date': (timezone.localdate()+timedelta(days=1)).isoformat()},
-                        {'contact_phone': ''}, {'contact_phone': 'abc123'}, {'run': '12345678-0'}):
+                        {'run': '12345678-0'}):
             self.assertEqual(self.register(self.registration(**changes)).status_code, 400)
 
     def test_possible_name_matches_stop_creation_and_offer_existing_ficha(self):
@@ -105,7 +105,8 @@ class StudentIdentityTests(CategoryFixtures, TestCase):
         self.assertEqual(result.status_code, 200)
         self.student.refresh_from_db()
         self.assertEqual(str(self.student.public_id), detail['public_id'])
-        self.assertEqual(self.student.contact_phone, '+56912345678')
+        self.assertEqual(self.student.contact_phone, '')
+        self.assertNotIn('contact_phone', client.get(f'/api/alumnas/{self.student.pk}/').data['profile'])
         self.assertEqual(Enrollment.objects.filter(student=self.student).count(), 1)
 
     def test_private_profile_not_in_guardian_teacher_detail_or_public_lists(self):
@@ -139,11 +140,13 @@ class StudentIdentityTests(CategoryFixtures, TestCase):
         # Exact legacy-shaped receipt lookup is read-only and remains compatible with the demo operator.
         self.assertEqual(self.register({'request_id':data['request_id'],**receipt.payload}).data,first.data)
 
-    def test_empty_run_is_null_and_phone_is_normalized(self):
+    def test_legacy_phone_is_ignored_and_not_copied_to_guardian(self):
         result=self.register(self.registration(run='',address='',contact_phone='+56 (9) 1234-5678'))
         student=Student.objects.get(pk=result.data['id'])
         self.assertIsNone(student.run)
-        self.assertEqual(student.contact_phone,'+56912345678')
+        self.assertEqual(student.contact_phone, '')
+        self.guardian.refresh_from_db()
+        self.assertEqual(self.guardian.contact_phone, '')
 
 
 class LegacyReentryIdentityTests(ReentryFixtures, TestCase):

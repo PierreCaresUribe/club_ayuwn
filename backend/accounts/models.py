@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 
 from .activation_codes import activation_attempt_limit, activation_expires_at
 from .device_models import DeviceChallenge, NotificationDevice  # noqa: F401
+from .contact_models import AccountContactChange  # noqa: F401
 
 
 class UserRole(models.TextChoices):
@@ -17,6 +18,8 @@ class UserRole(models.TextChoices):
 
 
 class User(AbstractUser):
+    contact_phone = models.CharField(max_length=16, blank=True, default='', db_default='')
+    contact_revision = models.PositiveIntegerField(default=0, db_default=0)
     role = models.CharField(
         max_length=11,
         choices=UserRole.choices,
@@ -27,6 +30,8 @@ class User(AbstractUser):
 
     class Meta(AbstractUser.Meta):
         constraints = [
+            models.CheckConstraint(condition=models.Q(contact_phone='') | models.Q(
+                role='guardian', contact_phone__regex=r'^\+[1-9][0-9]{6,14}$'), name='accounts_guardian_phone'),
             models.UniqueConstraint(
                 Lower("username"), name="accounts_user_username_ci_unique",
             ),

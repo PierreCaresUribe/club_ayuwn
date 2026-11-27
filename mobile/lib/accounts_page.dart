@@ -9,6 +9,7 @@ import 'activation_code_dialog.dart';
 import 'recovery_code_dialog.dart';
 import 'request_id.dart';
 import 'api_config.dart';
+import 'guardian_contact_dialog.dart';
 
 typedef _Account = ({
   int id,
@@ -270,6 +271,51 @@ class _AccountsPageState extends State<AccountsPage> {
       _accounts = accounts;
       _loaded = true;
     });
+  }
+
+  Future<void> _contact(_Account account) async {
+    if (_busy || _issuing) return;
+    setState(() => _issuing = true);
+    Future<Map<String, dynamic>> call(
+      String method, [
+      Map<String, Object>? body,
+    ]) async {
+      try {
+        final response = await _request(
+          method,
+          '/api/accounts/${account.id}/contacto/',
+          body: body,
+        );
+        final value = jsonDecode(utf8.decode(response.bodyBytes));
+        if (value is! Map<String, dynamic> || value['id'] != account.id)
+          throw const FormatException();
+        return value;
+      } on _RequestFailed catch (error) {
+        throw GuardianContactFailure(error.status);
+      }
+    }
+
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) => GuardianContactDialog(
+        name: account.name,
+        load: () => call('GET'),
+        save: (body) => call('POST', body),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _issuing = false);
+    if (result == 401) {
+      Navigator.pop(context, true);
+      return;
+    }
+    if (result == 403) {
+      setState(() {
+        _accounts = [];
+        _loaded = false;
+        _error = 'Tu cuenta ya no puede gestionar contactos.';
+      });
+    }
   }
 
   Future<void> _registerAccount() async {
@@ -560,6 +606,16 @@ class _AccountsPageState extends State<AccountsPage> {
                                 Text(account.username),
                               const SizedBox(height: 16),
                               Text(_roles[account.role]!),
+                              if (account.role == 'guardian') ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _busy || _issuing
+                                      ? null
+                                      : () => _contact(account),
+                                  icon: const Icon(Icons.phone_outlined),
+                                  label: const Text('Celular de contacto'),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               Text(
                                 account.requiresActivation

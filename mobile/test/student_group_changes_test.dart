@@ -107,7 +107,7 @@ void main() {
         writes.single['group_change_reason'],
         contains('acordada con la docente'),
       );
-      expect(writes.single['contact_phone'], '+56900000000');
+      expect(writes.single, isNot(contains('contact_phone')));
       expect(writes.single.containsKey('category'), isFalse);
     },
   );

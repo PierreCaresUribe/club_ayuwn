@@ -87,7 +87,7 @@ class InvitationApiTests(TestCase):
         self.admin_client.credentials(HTTP_AUTHORIZATION='Bearer ' + issue_access_token(session))
         self.public_client = APIClient()
         self.request_id = str(uuid4())
-        self.data = {'first_name': 'Rocio', 'last_name': 'Mella', 'role': UserRole.GUARDIAN, 'request_id': self.request_id}
+        self.data = {'first_name': 'Rocio', 'last_name': 'Mella', 'role': UserRole.GUARDIAN, 'contact_phone': '+56912345678', 'request_id': self.request_id}
         self.created = self.admin_client.post('/api/accounts/registro-pendiente/', self.data, format='json').data
         self.invitation = self.created['activation']['invitation']
 

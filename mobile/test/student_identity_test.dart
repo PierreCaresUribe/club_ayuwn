@@ -21,7 +21,11 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 Future<void> _enter(WidgetTester tester, String key, String text) async {
   final target = find.byKey(ValueKey(key));
   await tester.ensureVisible(target);
-  await tester.enterText(target, text);
+  if (key == 'student-birth-date') {
+    tester.widget<TextFormField>(target).controller!.text = text;
+  } else {
+    await tester.enterText(target, text);
+  }
   await tester.pump();
 }
 
@@ -73,7 +77,6 @@ Future<void> _open(
   );
   if (complete) {
     await _enter(tester, 'student-birth-date', '2014-06-10');
-    await _enter(tester, 'student-contact-phone', '00000000');
   }
   await _tap(tester, find.byKey(const ValueKey('registration-category')));
   await _tap(tester, find.text('Inicio').last);
@@ -96,9 +99,7 @@ Object _duplicate({bool canOverride = true}) => {
 };
 
 void main() {
-  testWidgets('Sin nacimiento o teléfono no envía un alta incompleta', (
-    tester,
-  ) async {
+  testWidgets('Sin nacimiento no envía un alta incompleta', (tester) async {
     var writes = 0;
     await _open(tester, (_) async {
       writes++;
@@ -106,8 +107,11 @@ void main() {
     }, complete: false);
     await _tap(tester, _save);
     expect(writes, 0);
-    expect(find.text('Escribe una fecha válida: AAAA-MM-DD.'), findsOneWidget);
-    expect(find.text('Registra un teléfono de contacto.'), findsOneWidget);
+    expect(
+      find.text('Selecciona la fecha de nacimiento con el calendario.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('student-contact-phone')), findsNothing);
   });
 
   testWidgets('Muestra el rechazo del RUN sin anunciar un alta exitosa', (
@@ -132,7 +136,7 @@ void main() {
   ) async {
     final payloads = <Map<String, dynamic>>[];
     await _open(tester, (request) async {
-      expect(jsonDecode(request.body)['contact_phone'], '+56900000000');
+      expect(jsonDecode(request.body), isNot(contains('contact_phone')));
       payloads.add(jsonDecode(request.body) as Map<String, dynamic>);
       return payloads.length == 1
           ? _json(_duplicate(), 409)

@@ -6,11 +6,11 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
-from .identity_validation import name_key, normalize_phone, normalize_run
+from .identity_validation import name_key, normalize_run
 from .models import Student
 
 
-PROFILE_FIELDS = ("birth_date", "contact_phone", "address", "run")
+PROFILE_FIELDS = ("birth_date", "address", "run")
 
 
 def command_digest(data):
@@ -40,7 +40,9 @@ class RunField(serializers.CharField):
 
 class IdentityFieldsMixin(serializers.Serializer):
     birth_date = serializers.DateField(required=False)
-    contact_phone = serializers.CharField(required=False, max_length=64)
+    # Accepted only for compatibility with previous clients; never added to
+    # the student's profile. Contact information belongs to the guardian.
+    contact_phone = serializers.CharField(required=False, max_length=64, allow_blank=True, write_only=True)
     address = serializers.CharField(required=False, max_length=250, allow_blank=True)
     run = RunField(required=False)
     duplicate_review_reason = serializers.CharField(required=False, max_length=300, allow_blank=True)
@@ -51,10 +53,7 @@ class IdentityFieldsMixin(serializers.Serializer):
         return value
 
     def validate_contact_phone(self, value):
-        try:
-            return normalize_phone(value)
-        except ValueError as error:
-            raise serializers.ValidationError(str(error)) from None
+        return value
 
     def validate_display_name(self, value):
         value = ' '.join(value.split())
@@ -68,8 +67,6 @@ def profile_values(data, student=None):
     errors = {}
     if profile["birth_date"] is None:
         errors["birth_date"] = "Registra la fecha de nacimiento."
-    if not profile["contact_phone"]:
-        errors["contact_phone"] = "Registra al menos un teléfono de contacto."
     if errors:
         raise serializers.ValidationError(errors)
     return profile
@@ -77,7 +74,7 @@ def profile_values(data, student=None):
 
 def private_profile_data(student):
     return {"profile": {field: getattr(student, field) for field in PROFILE_FIELDS},
-            "profile_complete": bool(student.birth_date and student.contact_phone),
+            "profile_complete": bool(student.birth_date),
             "today": timezone.localdate().isoformat()}
 
 

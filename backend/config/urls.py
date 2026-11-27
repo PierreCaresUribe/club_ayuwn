@@ -21,6 +21,7 @@ from accounts.pending_registration_views import ActivationCodeReissueView, Pendi
 from accounts.activation_views import AccountActivationView
 from accounts.recovery_views import PasswordRecoveryView, RecoveryIssueView
 from accounts.device_views import DeviceChallengeView, DeviceConfirmView, DeviceDisableView
+from accounts.contact_views import GuardianContactView
 from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
@@ -64,6 +65,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/accounts/<int:user_id>/contacto/', GuardianContactView.as_view(), name='api-guardian-contact'),
     path('api/jobs/notificaciones/', NoticePushJobView.as_view(), name='api-notice-push-job'),
     path('api/auth/recover/',PasswordRecoveryView.as_view(),name='api-password-recovery'),
     path('api/accounts/<int:user_id>/recovery/',RecoveryIssueView.as_view(),name='api-recovery-issue'),

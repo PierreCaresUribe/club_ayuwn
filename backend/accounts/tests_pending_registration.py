@@ -30,11 +30,14 @@ class PendingRegistrationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token)
         self.data = {
             "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella Soto",
-            "role": UserRole.GUARDIAN,
+            "role": UserRole.GUARDIAN, "contact_phone": "+56912345678",
         }
 
     def post(self, **changes):
-        return self.client.post(self.url, {**self.data, **changes}, format="json")
+        data = {**self.data, **changes}
+        if data.get('role') == UserRole.TEACHER:
+            data.pop('contact_phone', None)
+        return self.client.post(self.url, data, format="json")
 
     def test_admin_creates_inactive_account_and_receives_code_once(self):
         response = self.post()
@@ -242,7 +245,7 @@ class PendingRegistrationConcurrencyTests(TransactionTestCase):
         token = issue_access_token(session)
         data = {
             "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella Soto",
-            "role": UserRole.GUARDIAN,
+            "role": UserRole.GUARDIAN, "contact_phone": "+56912345678",
         }
 
         def submit():
@@ -279,7 +282,7 @@ class ActivationReissueTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + issue_access_token(session))
         response = self.client.post("/api/accounts/registro-pendiente/", {
             "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella",
-            "role": UserRole.GUARDIAN,
+            "role": UserRole.GUARDIAN, "contact_phone": "+56912345678",
         }, format="json")
         self.created = response.data
         self.user = User.objects.get(pk=self.created["id"])
@@ -408,7 +411,7 @@ class ReissueConcurrencyTests(TransactionTestCase):
         client.credentials(HTTP_AUTHORIZATION="Bearer " + token)
         created = client.post("/api/accounts/registro-pendiente/", {
             "request_id": str(uuid4()), "first_name": "Rocío", "last_name": "Mella",
-            "role": UserRole.GUARDIAN,
+            "role": UserRole.GUARDIAN, "contact_phone": "+56912345678",
         }, format="json").data
         identifier = str(uuid4())
 

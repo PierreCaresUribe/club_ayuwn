@@ -1,11 +1,13 @@
 # HU03 — Datos de ficha e identidad de alumnas
 
-Decisión de MVP aprobada por Pierre el 20 de noviembre de 2026: nombre y
-apellidos, nacimiento y al menos un teléfono son obligatorios; domicilio y
-RUN son opcionales. Grupo, categoría inicial confirmada y apoderado principal
-autorizado siguen siendo necesarios para completar el alta. La ficha conserva
-su UUID automático y permanente, independiente del RUN y de las matrículas.
-Esta simplificación de domicilio/contactos no es una aprobación expresa del club.
+Decisión vigente del MVP, actualizada por Pierre el 27 de noviembre de 2026:
+nombre y apellidos y nacimiento son obligatorios en la ficha de la alumna;
+domicilio y RUN son opcionales. Grupo, categoría inicial confirmada y apoderado
+principal autorizado siguen siendo necesarios para completar el alta.
+La ficha conserva su UUID permanente, independiente del RUN y las matrículas.
+El contacto pertenece al apoderado: no se pide celular propio a la alumna.
+Esta decisión sustituye la obligación de teléfono en la ficha elegida el día 20;
+no constituye aprobación institucional del club ni modifica los informes 1/2.
 
 Los criterios nuevos llamados CA03.8–CA03.12 en la conversación amplían el
 prototipo. Su numeración coincide parcialmente con criterios anteriores:
@@ -13,12 +15,19 @@ este documento no sustituye el CA03.8 de retiro ni modifica los informes 1/2.
 
 ## Validación y acceso
 
-- Alta: nombre con al menos dos componentes, fecha válida no futura y teléfono
-  con 7–15 dígitos; admite prefijo `+` y elimina separadores de presentación.
-  El formato no verifica titularidad, existencia del número ni edad deportiva.
-  Flutter muestra `+56 9` automáticamente y pide los ocho dígitos restantes;
-  conserva el número completo al guardar y permite otro prefijo mediante un
-  número completo con `+`. Al abrir un celular guardado no duplica el prefijo.
+- Alta: nombre con al menos dos componentes y fecha válida no futura.
+  En alta, edición y reingreso, Flutter permite elegir el nacimiento solamente
+  desde el calendario, sin escritura ni cambio al modo de entrada de texto.
+  Django mantiene la validación de fecha aunque se llame a la API directamente.
+- Contacto: se gestiona por Administración en la cuenta del apoderado, mediante
+  «Cuentas y acceso → Celular de contacto». El alta de un nuevo apoderado exige
+  celular; el alta docente no lo solicita. Se muestra `+56 9` y se ingresan ocho
+  dígitos, o un número internacional completo con `+`. Se valida formato, no
+  titularidad ni existencia. Las cuentas antiguas pueden completarse después.
+- Compatibilidad: no se borran ni se trasladan automáticamente números antiguos
+  de las alumnas. La API acepta ese campo de clientes anteriores pero lo ignora;
+  no lo expone en perfiles ni lo exige para completar la ficha. No se atribuye un
+  número a una apoderada sin revisión humana.
 - RUN: omitir, vacío o `null` significa sin registrar. Si se proporciona,
   valida formato y DV módulo 11, acepta puntos, guion o forma compacta y guarda
   `cuerpo-DV` con K mayúscula. La base exige formato canónico y unicidad entre

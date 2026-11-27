@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'activation_code_dialog.dart';
 import 'request_id.dart';
 import 'api_config.dart';
+import 'guardian_phone_field.dart';
 
 class _RequestFailed implements Exception {
   const _RequestFailed(this.status, this.errors);
@@ -32,6 +33,7 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
   final _form = GlobalKey<FormState>();
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
+  final _phone = TextEditingController();
   final _client = http.Client();
   final _requestId = newRequestId();
   bool _busy = false;
@@ -46,6 +48,7 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
   void dispose() {
     _firstName.dispose();
     _lastName.dispose();
+    _phone.dispose();
     _client.close();
     super.dispose();
   }
@@ -61,6 +64,7 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
             'role': widget.role,
             'first_name': _firstName.text.trim(),
             'last_name': _lastName.text.trim(),
+            if (_isGuardian) 'contact_phone': guardianPhonePayload(_phone.text),
           });
     final response = await _client
         .send(request)
@@ -284,6 +288,14 @@ class _AccountRegistrationPageState extends State<AccountRegistrationPage> {
                           const Text(
                             'La persona elegirá su propia contraseña al activar la cuenta.',
                           ),
+                          if (_isGuardian) ...[
+                            const SizedBox(height: 16),
+                            GuardianPhoneField(
+                              controller: _phone,
+                              enabled: enabled,
+                              error: _fieldErrors['contact_phone'],
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           FilledButton.icon(
                             onPressed: enabled ? _save : null,

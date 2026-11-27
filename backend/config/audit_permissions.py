@@ -6,7 +6,7 @@ is deliberately separate from immutable evidence and command receipts.
 
 APPEND_ONLY_TABLES = (
     'accounts_rolechange', 'accounts_accountaccesschange', 'accounts_accountregistration',
-    'accounts_recoveryevent',
+    'accounts_recoveryevent', 'accounts_accountcontactchange',
     'club_studentregistration', 'club_studentchange', 'club_enrollmentchange',
     'club_reentryconfirmation', 'club_guardianshipchange', 'club_teachingassignmentchange',
     'club_trainingsessionchange', 'club_trainingsessioncommand', 'club_cancellationrecipient',

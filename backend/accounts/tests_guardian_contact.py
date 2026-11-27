@@ -1,0 +1,96 @@
+import json
+from uuid import uuid4
+
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from .contact_fields import phone_digest
+from .models import AccountContactChange, AccountRegistration, User, UserRole
+
+
+@override_settings(ACCOUNT_ACTIVATION_URL='https://club.example/activar/')
+class GuardianContactTests(TestCase):
+    def setUp(self):
+        self.root = User.objects.create_user(username='elena.vega', role=UserRole.SUPER_ADMIN)
+        self.guardian = User.objects.create_user(username='camila.solis', role=UserRole.GUARDIAN)
+        self.teacher = User.objects.create_user(username='natalia.ferrada', role=UserRole.TEACHER)
+        self.client = APIClient()
+        self.client.force_authenticate(self.root)
+        self.url = f'/api/accounts/{self.guardian.pk}/contacto/'
+        self.data = {'request_id':str(uuid4()), 'revision':0, 'contact_phone':'1234 5678'}
+
+    def save(self, **changes):
+        return self.client.post(self.url, {**self.data, **changes}, format='json')
+
+    def test_guardian_phone_normalizes_and_audit_does_not_copy_number(self):
+        response = self.save()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['contact_phone'], '+56912345678')
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        event = AccountContactChange.objects.get()
+        self.assertEqual(event.after_digest, phone_digest('+56912345678'))
+        self.assertNotIn('12345678', json.dumps(AccountContactChange.objects.values().get(), default=str))
+        self.assertEqual(self.client.get(self.url).data['revision'], 1)
+
+    def test_retry_has_one_event_and_changed_payload_cannot_reuse_identifier(self):
+        self.assertEqual(self.save().status_code, 200)
+        self.assertEqual(self.save().status_code, 200)
+        self.assertEqual(self.save(contact_phone='87654321').status_code, 409)
+        self.assertEqual(AccountContactChange.objects.count(), 1)
+
+    def test_stale_editor_cannot_overwrite_another_administrative_change(self):
+        self.assertEqual(self.save().status_code, 200)
+        self.assertEqual(self.save(request_id=str(uuid4()), contact_phone='87654321').status_code, 409)
+        self.guardian.refresh_from_db()
+        self.assertEqual(self.guardian.contact_phone, '+56912345678')
+
+    def test_unchanged_save_also_binds_identifier(self):
+        self.save()
+        identifier = str(uuid4())
+        self.assertEqual(self.save(request_id=identifier, revision=1).status_code, 200)
+        self.assertEqual(self.save(request_id=identifier, revision=1, contact_phone='87654321').status_code, 409)
+        self.assertEqual(AccountContactChange.objects.count(), 2)
+
+    def test_phone_not_exposed_in_account_list_or_to_ordinary_roles(self):
+        self.save()
+        listed = self.client.get('/api/accounts/?role=guardian&page=1')
+        self.assertNotIn('contact_phone', listed.content.decode())
+        self.assertNotIn('12345678', listed.content.decode())
+        for person in (self.guardian, self.teacher):
+            self.client.force_authenticate(person)
+            self.assertEqual(self.client.get(self.url).status_code, 403)
+            self.assertEqual(self.save().status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+
+    def test_current_admin_role_rechecked_and_teacher_target_rejected(self):
+        teacher_url = f'/api/accounts/{self.teacher.pk}/contacto/'
+        self.assertEqual(self.client.get(teacher_url).status_code, 403)
+        User.objects.filter(pk=self.root.pk).update(role=UserRole.TEACHER)
+        self.assertEqual(self.save().status_code, 403)
+        self.assertFalse(AccountContactChange.objects.exists())
+
+    def test_invalid_contact_extra_fields_and_query_parameters_rejected(self):
+        for value in ('', '123', '+56abc1234567', '+56912345678/99'):
+            self.assertEqual(self.save(contact_phone=value).status_code, 400)
+        self.assertEqual(self.save(role=UserRole.SUPER_ADMIN).status_code, 400)
+        self.assertEqual(self.client.get(self.url+'?all=true').status_code, 400)
+        self.assertFalse(AccountContactChange.objects.exists())
+
+    def test_new_guardian_requires_phone_but_teacher_does_not(self):
+        data = {'request_id':str(uuid4()), 'first_name':'Paula', 'last_name':'Vera', 'role':UserRole.GUARDIAN}
+        url = '/api/accounts/registro-pendiente/'
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 400)
+        created = self.client.post(url, {**data,'contact_phone':'12345678'}, format='json')
+        self.assertEqual(created.status_code, 201)
+        target = User.objects.get(pk=created.data['id'])
+        self.assertEqual(target.contact_phone, '+56912345678')
+        self.assertNotIn('12345678', json.dumps(AccountRegistration.objects.get(target=target).payload))
+        self.assertEqual(self.client.post(url, {**data,'contact_phone':'87654321'}, format='json').status_code, 409)
+        data.update(request_id=str(uuid4()), role=UserRole.TEACHER)
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 201)
+
+    def test_database_rejects_student_or_teacher_phone_storage_on_account(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.filter(pk=self.teacher.pk).update(contact_phone='+56912345678')
