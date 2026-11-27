@@ -78,11 +78,16 @@ def order_data(order, user):
         rejection = order.events.filter(action='creation_rejected').first()
         if rejection and rejection.code in (EMAIL_REJECTION, 'reviewed_email'):
             labels['rejected'] = 'Correo no aceptado. Pulsa Nuevo intento e ingresa un correo válido.'
-    return {'id':str(order.pk),'kind':'monthly' if order.monthly_charge_id else 'extraordinary',
+    result = {'id':str(order.pk),'kind':'monthly' if order.monthly_charge_id else 'extraordinary',
             'charge_id':str(charge.pk),'amount':order.amount,'currency':'CLP','environment':order.environment,
             'merchant_name':order.merchant_name or 'Flow Sandbox','is_test':order.environment=='sandbox','state':order.state,'state_name':labels[order.state],
             'checkout_url':checkout,'expires_at_display':format_club_datetime(order.expires_at),
             'created_at_display':format_club_datetime(order.created_at)}
+    if order.state == 'excess':
+        from .flow_excess import excess_summary
+        result['excess_resolution'] = excess_summary(order)
+        result['state_name'] = result['excess_resolution']['status_name']
+    return result
 
 
 @transaction.atomic

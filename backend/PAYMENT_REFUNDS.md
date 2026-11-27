@@ -6,6 +6,9 @@ Decisión del MVP: Súper Admin registra devoluciones totales o parciales **ya c
 
 - Desde Historial de pagos → Detalle → Consultar o registrar devoluciones.
 - Solo pagos Flow confirmados y acreditados. Transferencias e intentos pendientes, inciertos o excedentes sin conciliar no califican.
+- Las devoluciones de excedentes verificados se registran en el flujo separado
+  de [conciliación](FLOW_EXCESS.md), con presupuesto propio y la misma unicidad
+  de referencia. No se mezclan con el resumen del pago acreditado.
 - Importe CLP entero positivo; suma acumulada como máximo igual al pago original. Se deriva Sandbox/producción de la operación original.
 - Número de reembolso Flow (`flowRefundOrder`, numérico, distinto del número del pago), fecha efectiva, motivo y confirmación expresa de que corresponde al pago y aparece completado en Flow. No basta el estado creado/aceptado ni una solicitud pendiente.
 - Se muestra la orden de pago Flow a Administración para contrastarla. No se pide ni almacena un token de devolución, cuenta bancaria, certificado o tarjeta.

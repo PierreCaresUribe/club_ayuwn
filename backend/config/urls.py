@@ -30,6 +30,7 @@ from club.notice_push_job import NoticePushJobView
 from club.notice_read_views import NoticeUnreadView, NoticeReadView, NoticeOpenView
 from club.charge_cancellations import ChargeCancellationView
 from club.payment_refunds import PaymentRefundView
+from club.flow_excess import ExcessCaseView, ExcessReviewView, ExcessRefundView
 from club.charge_corrections import ChargeCorrectionView
 from club.flow_views import FlowConnectionCheckView, FlowProductionConnectionCheckView
 from club.bank_transfer_views import BankTransferCreateView, BankTransferDetailView
@@ -74,6 +75,9 @@ urlpatterns = [
     path('api/jobs/flow-reconsulta/',FlowRecheckJobView.as_view(),name='api-flow-recheck-job'),
     path('api/pagos/historial/',PaymentHistoryListView.as_view(),name='api-payment-history'),
     path('api/pagos/flow/<uuid:order_id>/devoluciones/',PaymentRefundView.as_view(),name='api-payment-refunds'),
+    path('api/pagos/flow/<uuid:order_id>/conciliacion/',ExcessCaseView.as_view(),name='api-flow-excess-case'),
+    path('api/pagos/flow/<uuid:order_id>/conciliacion/revisiones/',ExcessReviewView.as_view(),name='api-flow-excess-review'),
+    path('api/pagos/flow/<uuid:order_id>/conciliacion/devoluciones/',ExcessRefundView.as_view(),name='api-flow-excess-refund'),
     path('api/pagos/historial/<str:source>/<uuid:payment_id>/',PaymentHistoryDetailView.as_view(),name='api-payment-history-detail'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/transferencia/',BankTransferCreateView.as_view(),name='api-bank-transfer-create'),
     path('api/pagos/transferencias/<uuid:transfer_id>/',BankTransferDetailView.as_view(),name='api-bank-transfer-detail'),

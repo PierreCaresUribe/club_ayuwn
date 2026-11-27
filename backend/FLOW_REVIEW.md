@@ -31,9 +31,11 @@ del reloj del teléfono. Una denegación limpia la información mostrada; el di�
 y su fondo no reutilizan la lista anterior como detalle autorizado.
 La expiración de sesión se propaga al inicio de sesión.
 
-Excedentes siguen sujetos a conciliación administrativa. No hay cancelación,
-reasignación, devolución ni resolución automática de RC03 en este panel. La
-consulta no crea una orden de reemplazo. La reconsulta periódica se prepara en
+El incremento [FLOW_EXCESS.md](FLOW_EXCESS.md) permite registrar seguimiento y
+devoluciones del excedente verificadas por Administración; la totalidad
+registrada cierra el caso administrativo y lo retira de «Por revisar».
+No ejecuta devoluciones ni reasignaciones; RC03 sigue sin resolverse automáticamente.
+La consulta no crea una orden de reemplazo. La reconsulta periódica se prepara en
 [SCHEDULED_FLOW_RECHECK.md](SCHEDULED_FLOW_RECHECK.md), con activación independiente.
 La conciliación extraordinaria permanece pendiente.
 

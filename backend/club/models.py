@@ -836,7 +836,8 @@ class PaymentCredit(models.Model):
 class PaymentRefund(models.Model):
     """Administrative evidence of a completed Flow refund; never initiates money movement."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    payment = models.ForeignKey(PaymentCredit, on_delete=models.PROTECT, related_name='refunds')
+    payment = models.ForeignKey(PaymentCredit, null=True, on_delete=models.PROTECT, related_name='refunds')
+    excess_order = models.ForeignKey(FlowOrder, null=True, on_delete=models.PROTECT, related_name='excess_refunds')
     amount = models.PositiveIntegerField()
     reference = models.CharField(max_length=30)
     reference_key = models.CharField(max_length=30)
@@ -851,6 +852,8 @@ class PaymentRefund(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gte=1,amount__lte=2147483647),name='club_refund_amount'),
+            models.CheckConstraint(condition=(models.Q(payment__isnull=False, excess_order__isnull=True) |
+                models.Q(payment__isnull=True, excess_order__isnull=False)), name='club_refund_one_source'),
             models.CheckConstraint(condition=~models.Q(reason=''),name='club_refund_reason'),
             models.CheckConstraint(condition=models.Q(environment__in=['sandbox','production']),name='club_refund_environment'),
             models.UniqueConstraint(fields=['environment','reference_key'],name='club_refund_reference_unique'),
@@ -863,3 +866,19 @@ class PaymentRefundEvent(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     action = models.CharField(max_length=30, default='recorded_completed')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class FlowExcessReviewEvent(models.Model):
+    """Append-only administrative follow-up; never changes a payment or its credit."""
+    order = models.ForeignKey(FlowOrder, on_delete=models.PROTECT, related_name='excess_reviews')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    note = models.CharField(max_length=300)
+    request_id = models.UUIDField()
+    payload_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['actor','request_id'], name='club_excess_review_request'),
+            models.CheckConstraint(condition=~models.Q(note=''), name='club_excess_review_note'),
+        ]

@@ -37,6 +37,21 @@ def refund_data(row, *, administrative):
     return result
 
 
+def validate_refund_evidence(order, data, paid_on):
+    if data['verified_completed'] is not True:
+        raise ValidationError('Comprueba en Flow la devolución completada y su correspondencia con este pago.')
+    today = timezone.localdate(timezone=club_timezone())
+    if not paid_on <= data['refunded_on'] <= today:
+        raise ValidationError('La fecha debe estar entre la confirmación del pago y hoy.')
+    reference = data['reference'].strip()
+    if re.fullmatch(r'[0-9]{1,30}', reference) is None or int(reference) <= 0:
+        raise ValidationError('Ingresa el número de reembolso de Flow, sin enlaces ni tokens.')
+    reference_key = str(int(reference))
+    if PaymentRefund.objects.filter(environment=order.environment, reference_key=reference_key).exists():
+        raise SessionConflict('Este reembolso de Flow ya fue registrado. Revisa el historial.')
+    return reference_key
+
+
 @transaction.atomic
 def record_refund(user, order_id, data):
     lock_financial_writes()
@@ -60,16 +75,9 @@ def record_refund(user, order_id, data):
     order = get_object_or_404(FlowOrder.objects.select_for_update(), pk=order_id)
     if order.state != 'paid' or order.amount != payment.amount or order.currency != 'CLP':
         raise SessionConflict('Este pago necesita revisión antes de registrar una devolución.')
-    today = timezone.localdate(timezone=club_timezone())
     paid_on = timezone.localtime(payment.created_at, club_timezone()).date()
-    if not paid_on <= data['refunded_on'] <= today:
-        raise ValidationError('La fecha debe estar entre la confirmación del pago y hoy.')
     reference = data['reference'].strip()
-    if re.fullmatch(r'[0-9]{1,30}', reference) is None or int(reference) <= 0:
-        raise ValidationError('Ingresa el número de reembolso de Flow, sin enlaces ni tokens.')
-    reference_key = str(int(reference))
-    if PaymentRefund.objects.filter(environment=order.environment, reference_key=reference_key).exists():
-        raise SessionConflict('Este reembolso de Flow ya fue registrado. Revisa el historial.')
+    reference_key = validate_refund_evidence(order, data, paid_on)
     refunded = payment.refunds.aggregate(total=Sum('amount'))['total'] or 0
     if refunded != data['expected_refunded_amount']:
         raise SessionConflict('Las devoluciones cambiaron. Actualiza antes de continuar.')

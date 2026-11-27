@@ -465,10 +465,17 @@ class _FlowPaymentPageState extends State<FlowPaymentPage>
                       ? 'El servidor confirmó el pago real con Flow. El concepto ya no se suma al pendiente.'
                       : 'El servidor confirmó este pago de prueba. El concepto ya no se suma al pendiente.',
                 ),
-              if (state == 'excess')
-                const Text(
-                  'Se recibió un pago excedente. Administración debe conciliarlo; no vuelvas a pagar este cobro.',
+              if (state == 'excess') ...[
+                Text(
+                  _order!['excess_resolution']?['closed'] == true
+                      ? 'Administración registró la devolución total del excedente tras verificarla en Flow. No se generó otro abono.'
+                      : 'Se recibió un pago excedente. Administración debe conciliarlo; no vuelvas a pagar este cobro.',
                 ),
+                if (_order!['excess_resolution'] is Map)
+                  Text(
+                    'Devuelto del excedente: \$${_order!['excess_resolution']['refunded_amount']} CLP',
+                  ),
+              ],
               if ({'creating', 'unknown', 'review'}.contains(state))
                 const Text(
                   'No inicies otro pago. Conservamos este intento para comprobar su resultado.',

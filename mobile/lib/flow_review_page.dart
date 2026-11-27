@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
+import 'flow_excess_page.dart';
 
 class _Failure implements Exception {
   const _Failure(this.status);
@@ -52,7 +53,8 @@ bool _valid(dynamic row) =>
     row['expires_at_display'] is String;
 String _money(dynamic value) =>
     '\$${'$value'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')} CLP';
-String? _colorState(String state) => state == 'paid'
+String? _colorState(String state, [bool resolved = false]) =>
+    state == 'paid' || (state == 'excess' && resolved)
     ? 'paid'
     : state == 'excess'
     ? 'overdue'
@@ -175,10 +177,27 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
       _rows = [];
       _loaded = false;
     });
-    await showDialog<void>(
+    final destination = await showDialog<String>(
       context: context,
       builder: (_) => _ReviewDialog(selected: row, call: _call),
     );
+    if (mounted && !_expired && destination == 'excess') {
+      final expired = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FlowExcessPage(
+            accessToken: widget.accessToken,
+            orderId: row['id'],
+            clientFactory: widget.clientFactory,
+          ),
+        ),
+      );
+      if (mounted && expired == true) {
+        _expired = true;
+        Navigator.pop(context, true);
+        return;
+      }
+    }
     if (mounted && !_expired) await _load(_page);
   }
 
@@ -271,7 +290,10 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
                     Text(_money(row['amount'])),
                     const SizedBox(height: 12),
                     ChargeStatusBadge(
-                      status: _colorState(row['state']),
+                      status: _colorState(
+                        row['state'],
+                        row['excess_resolution']?['closed'] == true,
+                      ),
                       label: row['state_name'],
                     ),
                     const SizedBox(height: 12),
@@ -432,7 +454,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               Text(_money(order['amount'])),
               const SizedBox(height: 12),
               ChargeStatusBadge(
-                status: _colorState(order['state']),
+                status: _colorState(
+                  order['state'],
+                  order['excess_resolution']?['closed'] == true,
+                ),
                 label: order['state_name'],
               ),
               const SizedBox(height: 16),
@@ -443,7 +468,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Text(
-                    'El pago excedente requiere conciliación administrativa antes de resolver su destino.',
+                    'El excedente no genera otro abono. Consulta su seguimiento y las devoluciones verificadas.',
                   ),
                 ),
               const SizedBox(height: 16),
@@ -478,6 +503,12 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cerrar'),
         ),
+        if (order != null)
+          if (order['state'] == 'excess')
+            OutlinedButton(
+              onPressed: _busy ? null : () => Navigator.pop(context, 'excess'),
+              child: const Text('Conciliar excedente'),
+            ),
         if (order != null)
           FilledButton(
             onPressed: _busy ? null : () => _run(_verify),

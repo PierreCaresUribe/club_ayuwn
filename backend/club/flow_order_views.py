@@ -1,8 +1,8 @@
 import hmac
 
 from django.http import HttpResponse
-from django.db.models import Q, Value
-from django.db.models.functions import Concat
+from django.db.models import Q, Value, Sum, F
+from django.db.models.functions import Concat, Coalesce
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers
@@ -31,7 +31,8 @@ class FlowReviewQuery(StrictInputSerializer):
 
 def review_rows():
     return FlowOrder.objects.select_related('monthly_charge__student','extraordinary_charge__student').annotate(
-        responsible_name=Concat('requested_by__first_name',Value(' '),'requested_by__last_name'))
+        responsible_name=Concat('requested_by__first_name',Value(' '),'requested_by__last_name'),
+        excess_refunded_total=Coalesce(Sum('excess_refunds__amount'), Value(0)))
 
 
 def admin_review_data(order,user):
@@ -90,7 +91,8 @@ class FlowOrderListView(NoticeBaseView):
         filters=query.validated_data
         rows=review_rows().order_by('-created_at','pk')
         if filters['state']=='attention':
-            rows=rows.filter(state__in=['creating','unknown','pending','review','excess'])
+            rows=rows.filter(Q(state__in=['creating','unknown','pending','review']) |
+                             Q(state='excess', excess_refunded_total__lt=F('amount')))
         elif filters['state']!='all':rows=rows.filter(state=filters['state'])
         if filters['search']:
             rows=rows.filter(Q(monthly_charge__student__display_name__icontains=filters['search']) |

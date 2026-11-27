@@ -16,6 +16,7 @@ APPEND_ONLY_TABLES = (
     'club_monthlychargeevent', 'club_extraordinarychargeevent', 'club_floworderevent',
     'club_banktransfer', 'club_banktransferevent', 'club_paymentcredit',
     'club_chargecancellation', 'club_paymentrefund', 'club_paymentrefundevent', 'club_noticeread',
+    'club_flowexcessreviewevent',
 )
 
 PERIOD_TABLE = 'club_studentgroupperiod'
