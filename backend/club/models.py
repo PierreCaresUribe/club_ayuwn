@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import BigIntegerRangeField, DateTimeRangeFi
 from django.db import models
 from django.utils import timezone
 from .identity_validation import name_key
+from .notice_push_models import NoticePushDelivery  # noqa: F401
 
 
 class TrainingGroup(models.Model):

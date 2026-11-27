@@ -223,3 +223,4 @@ FLOW_PRODUCTION_MERCHANT_NAME = os.environ.get('FLOW_PRODUCTION_MERCHANT_NAME', 
 # Not loaded at startup: missing Firebase must not prevent login or notice storage.
 FIREBASE_PROJECT_ID = os.environ.get('FIREBASE_PROJECT_ID', '')
 GOOGLE_APPLICATION_CREDENTIALS = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS', '')
+NOTICE_PUSH_ENABLED = os.environ.get('NOTICE_PUSH_ENABLED', 'false').lower() == 'true'

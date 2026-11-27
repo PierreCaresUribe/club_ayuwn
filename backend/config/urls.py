@@ -25,6 +25,7 @@ from accounts.activation_page import activation_page
 from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_recheck_job import FlowRecheckJobView
+from club.notice_push_job import NoticePushJobView
 from club.charge_cancellations import ChargeCancellationView
 from club.payment_refunds import PaymentRefundView
 from club.charge_corrections import ChargeCorrectionView
@@ -62,6 +63,7 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/jobs/notificaciones/', NoticePushJobView.as_view(), name='api-notice-push-job'),
     path('api/auth/recover/',PasswordRecoveryView.as_view(),name='api-password-recovery'),
     path('api/accounts/<int:user_id>/recovery/',RecoveryIssueView.as_view(),name='api-recovery-issue'),
     path('api/cobros/<str:kind>/<uuid:charge_id>/anular/', ChargeCancellationView.as_view(), name='api-charge-cancel'),

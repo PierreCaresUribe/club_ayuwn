@@ -153,4 +153,6 @@ def cancel_session(user, session_id, data):
     TrainingSessionChange.objects.create(session=row, actor=actor, action='cancelled', effective_at=now,
         changes={'before':'scheduled','after':'cancelled','reason':data['reason'],'notice_id':str(notice.pk)})
     TrainingSessionCommand.objects.create(session=row, actor=actor, request_id=data['request_id'], action='cancelled', payload_digest=command_digest(data))
+    from .notice_push import enqueue_notice
+    enqueue_notice(notice)
     return row

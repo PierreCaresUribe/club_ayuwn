@@ -202,12 +202,18 @@ class FirebaseClient:
         return self._notice_signal(fid, validate_only=True)
 
     @sensitive_variables()
-    def _notice_signal(self, fid, *, validate_only):
-        return self._send_message(fid, {
+    def _notice_signal(self, fid, *, validate_only, event_key=None, urgent=False):
+        message = {
             'notification': {'title': 'Club Ayüwn', 'body': 'Tienes un aviso para consultar.'},
             'android': {'restricted_package_name': PACKAGE, 'ttl': '300s',
                         'notification': {'visibility': 'PRIVATE'}},
-        }, validate_only=validate_only)
+        }
+        if event_key is not None:
+            if not isinstance(event_key, str) or not re.fullmatch(r'[a-f0-9]{32}', event_key) or type(urgent) is not bool:
+                raise FirebaseError('invalid_message_key')
+            message['android'].update(collapse_key=event_key, priority='high' if urgent else 'normal')
+            message['android']['notification']['tag'] = event_key
+        return self._send_message(fid, message, validate_only=validate_only)
 
     @sensitive_variables()
     def send_binding_challenge(self, fid, request_id, nonce):
@@ -219,6 +225,6 @@ class FirebaseClient:
         }, validate_only=False)
 
     @sensitive_variables()
-    def send_notice_signal(self, fid):
+    def send_notice_signal(self, fid, *, event_key=None, urgent=False):
         """Internal transport only. Caller must establish current authorization first."""
-        return self._notice_signal(fid, validate_only=False)
+        return self._notice_signal(fid, validate_only=False, event_key=event_key, urgent=urgent)

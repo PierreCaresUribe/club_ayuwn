@@ -55,6 +55,16 @@ def accepted(**changes):
 
 
 class FirebaseClientTests(SimpleTestCase):
+    def test_notice_retry_has_stable_android_tag_and_urgent_priority_without_private_content(self):
+        opener = Opener(oauth(), accepted())
+        self.gateway(opener).send_notice_signal(FID, event_key='b'*32, urgent=True)
+        message = json.loads(opener.requests[1][0].data)['message']
+        self.assertEqual(message['android']['collapse_key'], 'b'*32)
+        self.assertEqual(message['android']['notification']['tag'], 'b'*32)
+        self.assertEqual(message['android']['priority'], 'high')
+        self.assertNotIn('data', message)
+        self.assertEqual(message['notification']['body'], 'Tienes un aviso para consultar.')
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

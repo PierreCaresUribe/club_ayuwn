@@ -150,6 +150,8 @@ class NoticeListView(NoticeBaseView):
                 raise NoticeConflict()
             return Response(notice_data(existing, actor))
         notice = Notice.objects.create(author=actor, **data)
+        from .notice_push import enqueue_notice
+        enqueue_notice(notice)
         return Response(notice_data(notice, actor), status=201)
 
 
