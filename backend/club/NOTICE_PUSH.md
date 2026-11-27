@@ -11,11 +11,35 @@ aviso urgente existente. Antes de cada envío se comprueban nuevamente la cuenta
 vinculación, consentimiento, tutela/asignación y que el aviso no esté retirado.
 La autorización de consulta sigue aplicándose al abrir la aplicación.
 
-FCM recibe únicamente el título del club y «Tienes un aviso para consultar».
+El texto visible de FCM contiene solo el título del club y «Tienes un aviso para consultar».
 No se incluyen alumnas, grupo, motivo, título del aviso, importes ni enlaces.
 La señal urgente utiliza prioridad alta; esto no garantiza entrega inmediata.
 Un tag estable de Android reduce tarjetas duplicadas después de un timeout,
 pero no constituye garantía de entrega exactamente una vez.
+
+## Apertura y avisos no leídos
+
+Además del texto genérico, `data` lleva el tipo fijo `club_notice` y un UUID de
+entrega opaco. No incluye el contenido, nombres ni una URL arbitraria. Al pulsar
+la notificación, Android abre Avisos y resuelve esa referencia en Django. Se
+exige autenticación, que la entrega pertenezca a esa cuenta y que conserve
+autorización actual sobre el aviso. Cambiar de cuenta no transfiere el acceso.
+Si la sesión venció se conserva únicamente el destino en memoria mientras se
+solicita iniciar sesión; no se conserva el JWT ni el contenido en disco.
+
+Las lecturas son por cuenta y aviso. Consultar una lista, contar pendientes o
+resolver la referencia no marca leído. Flutter confirma la apertura del detalle
+mediante POST idempotente; el servidor fija la fecha de primera lectura.
+La marca indica apertura, no comprensión. Publicaciones propias y avisos
+retirados/no autorizados no incrementan el contador. Los avisos previos sin
+marca se muestran como no leídos; no se inventa un historial de lectura.
+
+Hay distintivos en Avisos y en la campana, y una marca en cada aviso no leído.
+Un mensaje FCM en primer plano actualiza el contador sin forzar navegación.
+También se revalida al volver a la app y cada minuto mientras está activa;
+esto permite actualizar la interfaz web sin habilitar web push. Un error de red
+se trata como estado desconocido, nunca como cero confirmado. Notificaciones
+anteriores sin referencia abren la bandeja, sin fingir conocer el aviso exacto.
 
 ## Operación
 

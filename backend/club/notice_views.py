@@ -1,6 +1,6 @@
 """Persistent notices, with authorization evaluated again on every request."""
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, PermissionDenied
@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from accounts.models import User, UserRole
 from accounts.pending_registration_views import StrictInputSerializer
 from config.time_display import format_club_datetime
-from .models import Notice, TeachingAssignment, TrainingGroup
+from .models import Notice, NoticeRead, TeachingAssignment, TrainingGroup
 from .views import readable_students
 
 
@@ -62,6 +62,9 @@ def notice_data(notice, user):
     return {
         "id": str(notice.pk), "title": notice.title, "body": notice.body,
         "is_urgent": notice.is_urgent,
+        "is_read": notice.author_id == user.pk or (
+            notice.read_by_user if hasattr(notice, 'read_by_user')
+            else NoticeRead.objects.filter(notice=notice, user=user).exists()),
         "scope": notice.scope, "group_id": notice.group_id,
         "group_name": notice.group.name if notice.group_id else None,
         "author_name": (
@@ -118,7 +121,9 @@ class NoticeOptionsView(NoticeBaseView):
 
 class NoticeListView(NoticeBaseView):
     def get(self, request):
-        notices = readable_notices(request.user).filter(withdrawn_at__isnull=True).select_related("author", "group").order_by("-created_at", "-pk")
+        notices = readable_notices(request.user).filter(withdrawn_at__isnull=True).annotate(
+            read_by_user=Exists(NoticeRead.objects.filter(notice_id=OuterRef('pk'), user=request.user))
+        ).select_related("author", "group").order_by("-created_at", "-pk")
         paginator = PageNumberPagination()
         paginator.page_size = 20
         page = paginator.paginate_queryset(notices, request, view=self)

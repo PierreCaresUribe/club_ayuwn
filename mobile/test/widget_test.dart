@@ -37,9 +37,12 @@ Future<List<_TrackedClient>> _signIn(
       // These tests exercise session handling without GPU shader assets.
       theme: ThemeData(splashFactory: InkRipple.splashFactory),
       home: LoginPage(
+        noticePollInterval: Duration.zero,
         clientFactory: () {
           final client = _TrackedClient((request) async {
             expect(request.followRedirects, isFalse);
+            if (request.url.path == '/api/avisos/no-leidos/')
+              return http.Response('{"unread_count":0}', 200);
             expect(request.method, 'POST');
             if (request.url.path == '/api/auth/login/') {
               expect(jsonDecode(request.body)['username'], 'persona.ficticia');

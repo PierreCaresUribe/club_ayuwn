@@ -26,6 +26,7 @@ from config.health import health
 from club.monthly_job import MonthlyJobView
 from club.flow_recheck_job import FlowRecheckJobView
 from club.notice_push_job import NoticePushJobView
+from club.notice_read_views import NoticeUnreadView, NoticeReadView, NoticeOpenView
 from club.charge_cancellations import ChargeCancellationView
 from club.payment_refunds import PaymentRefundView
 from club.charge_corrections import ChargeCorrectionView
@@ -107,6 +108,9 @@ urlpatterns = [
     path("api/entrenamientos/<uuid:session_id>/", TrainingSessionDetailView.as_view(), name="api-training-session"),
     path("api/entrenamientos/<uuid:session_id>/cancelar/", TrainingSessionCancelView.as_view(), name="api-training-session-cancel"),
     path("api/avisos/", NoticeListView.as_view(), name="api-notices"),
+    path('api/avisos/no-leidos/', NoticeUnreadView.as_view(), name='api-unread-notices'),
+    path('api/avisos/notificaciones/<uuid:delivery_id>/', NoticeOpenView.as_view(), name='api-notification-notice'),
+    path('api/avisos/<uuid:notice_id>/leer/', NoticeReadView.as_view(), name='api-read-notice'),
     path("api/avisos/opciones/", NoticeOptionsView.as_view(), name="api-notice-options"),
     path("api/avisos/<uuid:notice_id>/retirar/", NoticeWithdrawView.as_view(), name="api-notice-withdraw"),
     path("api/avisos/<uuid:notice_id>/", NoticeDetailView.as_view(), name="api-notice-detail"),

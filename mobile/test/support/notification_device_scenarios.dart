@@ -95,6 +95,8 @@ class DeviceHarness {
   DeviceHandler? challenge, confirm, disable;
 
   http.Client clientFactory() => MockClient((request) async {
+    if (request.url.path == '/api/avisos/no-leidos/')
+      return json({'unread_count': 0}, 200);
     calls.add(request);
     verify(
       !request.followRedirects,

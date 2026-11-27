@@ -62,7 +62,7 @@ class FirebaseClientTests(SimpleTestCase):
         self.assertEqual(message['android']['collapse_key'], 'b'*32)
         self.assertEqual(message['android']['notification']['tag'], 'b'*32)
         self.assertEqual(message['android']['priority'], 'high')
-        self.assertNotIn('data', message)
+        self.assertEqual(message['data'], {'type':'club_notice', 'delivery_id':'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'})
         self.assertEqual(message['notification']['body'], 'Tienes un aviso para consultar.')
 
     @classmethod

@@ -22,6 +22,8 @@ import 'notification_probe_page.dart';
 import 'firebase_device_gateway.dart';
 import 'notification_device_controller.dart';
 import 'notification_settings_page.dart';
+import 'notice_inbox_controller.dart';
+import 'firebase_notice_events.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,16 +95,26 @@ class _MyAppState extends State<MyApp> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.clientFactory, this.notificationController});
+  const LoginPage({
+    super.key,
+    this.clientFactory,
+    this.notificationController,
+    this.inboxController,
+    this.noticeEvents,
+    this.noticePollInterval = const Duration(minutes: 1),
+  });
 
   final http.Client Function()? clientFactory;
   final NotificationDeviceController? notificationController;
+  final NoticeInboxController? inboxController;
+  final NoticeEvents? noticeEvents;
+  final Duration noticePollInterval;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
@@ -114,10 +126,36 @@ class _LoginPageState extends State<LoginPage> {
   String _role = '';
   int _sessionGeneration = 0;
   late final NotificationDeviceController _notifications;
+  late final NoticeInboxController _inbox;
+  StreamSubscription<void>? _foregroundNotices;
+  StreamSubscription<NoticeOpening>? _noticeOpenings;
+  int _lastOpeningSequence = -1;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _inbox =
+        widget.inboxController ??
+        NoticeInboxController(
+          clientFactory: widget.clientFactory,
+          pollInterval: widget.noticePollInterval,
+          onExpired: () {
+            final token = _accessToken;
+            if (token != null) _expireSession(token, _sessionGeneration);
+          },
+        );
+    _inbox.addListener(_inboxChanged);
+    final events = widget.noticeEvents ?? FirebaseNoticeEvents();
+    _foregroundNotices = events.foreground.listen(
+      (_) => unawaited(_inbox.refresh()),
+      onError: (_) {},
+    );
+    _noticeOpenings = events.openings.listen(
+      _inbox.requestOpening,
+      onError: (_) {},
+    );
+    unawaited(_initialOpening(events));
     _notifications =
         widget.notificationController ??
         NotificationDeviceController(
@@ -128,10 +166,42 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_foregroundNotices?.cancel());
+    unawaited(_noticeOpenings?.cancel());
+    _inbox.removeListener(_inboxChanged);
+    if (widget.inboxController == null) _inbox.dispose();
     if (widget.notificationController == null) _notifications.dispose();
     _username.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _initialOpening(NoticeEvents events) async {
+    final sequence = _inbox.openingSequence;
+    try {
+      final opening = await events.initialOpening();
+      if (mounted && opening != null && sequence == _inbox.openingSequence) {
+        _inbox.requestOpening(opening);
+      }
+    } catch (_) {
+      /* Firebase must not block login. */
+    }
+  }
+
+  void _inboxChanged() {
+    if (!mounted) return;
+    if (_inbox.opening != null &&
+        _lastOpeningSequence != _inbox.openingSequence) {
+      _lastOpeningSequence = _inbox.openingSequence;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    if (_accessToken == null) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _inbox.setActive(state == AppLifecycleState.resumed);
   }
 
   Future<void> _login() async {
@@ -187,6 +257,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!mounted) return;
     if (token != null) _password.clear();
     if (token != null) _notifications.attachSession(token);
+    if (token != null) _inbox.attachSession(token);
     setState(() {
       _accessToken = token;
       _role = role;
@@ -228,9 +299,11 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _expireSession(String token, int generation) {
-    if (!mounted || _accessToken != token || _sessionGeneration != generation)
+    if (!mounted || _accessToken != token || _sessionGeneration != generation) {
       return;
+    }
     unawaited(_notifications.endSession(revokeRemoteSession: true));
+    _inbox.detach(keepOpening: true);
     _username.clear();
     _password.clear();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -251,6 +324,10 @@ class _LoginPageState extends State<LoginPage> {
     ClubModule.notices => NoticesPage(
       accessToken: token,
       clientFactory: widget.clientFactory,
+      initialDeliveryId: _inbox.opening?.deliveryId,
+      openFromNotification: _inbox.opening != null,
+      onOpeningHandled: _inbox.consumeOpening,
+      inbox: _inbox,
     ),
     ClubModule.training => TrainingSessionsPage(accessToken: token),
     ClubModule.absences => AbsenceNoticesPage(accessToken: token),
@@ -289,6 +366,7 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     unawaited(_notifications.endSession());
+    _inbox.detach();
 
     var closed = false;
     final client = widget.clientFactory?.call() ?? http.Client();
@@ -331,6 +409,7 @@ class _LoginPageState extends State<LoginPage> {
         onLogout: _logout,
         onSessionExpired: () => _expireSession(token, generation),
         showNotificationProbe: kDebugMode && !kIsWeb,
+        inbox: _inbox,
       );
     }
 
@@ -417,6 +496,11 @@ class _LoginPageState extends State<LoginPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_inbox.opening != null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text('Inicia sesión para consultar el aviso.'),
+            ),
           TextFormField(
             controller: _username,
             enabled: !_loading,

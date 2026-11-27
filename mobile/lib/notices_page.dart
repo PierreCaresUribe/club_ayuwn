@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'request_id.dart';
+import 'notice_inbox_controller.dart';
 
 typedef _Group = ({int id, String name});
 typedef _Notice = ({
@@ -17,6 +18,7 @@ typedef _Notice = ({
   String? body,
   bool canWithdraw,
   bool urgent,
+  bool isRead,
 });
 
 class _Failure implements Exception {
@@ -82,6 +84,7 @@ _Notice _parseNotice(dynamic value) {
       body: body,
       canWithdraw: value['can_withdraw'] == true,
       urgent: value['is_urgent'] == true,
+      isRead: value['is_read'] != false,
     );
   }
   throw const FormatException();
@@ -99,9 +102,21 @@ String _errorMessage(Object error) => switch (error) {
 };
 
 class NoticesPage extends StatefulWidget {
-  const NoticesPage({super.key, required this.accessToken, this.clientFactory});
+  const NoticesPage({
+    super.key,
+    required this.accessToken,
+    this.clientFactory,
+    this.initialDeliveryId,
+    this.openFromNotification = false,
+    this.onOpeningHandled,
+    this.inbox,
+  });
   final String accessToken;
   final http.Client Function()? clientFactory;
+  final String? initialDeliveryId;
+  final bool openFromNotification;
+  final void Function(String?)? onOpeningHandled;
+  final NoticeInboxController? inbox;
 
   @override
   State<NoticesPage> createState() => _NoticesPageState();
@@ -118,21 +133,41 @@ class _NoticesPageState extends State<NoticesPage> {
       _hasNext = false;
   int _page = 1, _total = 0;
   String? _error;
+  String? _pendingDelivery;
+  int _snapshot = 0;
+  bool _reloadAfterBusy = false;
+  bool get _active => mounted && (ModalRoute.of(context)?.isActive ?? false);
 
   @override
   void initState() {
     super.initState();
+    _pendingDelivery = widget.initialDeliveryId;
+    _snapshot = widget.inbox?.snapshotVersion ?? 0;
+    widget.inbox?.addListener(_inboxChanged);
+    if (widget.openFromNotification && _pendingDelivery == null)
+      widget.onOpeningHandled?.call(null);
     _load(1);
   }
 
   @override
   void dispose() {
+    widget.inbox?.removeListener(_inboxChanged);
     _api.close();
     super.dispose();
   }
 
+  void _inboxChanged() {
+    if (!mounted || _snapshot == widget.inbox?.snapshotVersion) return;
+    _snapshot = widget.inbox!.snapshotVersion;
+    if (_busy) {
+      _reloadAfterBusy = true;
+    } else {
+      unawaited(_load(_page));
+    }
+  }
+
   void _fail(Object error) {
-    if (!mounted) return;
+    if (!_active) return;
     if (error case _Failure(status: 401)) {
       Navigator.of(context).pop(true);
       return;
@@ -180,7 +215,7 @@ class _NoticesPageState extends State<NoticesPage> {
               },
           ];
           final notices = results.map(_parseNotice).toList();
-          if (!mounted) return;
+          if (!_active) return;
           setState(() {
             _items = notices;
             _groups = parsedGroups;
@@ -201,6 +236,12 @@ class _NoticesPageState extends State<NoticesPage> {
       _fail(error);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+    if (mounted && _loaded && _error == null && _pendingDelivery != null) {
+      await _openNotification();
+    } else if (mounted && _reloadAfterBusy) {
+      _reloadAfterBusy = false;
+      unawaited(_load(_page));
     }
   }
 
@@ -223,8 +264,40 @@ class _NoticesPageState extends State<NoticesPage> {
       // Loading ends with the request, not when the reader closes the dialog.
       if (mounted) setState(() => _busy = false);
     }
-    if (!mounted) return;
-    final withdraw = await showDialog<bool>(
+    if (!_active) return;
+    await _showNotice(notice);
+  }
+
+  Future<void> _openNotification() async {
+    final delivery = _pendingDelivery;
+    if (_busy ||
+        delivery == null ||
+        !RegExp(noticeDeliveryPattern).hasMatch(delivery))
+      return;
+    setState(() => _busy = true);
+    _Notice? notice;
+    try {
+      notice = _parseNotice(
+        await _api.call('GET', '/api/avisos/notificaciones/$delivery/'),
+      );
+      if (!_active) return;
+      _pendingDelivery = null;
+      widget.onOpeningHandled?.call(delivery);
+    } on Exception catch (error) {
+      if (error is _Failure && [403, 404].contains(error.status)) {
+        _pendingDelivery = null;
+        widget.onOpeningHandled?.call(delivery);
+      }
+      _fail(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (_active && notice != null) await _showNotice(notice);
+  }
+
+  Future<void> _showNotice(_Notice notice) async {
+    if (!_active) return;
+    final dialog = showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(notice.title),
@@ -264,7 +337,47 @@ class _NoticesPageState extends State<NoticesPage> {
         ],
       ),
     );
+    if (!notice.isRead) unawaited(_markRead(notice));
+    final withdraw = await dialog;
     if (withdraw == true && mounted) await _withdraw(notice);
+  }
+
+  Future<void> _markRead(_Notice notice) async {
+    if (mounted) {
+      try {
+        final result = await _api.call(
+          'POST',
+          '/api/avisos/${notice.id}/leer/',
+          const {},
+        );
+        if (result is! Map ||
+            result['id'] != notice.id ||
+            result['is_read'] != true)
+          throw const FormatException();
+        if (!_active) return;
+        setState(
+          () => _items = [
+            for (final row in _items)
+              row.id == notice.id
+                  ? (
+                      id: row.id,
+                      title: row.title,
+                      destination: row.destination,
+                      author: row.author,
+                      date: row.date,
+                      body: row.body,
+                      canWithdraw: row.canWithdraw,
+                      urgent: row.urgent,
+                      isRead: true,
+                    )
+                  : row,
+          ],
+        );
+        unawaited(widget.inbox?.refresh());
+      } on Exception catch (error) {
+        _fail(error);
+      }
+    }
   }
 
   Future<void> _withdraw(_Notice notice) async {
@@ -439,15 +552,23 @@ class _NoticesPageState extends State<NoticesPage> {
                             horizontal: 16,
                             vertical: 10,
                           ),
-                          leading: Icon(
-                            item.urgent
-                                ? Icons.priority_high
-                                : Icons.campaign_outlined,
-                            color: item.urgent
-                                ? Theme.of(context).colorScheme.error
-                                : null,
+                          leading: Badge(
+                            isLabelVisible: !item.isRead,
+                            child: Icon(
+                              item.urgent
+                                  ? Icons.priority_high
+                                  : Icons.campaign_outlined,
+                              color: item.urgent
+                                  ? Theme.of(context).colorScheme.error
+                                  : null,
+                            ),
                           ),
-                          title: Text(item.title),
+                          title: Text(
+                            item.title,
+                            style: item.isRead
+                                ? null
+                                : const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
@@ -491,7 +612,6 @@ class _NoticesPageState extends State<NoticesPage> {
 
 class _NoticeComposePage extends StatefulWidget {
   const _NoticeComposePage({
-    super.key,
     required this.accessToken,
     required this.canGeneral,
     required this.groups,

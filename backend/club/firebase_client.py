@@ -213,6 +213,7 @@ class FirebaseClient:
                 raise FirebaseError('invalid_message_key')
             message['android'].update(collapse_key=event_key, priority='high' if urgent else 'normal')
             message['android']['notification']['tag'] = event_key
+            message['data'] = {'type': 'club_notice', 'delivery_id': str(UUID(hex=event_key))}
         return self._send_message(fid, message, validate_only=validate_only)
 
     @sensitive_variables()

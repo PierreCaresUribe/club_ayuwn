@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'appearance.dart';
+import 'notice_inbox_controller.dart';
 
 enum ClubModule {
   students,
@@ -27,6 +28,7 @@ class ClubShell extends StatefulWidget {
     required this.onLogout,
     required this.onSessionExpired,
     this.showNotificationProbe = false,
+    this.inbox,
   });
 
   final String role;
@@ -34,12 +36,56 @@ class ClubShell extends StatefulWidget {
   final VoidCallback onLogout;
   final VoidCallback onSessionExpired;
   final bool showNotificationProbe;
+  final NoticeInboxController? inbox;
 
   @override
   State<ClubShell> createState() => _ClubShellState();
 }
 
 class _ClubShellState extends State<ClubShell> {
+  int _lastOpening = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.inbox?.addListener(_inboxChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _inboxChanged());
+  }
+
+  @override
+  void dispose() {
+    widget.inbox?.removeListener(_inboxChanged);
+    super.dispose();
+  }
+
+  void _inboxChanged() {
+    if (!mounted) return;
+    setState(() {});
+    final inbox = widget.inbox;
+    if (inbox == null ||
+        inbox.opening == null ||
+        _lastOpening == inbox.openingSequence)
+      return;
+    _lastOpening = inbox.openingSequence;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _knownRole) _select(_Section.notices);
+    });
+  }
+
+  Widget _noticeIcon(IconData icon) => Badge(
+    key: const ValueKey('notice-unread-badge'),
+    isLabelVisible: (widget.inbox?.unreadCount ?? 0) > 0,
+    label: Text(
+      (widget.inbox?.unreadCount ?? 0) > 99
+          ? '99+'
+          : '${widget.inbox?.unreadCount ?? 0}',
+    ),
+    child: Icon(icon),
+  );
+
+  Widget _destinationIcon(_Destination item) => item.section == _Section.notices
+      ? _noticeIcon(item.icon)
+      : Icon(item.icon);
   final _navigator = GlobalKey<NavigatorState>();
   _Section _selected = _Section.home;
   var _navigationEpoch = 0;
@@ -289,9 +335,9 @@ class _ClubShellState extends State<ClubShell> {
       actions: [
         if (MediaQuery.sizeOf(context).width < 900) const DesktopThemeToggle(),
         IconButton(
-          tooltip: 'Notificaciones',
-          onPressed: () => _openModule(ClubModule.notifications),
-          icon: const Icon(Icons.notifications_outlined),
+          tooltip: 'Avisos pendientes',
+          onPressed: () => _select(_Section.notices),
+          icon: _noticeIcon(Icons.notifications_outlined),
         ),
         if (MediaQuery.sizeOf(context).width < 900)
           IconButton(
@@ -439,7 +485,7 @@ class _ClubShellState extends State<ClubShell> {
                 destinations: [
                   for (final item in destinations)
                     NavigationRailDestination(
-                      icon: Icon(item.icon),
+                      icon: _destinationIcon(item),
                       label: Text(item.label),
                     ),
                 ],
@@ -451,8 +497,14 @@ class _ClubShellState extends State<ClubShell> {
               onPopWithResult: (result) => _navigator.currentState!.pop(result),
               child: Navigator(
                 key: _navigator,
-                onGenerateRoute: (_) =>
-                    MaterialPageRoute<bool>(builder: (_) => _home()),
+                onGenerateRoute: (_) => MaterialPageRoute<bool>(
+                  builder: (_) => widget.inbox == null
+                      ? _home()
+                      : ListenableBuilder(
+                          listenable: widget.inbox!,
+                          builder: (_, _) => _home(),
+                        ),
+                ),
               ),
             ),
           ),
@@ -468,7 +520,7 @@ class _ClubShellState extends State<ClubShell> {
               destinations: [
                 for (final item in destinations)
                   NavigationDestination(
-                    icon: Icon(item.icon),
+                    icon: _destinationIcon(item),
                     label: item.label,
                   ),
               ],

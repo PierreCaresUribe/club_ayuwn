@@ -246,7 +246,10 @@ void main() {
           navigatorKey: rootKey,
           theme: ThemeData(splashFactory: NoSplash.splashFactory),
           home: LoginPage(
+            noticePollInterval: Duration.zero,
             clientFactory: () => MockClient((request) async {
+              if (request.url.path == '/api/avisos/no-leidos/')
+                return http.Response('{"unread_count":0}', 200);
               if (request.url.path == '/api/auth/login/') {
                 return http.Response(
                   jsonEncode({
