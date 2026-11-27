@@ -6,6 +6,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.views.decorators.debug import sensitive_variables
 
 from .render_environment import render_environment
+from .audit_permissions import APPEND_ONLY_TABLES, PERIOD_TABLE, PERIOD_CLOSE_COLUMNS, PERIOD_TRIGGER
 
 
 @sensitive_variables()
@@ -110,17 +111,27 @@ def grant_runtime_permissions(connection, role):
         cursor.execute(sql.SQL(
             "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {}"
         ).format(identifier))
-        cursor.execute("SELECT to_regclass('public.django_migrations')")
-        if cursor.fetchone()[0] is not None:
-            cursor.execute(sql.SQL(
-                "REVOKE INSERT, UPDATE, DELETE ON TABLE public.django_migrations FROM {}"
-            ).format(identifier))
-        # Payment evidence and allocations are append-only for the web role.
-        for table in ('club_banktransfer', 'club_banktransferevent', 'club_paymentcredit', 'club_chargecancellation', 'club_paymentrefund', 'club_paymentrefundevent', 'accounts_recoveryevent'):
-            cursor.execute('SELECT to_regclass(%s)', ['public.'+table])
-            if cursor.fetchone()[0] is not None:
-                cursor.execute(sql.SQL('REVOKE UPDATE, DELETE ON TABLE {} FROM {}').format(
-                    sql.Identifier('public', table), identifier))
+        # PUBLIC privileges and explicit column grants survive a table-level
+        # REVOKE. Remove both before assigning the narrow evidence policy.
+        protected = [*APPEND_ONLY_TABLES, PERIOD_TABLE, 'django_migrations']
+        cursor.execute('''SELECT c.relname, array_agg(a.attname ORDER BY a.attnum)
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+            WHERE n.nspname='public' AND c.relname=ANY(%s)
+            GROUP BY c.relname ORDER BY c.relname''', [protected])
+        for table, columns in cursor.fetchall():
+            relation = sql.Identifier('public', table)
+            cursor.execute(sql.SQL('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE {} FROM {}, PUBLIC').format(
+                relation, identifier))
+            cursor.execute(sql.SQL('REVOKE UPDATE ({}) ON TABLE {} FROM {}, PUBLIC').format(
+                sql.SQL(', ').join(map(sql.Identifier, columns)), relation, identifier))
+            if table == 'django_migrations':
+                cursor.execute(sql.SQL('REVOKE INSERT ON TABLE {} FROM {}, PUBLIC').format(relation, identifier))
+                cursor.execute(sql.SQL('REVOKE INSERT ({}) ON TABLE {} FROM {}, PUBLIC').format(
+                    sql.SQL(', ').join(map(sql.Identifier, columns)), relation, identifier))
+            if table == PERIOD_TABLE:
+                cursor.execute(sql.SQL('GRANT UPDATE ({}) ON TABLE {} TO {}').format(
+                    sql.SQL(', ').join(map(sql.Identifier, PERIOD_CLOSE_COLUMNS)), relation, identifier))
 
 
 def verify_runtime_connection(connection, role):
@@ -140,8 +151,29 @@ def verify_runtime_connection(connection, role):
             "AND has_table_privilege(current_user, 'public.accounts_user', 'INSERT') "
             "AND has_table_privilege(current_user, 'public.accounts_user', 'UPDATE') "
             "AND has_table_privilege(current_user, 'public.accounts_user', 'DELETE'), "
-            "has_table_privilege(current_user, 'public.django_migrations', 'INSERT,UPDATE,DELETE')"
+            "has_table_privilege(current_user, 'public.django_migrations', 'INSERT,UPDATE,DELETE,TRUNCATE') "
+            "OR has_any_column_privilege(current_user, 'public.django_migrations', 'INSERT,UPDATE')"
         )
         account_access, migration_write = cursor.fetchone()
         if not account_access or migration_write:
             raise ImproperlyConfigured("Revisa los permisos de datos y el registro de migraciones.")
+        cursor.execute('''SELECT name FROM unnest(%s::text[]) AS evidence(name)
+            CROSS JOIN LATERAL (SELECT to_regclass('public.' || name) AS oid) relation
+            WHERE CASE WHEN relation.oid IS NULL THEN true ELSE
+                NOT has_table_privilege(current_user, relation.oid, 'SELECT')
+                OR NOT has_table_privilege(current_user, relation.oid, 'INSERT')
+                OR has_table_privilege(current_user, relation.oid, 'UPDATE,DELETE,TRUNCATE')
+                OR has_any_column_privilege(current_user, relation.oid, 'UPDATE') END''',
+            [list(APPEND_ONLY_TABLES)])
+        if cursor.fetchall():
+            raise ImproperlyConfigured('Los historiales requieren lectura e inserción, sin modificación ni borrado.')
+        cursor.execute('''SELECT
+            NOT has_table_privilege(current_user, 'public.club_studentgroupperiod', 'UPDATE,DELETE,TRUNCATE'),
+            bool_and(has_column_privilege(current_user, 'public.club_studentgroupperiod', a.attname, 'UPDATE')
+                = (a.attname=ANY(%s))),
+            EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.club_studentgroupperiod'::regclass
+                AND tgname=%s AND tgenabled IN ('O','A') AND NOT tgisinternal)
+            FROM pg_attribute a WHERE a.attrelid='public.club_studentgroupperiod'::regclass
+                AND a.attnum>0 AND NOT a.attisdropped''', [list(PERIOD_CLOSE_COLUMNS), PERIOD_TRIGGER])
+        if cursor.fetchone() != (True, True, True):
+            raise ImproperlyConfigured('Los períodos de grupo solo pueden registrar su primer cierre autorizado.')

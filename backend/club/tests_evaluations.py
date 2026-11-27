@@ -9,7 +9,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from accounts.models import User, UserRole
-from .models import Enrollment, Evaluation, EvaluationChange, EvaluationCommand, TeachingAssignment
+from .models import Enrollment, Evaluation, EvaluationChange, EvaluationCommand, TeachingAssignment, StudentGroupPeriod
 from .tests_notices import NoticeFixtures
 
 
@@ -159,6 +159,12 @@ class EvaluationTests(EvaluationFixtures, TestCase):
     def test_club_date_uses_server_santiago_day_not_utc_or_device_day(self):
         from datetime import datetime, timezone as tz
         clock=datetime(2026,11,22,1,0,tzinfo=tz.utc)
+        # Keep authorization fixtures valid at the simulated server instant,
+        # regardless of the actual day on which this regression is executed.
+        self.assignment.starts_at=clock-timedelta(days=1)
+        self.assignment.save(update_fields=['starts_at'])
+        Enrollment.objects.filter(student=self.student).update(starts_at=clock-timedelta(days=1))
+        StudentGroupPeriod.objects.filter(student=self.student).update(starts_at=clock-timedelta(days=1))
         with patch('club.evaluation_views.timezone.now',return_value=clock):
             response=self.client_for(self.teacher).get(f'/api/alumnas/{self.student.pk}/evaluaciones/')
             self.assertEqual(response.data['today'],'2026-11-21')

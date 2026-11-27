@@ -53,7 +53,10 @@ def record_refund(user, order_id, data):
     if data['verified_completed'] is not True:
         raise ValidationError('Comprueba en Flow la devolución completada y su correspondencia con este pago.')
     # Only the immutable credited payment qualifies; no pending, excess or transfer operation.
-    payment = get_object_or_404(PaymentCredit.objects.select_for_update(), order_id=order_id)
+    # PaymentCredit is append-only for this role. Its row never changes; the
+    # financial advisory lock already serializes concurrent refund totals.
+    # SELECT FOR UPDATE would unnecessarily require UPDATE on this evidence.
+    payment = get_object_or_404(PaymentCredit.objects, order_id=order_id)
     order = get_object_or_404(FlowOrder.objects.select_for_update(), pk=order_id)
     if order.state != 'paid' or order.amount != payment.amount or order.currency != 'CLP':
         raise SessionConflict('Este pago necesita revisión antes de registrar una devolución.')
