@@ -546,28 +546,74 @@ class _NoticesPageState extends State<NoticesPage> {
                     separatorBuilder: (_, index) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final item = _items[index];
+                      final theme = Theme.of(context);
+                      final colors = theme.colorScheme;
                       return Card.outlined(
+                        color: item.isRead
+                            ? null
+                            : Color.alphaBlend(
+                                colors.primary.withValues(alpha: 0.12),
+                                colors.surface,
+                              ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: item.isRead
+                                ? colors.outlineVariant
+                                : Color.lerp(
+                                    colors.outlineVariant,
+                                    colors.primary,
+                                    0.2,
+                                  )!,
+                            width: 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
                         child: ListTile(
+                          subtitleTextStyle: theme.textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 10,
                           ),
-                          leading: Badge(
-                            isLabelVisible: !item.isRead,
-                            child: Icon(
-                              item.urgent
-                                  ? Icons.priority_high
-                                  : Icons.campaign_outlined,
-                              color: item.urgent
-                                  ? Theme.of(context).colorScheme.error
-                                  : null,
-                            ),
+                          leading: Icon(
+                            item.urgent
+                                ? Icons.priority_high
+                                : Icons.campaign_outlined,
+                            color: item.urgent ? colors.error : null,
                           ),
-                          title: Text(
-                            item.title,
-                            style: item.isRead
-                                ? null
-                                : const TextStyle(fontWeight: FontWeight.bold),
+                          title: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.title,
+                                  style: item.isRead
+                                      ? null
+                                      : const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                ),
+                              ),
+                              if (!item.isRead)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 10,
+                                    top: 6,
+                                  ),
+                                  child: Semantics(
+                                    label: 'Sin leer',
+                                    child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFE53935),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),
