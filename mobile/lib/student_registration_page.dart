@@ -338,6 +338,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                               const SizedBox(height: 16),
                               StudentIdentityFields(
                                 values: _identity,
+                                includeAddress: false,
                                 enabled: !_busy,
                                 today: _today,
                                 errors: _fieldErrors,
@@ -424,6 +425,13 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                 const Text(
                                   'Primero debe existir una cuenta activa de apoderado.',
                                 ),
+                              const SizedBox(height: 16),
+                              StudentAddressFields(
+                                values: _identity,
+                                enabled: !_busy,
+                                guardianSelected: _guardian != null,
+                                errors: _fieldErrors,
+                              ),
                               const SizedBox(height: 16),
                               const Text(
                                 'El apoderado principal podrá consultar la ficha. '

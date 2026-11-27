@@ -7,10 +7,10 @@ from django.utils.crypto import salted_hmac
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 from .identity_validation import name_key, normalize_run
-from .models import Student
+from .models import Student, Guardianship
 
 
-PROFILE_FIELDS = ("birth_date", "address", "run")
+PROFILE_FIELDS = ("birth_date", "address", "address_mode", "run")
 
 
 def command_digest(data):
@@ -44,6 +44,7 @@ class IdentityFieldsMixin(serializers.Serializer):
     # the student's profile. Contact information belongs to the guardian.
     contact_phone = serializers.CharField(required=False, max_length=64, allow_blank=True, write_only=True)
     address = serializers.CharField(required=False, max_length=250, allow_blank=True)
+    address_mode = serializers.ChoiceField(choices=['none', 'guardian', 'custom'], required=False)
     run = RunField(required=False)
     duplicate_review_reason = serializers.CharField(required=False, max_length=300, allow_blank=True)
 
@@ -62,18 +63,50 @@ class IdentityFieldsMixin(serializers.Serializer):
         return value
 
 
-def profile_values(data, student=None):
+def primary_guardian(student, *, lock=False):
+    if student is None:
+        return None
+    now = timezone.now()
+    links = Guardianship.objects.filter(student=student, kind='primary', starts_at__lte=now,
+        revoked_at__isnull=True, guardian__role='guardian', guardian__is_active=True).filter(
+        Q(ends_at__isnull=True) | Q(ends_at__gt=now)).select_related('guardian')
+    if lock:
+        links = links.select_for_update(of=('self', 'guardian'))
+    link = links.order_by('-starts_at', '-pk').first()
+    return link.guardian if link else None
+
+
+def profile_values(data, student=None, *, guardian=None):
     profile = {field: data.get(field, getattr(student, field) if student else (None if field in ("birth_date", "run") else "")) for field in PROFILE_FIELDS}
+    mode = data.get('address_mode')
+    if mode is None:
+        # Old clients may still send a typed address without a mode.
+        mode = ('custom' if data['address'] else 'none') if 'address' in data else (
+            student.address_mode if student else 'none')
+    profile['address_mode'] = mode
     errors = {}
     if profile["birth_date"] is None:
         errors["birth_date"] = "Registra la fecha de nacimiento."
+    if mode == 'guardian':
+        guardian = guardian or primary_guardian(student, lock=True)
+        if guardian is None or not guardian.contact_address:
+            errors['address_mode'] = 'El apoderado principal no tiene domicilio registrado. Completa sus datos o elige otra opción.'
+        profile['address'] = ''
+    elif mode == 'none':
+        profile['address'] = ''
+    elif not profile['address'].strip():
+        errors['address'] = 'Ingresa el domicilio diferente o elige sin domicilio.'
     if errors:
         raise serializers.ValidationError(errors)
     return profile
 
 
 def private_profile_data(student):
-    return {"profile": {field: getattr(student, field) for field in PROFILE_FIELDS},
+    profile = {field: getattr(student, field) for field in PROFILE_FIELDS}
+    if student.address_mode == 'guardian':
+        guardian = primary_guardian(student)
+        profile['address'] = guardian.contact_address if guardian else ''
+    return {"profile": profile,
             "profile_complete": bool(student.birth_date),
             "today": timezone.localdate().isoformat()}
 
@@ -106,6 +139,6 @@ def check_identity(name, profile, *, exclude_id=None, review_reason=""):
 def record_profile_changes(changes, before, after, *, reviewed=False, reason=""):
     fields = [field for field in PROFILE_FIELDS if before.get(field, None if field in ("birth_date", "run") else "") != after.get(field)]
     if fields or reviewed:
-        labels = {"birth_date": "nacimiento", "contact_phone": "teléfono", "address": "domicilio", "run": "RUN"}
+        labels = {"birth_date": "nacimiento", "address": "domicilio", "address_mode": "opción de domicilio", "run": "RUN"}
         changes["profile"] = {"before": None, "after": "Datos registrados: " + ', '.join(labels[field] for field in fields) if fields else "Coincidencias revisadas",
                               "reason": reason or "Actualización de datos administrativos"}

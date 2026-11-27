@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import serializers
@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from club.notice_views import NoticeBaseView
 from club.student_identity import command_digest
 from club.training_sessions import SessionConflict
-from .contact_fields import GuardianPhoneField, phone_digest
+from .contact_fields import GuardianPhoneField, AccountRunField, profile_digest, is_duplicate_run
 from .models import AccountContactChange, User, UserRole
 from .pending_registration_views import StrictInputSerializer
 
@@ -17,10 +17,13 @@ class ContactInput(StrictInputSerializer):
     request_id = serializers.UUIDField()
     revision = serializers.IntegerField(min_value=0)
     contact_phone = GuardianPhoneField()
+    contact_address = serializers.CharField(required=False, max_length=250, allow_blank=True)
+    run = AccountRunField(required=False)
 
 
 def contact_data(user):
-    return {'id':user.pk, 'contact_phone':user.contact_phone, 'revision':user.contact_revision}
+    return {'id':user.pk, 'contact_phone':user.contact_phone, 'contact_address':user.contact_address,
+            'run':user.run, 'revision':user.contact_revision}
 
 
 @method_decorator(sensitive_post_parameters(), name='dispatch')
@@ -29,12 +32,12 @@ class GuardianContactView(NoticeBaseView):
         rows = User.objects.select_for_update(no_key=True) if lock else User.objects
         actor = rows.filter(pk=request.user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
         if actor is None:
-            raise PermissionDenied('Solo Administración puede gestionar el contacto del apoderado.')
+            raise PermissionDenied('Solo Administración puede gestionar estos datos.')
         return actor
 
     def target(self, user_id, *, lock=False):
         rows = User.objects.select_for_update(no_key=True) if lock else User.objects
-        target = rows.filter(pk=user_id, role=UserRole.GUARDIAN).first()
+        target = rows.filter(pk=user_id, role__in=[UserRole.GUARDIAN, UserRole.TEACHER]).first()
         if target is None:
             raise PermissionDenied('No tienes permiso para gestionar este contacto.')
         return target
@@ -64,11 +67,19 @@ class GuardianContactView(NoticeBaseView):
         if target.contact_revision != data['revision']:
             raise SessionConflict('El contacto cambió. Actualiza antes de guardar.')
         # Bind every accepted request, including a save of the current value.
-        before = phone_digest(target.contact_phone)
+        before = profile_digest(target.contact_phone, target.contact_address, target.run)
         target.contact_phone = data['contact_phone']
+        target.contact_address = data.get('contact_address', target.contact_address)
+        target.run = data.get('run', target.run)
         target.contact_revision += 1
-        target.save(update_fields=['contact_phone','contact_revision'])
+        try:
+            with transaction.atomic():
+                target.save(update_fields=['contact_phone','contact_address','run','contact_revision'])
+        except IntegrityError as error:
+            if is_duplicate_run(error):
+                raise serializers.ValidationError({'run':'Ya existe una cuenta de este rol con ese RUN.'}) from None
+            raise
         AccountContactChange.objects.create(actor=actor, target=target, request_id=data['request_id'],
-            payload_digest=digest, before_digest=before, after_digest=phone_digest(target.contact_phone),
+            payload_digest=digest, before_digest=before, after_digest=profile_digest(target.contact_phone, target.contact_address, target.run),
             revision=target.contact_revision)
         return Response(contact_data(target))

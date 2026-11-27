@@ -19,6 +19,8 @@ class UserRole(models.TextChoices):
 
 class User(AbstractUser):
     contact_phone = models.CharField(max_length=16, blank=True, default='', db_default='')
+    contact_address = models.CharField(max_length=250, blank=True, default='', db_default='')
+    run = models.CharField(max_length=10, null=True, blank=True)
     contact_revision = models.PositiveIntegerField(default=0, db_default=0)
     role = models.CharField(
         max_length=11,
@@ -31,7 +33,12 @@ class User(AbstractUser):
     class Meta(AbstractUser.Meta):
         constraints = [
             models.CheckConstraint(condition=models.Q(contact_phone='') | models.Q(
-                role='guardian', contact_phone__regex=r'^\+[1-9][0-9]{6,14}$'), name='accounts_guardian_phone'),
+                role__in=['guardian', 'teacher'], contact_phone__regex=r'^\+[1-9][0-9]{6,14}$'), name='accounts_contact_phone'),
+            models.CheckConstraint(condition=models.Q(run__isnull=True) | models.Q(
+                run__regex=r'^[1-9][0-9]{0,7}-[0-9K]$'), name='accounts_run_canonical'),
+            # A person may hold separate teacher and guardian accounts.
+            models.UniqueConstraint(fields=['role', 'run'], condition=models.Q(run__isnull=False),
+                                    name='accounts_role_run_unique'),
             models.UniqueConstraint(
                 Lower("username"), name="accounts_user_username_ci_unique",
             ),

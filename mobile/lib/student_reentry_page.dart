@@ -333,6 +333,7 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
                             const SizedBox(height: 20),
                             StudentIdentityFields(
                               values: _identity,
+                              includeAddress: false,
                               enabled: _editable,
                               today: _today,
                             ),
@@ -360,6 +361,12 @@ class _StudentReentryPageState extends State<StudentReentryPage> {
                               ],
                               onSelected: (value) =>
                                   setState(() => _guardian = value),
+                            ),
+                            const SizedBox(height: 16),
+                            StudentAddressFields(
+                              values: _identity,
+                              enabled: _editable,
+                              guardianSelected: _guardian != null,
                             ),
                             const SizedBox(height: 20),
                             DropdownButtonFormField<int>(

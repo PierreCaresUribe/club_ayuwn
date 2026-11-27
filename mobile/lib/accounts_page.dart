@@ -606,14 +606,17 @@ class _AccountsPageState extends State<AccountsPage> {
                                 Text(account.username),
                               const SizedBox(height: 16),
                               Text(_roles[account.role]!),
-                              if (account.role == 'guardian') ...[
+                              if (account.role == 'guardian' ||
+                                  account.role == 'teacher') ...[
                                 const SizedBox(height: 12),
                                 OutlinedButton.icon(
                                   onPressed: _busy || _issuing
                                       ? null
                                       : () => _contact(account),
                                   icon: const Icon(Icons.phone_outlined),
-                                  label: const Text('Celular de contacto'),
+                                  label: const Text(
+                                    'Datos de contacto e identidad',
+                                  ),
                                 ),
                               ],
                               const SizedBox(height: 8),

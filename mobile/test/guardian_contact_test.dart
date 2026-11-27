@@ -2,6 +2,7 @@ import 'package:club_ayuwn/guardian_contact_dialog.dart';
 import 'package:club_ayuwn/guardian_phone_field.dart';
 import 'package:club_ayuwn/student_identity_fields.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -11,6 +12,9 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 Widget _app(Widget child) => MaterialApp(
+  locale: const Locale('es', 'CL'),
+  supportedLocales: const [Locale('es', 'CL')],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
   theme: ThemeData(splashFactory: NoSplash.splashFactory),
   home: Scaffold(body: child),
 );
@@ -90,6 +94,11 @@ void main() {
       expect(values.birth.text, '2014-06-10');
       await _tap(tester, find.byTooltip('Elegir nacimiento'));
       await _tap(tester, find.text('2014').last);
+      expect(
+        find.textContaining(RegExp('junio', caseSensitive: false)),
+        findsAtLeastNWidgets(1),
+      );
+      expect(find.text('L'), findsOneWidget);
       await _tap(tester, find.text('12').last);
       await _tap(tester, find.text('Seleccionar'));
       expect(values.payload['birth_date'], '2014-06-12');
@@ -133,7 +142,7 @@ void main() {
         find.byKey(const ValueKey('guardian-contact-phone')),
         '87654321',
       );
-      await _tap(tester, find.text('Guardar celular'));
+      await _tap(tester, find.text('Guardar datos'));
       expect(sent!['contact_phone'], '+56987654321');
       expect(sent!['revision'], 2);
       expect(find.byType(GuardianContactDialog), findsNothing);
@@ -149,7 +158,7 @@ void main() {
       if (sent.length == 1) throw Exception('synthetic offline');
       return {'contact_phone': '+56912345678', 'revision': 3};
     });
-    await _tap(tester, find.text('Guardar celular'));
+    await _tap(tester, find.text('Guardar datos'));
     expect(
       tester
           .widget<TextFormField>(
@@ -167,13 +176,13 @@ void main() {
     tester,
   ) async {
     await _dialog(tester, (_) async => throw const GuardianContactFailure(409));
-    await _tap(tester, find.text('Guardar celular'));
+    await _tap(tester, find.text('Guardar datos'));
     expect(
       find.text('El contacto cambió. Recarga antes de guardar.'),
       findsOneWidget,
     );
-    expect(find.text('Guardar celular'), findsNothing);
+    expect(find.text('Guardar datos'), findsNothing);
     await _tap(tester, find.text('Recargar contacto'));
-    expect(find.text('Guardar celular'), findsOneWidget);
+    expect(find.text('Guardar datos'), findsOneWidget);
   });
 }

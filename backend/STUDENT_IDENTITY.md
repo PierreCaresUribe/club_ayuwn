@@ -19,11 +19,21 @@ este documento no sustituye el CA03.8 de retiro ni modifica los informes 1/2.
   En alta, edición y reingreso, Flutter permite elegir el nacimiento solamente
   desde el calendario, sin escritura ni cambio al modo de entrada de texto.
   Django mantiene la validación de fecha aunque se llame a la API directamente.
-- Contacto: se gestiona por Administración en la cuenta del apoderado, mediante
-  «Cuentas y acceso → Celular de contacto». El alta de un nuevo apoderado exige
-  celular; el alta docente no lo solicita. Se muestra `+56 9` y se ingresan ocho
-  dígitos, o un número internacional completo con `+`. Se valida formato, no
-  titularidad ni existencia. Las cuentas antiguas pueden completarse después.
+- Contacto: Administración gestiona celular, domicilio y RUN de cuentas adultas
+  en «Cuentas y acceso → Datos de contacto e identidad». Apoderados y docentes
+  requieren celular en el alta; domicilio y RUN son opcionales. Las cuentas
+  antiguas pueden completarse después. El prefijo chileno `+56 9` es automático.
+- Domicilio de la alumna: elección explícita entre `none` (sin domicilio),
+  `guardian` (domicilio del principal vigente) y `custom` (domicilio diferente).
+  El valor por defecto es sin domicilio: no se supone convivencia. El modo
+  compartido consulta la cuenta principal vigente, sin copiar su RUN ni duplicar
+  su dirección en la ficha. Si cambia el principal o su dirección, cambia el
+  domicilio consultado; el formulario lo explica. No se usa un segundo tutor.
+  Si el principal carece de domicilio, guardar ese modo se rechaza y se ofrecen
+  las otras opciones. El modo diferente exige escribir una dirección.
+- La migración `club.0032` conserva domicilios existentes como `custom`, sin
+  atribuirlos automáticamente al principal. La referencia no restablece tutelas
+  revocadas; el reingreso comprueba el apoderado elegido para la nueva matrícula.
 - Compatibilidad: no se borran ni se trasladan automáticamente números antiguos
   de las alumnas. La API acepta ese campo de clientes anteriores pero lo ignora;
   no lo expone en perfiles ni lo exige para completar la ficha. No se atribuye un

@@ -127,7 +127,7 @@ class StudentReentryView(APIView):
             raise EnrollmentConflict("La matrícula anterior tiene una fecha de término incompatible.")
         if pending_guardianships(student, now).exists():
             raise EnrollmentConflict("Revisa las tutelas pendientes antes del reingreso; no se restaurarán automáticamente.")
-        profile = profile_values(data, student)
+        profile = profile_values(data, student, guardian=guardian)
         reviewed = check_identity(student.display_name, profile, exclude_id=student.pk, review_reason=data.get("duplicate_review_reason", ""))
         changes = {"enrollment": {"before": "Finalizada", "after": "Habilitada", "reason": data["reason"]}}
         record_profile_changes(changes, {field: getattr(student, field) for field in PROFILE_FIELDS}, profile,

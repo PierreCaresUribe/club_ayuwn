@@ -29,7 +29,7 @@ class GuardianPhoneField extends StatelessWidget {
           keyboardType: TextInputType.phone,
           maxLength: 64,
           decoration: InputDecoration(
-            labelText: 'Celular del apoderado',
+            labelText: 'Celular de contacto',
             counterText: '',
             floatingLabelBehavior: FloatingLabelBehavior.always,
             prefixText: value.text.trimLeft().startsWith('+') ? null : '+56 9 ',
@@ -39,7 +39,7 @@ class GuardianPhoneField extends StatelessWidget {
           ),
           validator: (value) {
             final text = (value ?? '').replaceAll(RegExp(r'[ ()-]'), '');
-            if (text.isEmpty) return 'Registra el celular del apoderado.';
+            if (text.isEmpty) return 'Registra el celular de contacto.';
             if (!RegExp(r'^(?:[0-9]{8}|\+[1-9][0-9]{6,14})$').hasMatch(text)) {
               return 'Ingresa 8 dígitos o el número completo con +.';
             }

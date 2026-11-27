@@ -30,6 +30,8 @@ class Student(models.Model):
     birth_date = models.DateField(null=True, blank=True)
     contact_phone = models.CharField(max_length=16, default="", db_default="", blank=True)
     address = models.CharField(max_length=250, default="", db_default="", blank=True)
+    address_mode = models.CharField(max_length=8, choices=[('none','Sin domicilio'),
+        ('guardian','Del apoderado principal'), ('custom','Domicilio diferente')], default='none', db_default='none')
     run = models.CharField(max_length=10, null=True, blank=True)
     # Existing records keep NULL until their initial level is explicitly recorded.
     category = models.CharField(max_length=11, choices=StudentCategory.choices, null=True, blank=True)
@@ -43,6 +45,7 @@ class Student(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=models.Q(address_mode__in=['none','guardian','custom']), name='club_student_address_mode'),
             models.UniqueConstraint(fields=["run"], condition=models.Q(run__isnull=False), name="club_student_run_unique"),
             models.CheckConstraint(condition=models.Q(run__isnull=True) | models.Q(run__regex=r"^[1-9][0-9]{0,7}-[0-9K]$"),
                                    name="club_student_run_canonical"),

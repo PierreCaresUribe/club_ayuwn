@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 class StudentIdentityControllers {
   final birth = TextEditingController();
   final address = TextEditingController();
+  final addressMode = TextEditingController(text: 'none');
   final run = TextEditingController();
-  List<TextEditingController> get all => [birth, address, run];
+  List<TextEditingController> get all => [birth, address, addressMode, run];
   void load(dynamic data) {
     final map = data is Map ? data : const {};
     for (final entry in {
@@ -17,11 +18,17 @@ class StudentIdentityControllers {
       final text = value as String? ?? '';
       entry.key.text = text;
     }
+    final mode =
+        map['address_mode'] ?? (address.text.isEmpty ? 'none' : 'custom');
+    if (!const ['none', 'guardian', 'custom'].contains(mode))
+      throw const FormatException();
+    addressMode.text = mode as String;
   }
 
   Map<String, Object> get payload => {
     'birth_date': birth.text.trim(),
-    'address': address.text.trim(),
+    'address': addressMode.text == 'custom' ? address.text.trim() : '',
+    'address_mode': addressMode.text,
     'run': run.text.trim(),
   };
   void dispose() {
@@ -38,11 +45,13 @@ class StudentIdentityFields extends StatelessWidget {
     required this.enabled,
     this.today,
     this.errors = const {},
+    this.includeAddress = true,
   });
   final StudentIdentityControllers values;
   final bool enabled;
   final DateTime? today;
   final Map<String, String> errors;
+  final bool includeAddress;
   String? _birthError(String? value) {
     final text = value?.trim() ?? '';
     final parsed = DateTime.tryParse(text);
@@ -110,18 +119,6 @@ class StudentIdentityFields extends StatelessWidget {
       const Text('El contacto se gestiona en la cuenta del apoderado.'),
       const SizedBox(height: 16),
       TextFormField(
-        key: const ValueKey('student-address'),
-        controller: values.address,
-        enabled: enabled,
-        maxLength: 250,
-        decoration: InputDecoration(
-          labelText: 'Domicilio (opcional)',
-          counterText: '',
-          errorText: errors['address'],
-        ),
-      ),
-      const SizedBox(height: 16),
-      TextFormField(
         key: const ValueKey('student-run'),
         controller: values.run,
         enabled: enabled,
@@ -134,8 +131,92 @@ class StudentIdentityFields extends StatelessWidget {
           errorText: errors['run'],
         ),
       ),
+      if (includeAddress) ...[
+        const SizedBox(height: 16),
+        StudentAddressFields(values: values, enabled: enabled, errors: errors),
+      ],
     ],
   );
+}
+
+class StudentAddressFields extends StatelessWidget {
+  const StudentAddressFields({
+    super.key,
+    required this.values,
+    required this.enabled,
+    this.guardianSelected = true,
+    this.errors = const {},
+  });
+  final StudentIdentityControllers values;
+  final bool enabled, guardianSelected;
+  final Map<String, String> errors;
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: values.addressMode,
+        builder: (_, value, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              key: ValueKey('student-address-mode-${value.text}'),
+              initialValue: value.text,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Domicilio de la alumna (opcional)',
+                errorText: errors['address_mode'],
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: 'none',
+                  child: Text('Sin domicilio registrado'),
+                ),
+                DropdownMenuItem(
+                  value: 'guardian',
+                  enabled: guardianSelected,
+                  child: const Text('Usar el del apoderado principal'),
+                ),
+                const DropdownMenuItem(
+                  value: 'custom',
+                  child: Text('Ingresar un domicilio diferente'),
+                ),
+              ],
+              onChanged: !enabled
+                  ? null
+                  : (mode) {
+                      if (mode != null) values.addressMode.text = mode;
+                    },
+              validator: (mode) => mode == 'guardian' && !guardianSelected
+                  ? 'Selecciona el apoderado principal.'
+                  : null,
+            ),
+            if (value.text == 'custom') ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const ValueKey('student-address'),
+                controller: values.address,
+                enabled: enabled,
+                maxLength: 250,
+                decoration: InputDecoration(
+                  labelText: 'Domicilio diferente',
+                  counterText: '',
+                  errorText: errors['address'],
+                ),
+                validator: (text) => text == null || text.trim().isEmpty
+                    ? 'Ingresa el domicilio o elige sin domicilio.'
+                    : null,
+              ),
+            ],
+            if (value.text == 'guardian')
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Se usará el domicilio del apoderado principal vigente. Si cambia, se usará el nuevo.',
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 typedef IdentityCandidate = ({int id, String name, String? birth});

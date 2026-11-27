@@ -35,8 +35,6 @@ class PendingRegistrationTests(TestCase):
 
     def post(self, **changes):
         data = {**self.data, **changes}
-        if data.get('role') == UserRole.TEACHER:
-            data.pop('contact_phone', None)
         return self.client.post(self.url, data, format="json")
 
     def test_admin_creates_inactive_account_and_receives_code_once(self):
@@ -321,7 +319,7 @@ class ActivationReissueTests(TestCase):
         self.post()
         other = self.client.post("/api/accounts/registro-pendiente/", {
             "request_id": str(uuid4()), "first_name": "Diana", "last_name": "Salas",
-            "role": UserRole.TEACHER,
+            "role": UserRole.TEACHER, "contact_phone": "+56912345678",
         }, format="json")
         response = self.client.post(f"/api/accounts/{other.data['id']}/codigo-activacion/", {
             "request_id": self.request_id,

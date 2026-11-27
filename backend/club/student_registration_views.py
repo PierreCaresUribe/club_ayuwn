@@ -81,9 +81,9 @@ class StudentRegistrationView(APIView):
 
         if "category" not in data:
             raise serializers.ValidationError({"category": "Selecciona la categoría inicial de la alumna."})
-        profile = profile_values(data)
-        reviewed = check_identity(data["display_name"], profile, review_reason=data.get("duplicate_review_reason", ""))
         guardian = lock_active_guardian(data["guardian_id"])
+        profile = profile_values(data, guardian=guardian)
+        reviewed = check_identity(data["display_name"], profile, review_reason=data.get("duplicate_review_reason", ""))
         group = get_object_or_404(
             TrainingGroup.objects.select_for_update(), pk=data["group_id"]
         )

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 
@@ -35,6 +36,9 @@ Future<void> main() async {
   } on FormatException {
     runApp(
       const MaterialApp(
+        locale: Locale('es', 'CL'),
+        supportedLocales: [Locale('es', 'CL')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         home: Scaffold(
           body: SafeArea(
@@ -82,6 +86,9 @@ class _MyAppState extends State<MyApp> {
       child: ListenableBuilder(
         listenable: _appearance,
         builder: (context, _) => MaterialApp(
+          locale: const Locale('es', 'CL'),
+          supportedLocales: const [Locale('es', 'CL')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           title: 'Club Ayüwn',
           debugShowCheckedModeBanner: false,
           theme: clubTheme(Brightness.light),

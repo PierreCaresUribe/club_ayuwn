@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'guardian_phone_field.dart';
+import 'account_identity_fields.dart';
 import 'request_id.dart';
 
 class GuardianContactFailure implements Exception {
@@ -27,6 +28,8 @@ class GuardianContactDialog extends StatefulWidget {
 class _GuardianContactDialogState extends State<GuardianContactDialog> {
   final _form = GlobalKey<FormState>();
   final _phone = TextEditingController();
+  final _address = TextEditingController();
+  final _run = TextEditingController();
   bool _busy = true, _loaded = false;
   int _revision = 0;
   Map<String, Object>? _draft;
@@ -40,6 +43,8 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
   @override
   void dispose() {
     _phone.dispose();
+    _address.dispose();
+    _run.dispose();
     super.dispose();
   }
 
@@ -50,7 +55,10 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
       return;
     }
     setState(() {
-      if (error is GuardianContactFailure && error.status == 409) {
+      if (error is GuardianContactFailure && error.status == 400) {
+        _draft = null;
+        _error = 'Revisa el celular y el RUN, incluido su dígito verificador. Puede existir otra cuenta del mismo rol con ese RUN.';
+      } else if (error is GuardianContactFailure && error.status == 409) {
         _loaded = false;
         _draft = null;
         _error = 'El contacto cambió. Recarga antes de guardar.';
@@ -74,6 +82,12 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
           value['revision'] < 0)
         throw const FormatException();
       _phone.text = guardianPhoneDisplay(value['contact_phone']);
+      if ((value['contact_address'] != null &&
+              value['contact_address'] is! String) ||
+          (value['run'] != null && value['run'] is! String))
+        throw const FormatException();
+      _address.text = value['contact_address'] as String? ?? '';
+      _run.text = value['run'] as String? ?? '';
       setState(() {
         _revision = value['revision'];
         _loaded = true;
@@ -92,6 +106,8 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
       'request_id': newRequestId(),
       'revision': _revision,
       'contact_phone': guardianPhonePayload(_phone.text),
+      'contact_address': _address.text.trim(),
+      'run': _run.text.trim(),
     };
     setState(() {
       _busy = true;
@@ -111,7 +127,7 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Contacto del apoderado'),
+    title: const Text('Datos de contacto e identidad'),
     content: SingleChildScrollView(
       child: Form(
         key: _form,
@@ -122,11 +138,18 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
             Text(widget.name),
             const SizedBox(height: 16),
             if (_busy) const LinearProgressIndicator(),
-            if (_loaded)
+            if (_loaded) ...[
               GuardianPhoneField(
                 controller: _phone,
                 enabled: !_busy && _draft == null,
               ),
+              const SizedBox(height: 16),
+              AccountIdentityFields(
+                address: _address,
+                run: _run,
+                enabled: !_busy && _draft == null,
+              ),
+            ],
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -147,9 +170,7 @@ class _GuardianContactDialogState extends State<GuardianContactDialog> {
       if (_loaded)
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: Text(
-            _draft == null ? 'Guardar celular' : 'Reintentar guardado',
-          ),
+          child: Text(_draft == null ? 'Guardar datos' : 'Reintentar guardado'),
         )
       else
         TextButton(

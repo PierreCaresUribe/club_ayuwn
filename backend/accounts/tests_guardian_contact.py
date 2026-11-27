@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .contact_fields import phone_digest
+from .contact_fields import profile_digest
 from .models import AccountContactChange, AccountRegistration, User, UserRole
 
 
@@ -29,7 +29,7 @@ class GuardianContactTests(TestCase):
         self.assertEqual(response.data['contact_phone'], '+56912345678')
         self.assertEqual(response['Cache-Control'], 'no-store')
         event = AccountContactChange.objects.get()
-        self.assertEqual(event.after_digest, phone_digest('+56912345678'))
+        self.assertEqual(event.after_digest, profile_digest('+56912345678'))
         self.assertNotIn('12345678', json.dumps(AccountContactChange.objects.values().get(), default=str))
         self.assertEqual(self.client.get(self.url).data['revision'], 1)
 
@@ -64,9 +64,9 @@ class GuardianContactTests(TestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(self.url).status_code, 401)
 
-    def test_current_admin_role_rechecked_and_teacher_target_rejected(self):
+    def test_current_admin_role_rechecked_and_teacher_target_allowed(self):
         teacher_url = f'/api/accounts/{self.teacher.pk}/contacto/'
-        self.assertEqual(self.client.get(teacher_url).status_code, 403)
+        self.assertEqual(self.client.get(teacher_url).status_code, 200)
         User.objects.filter(pk=self.root.pk).update(role=UserRole.TEACHER)
         self.assertEqual(self.save().status_code, 403)
         self.assertFalse(AccountContactChange.objects.exists())
@@ -78,7 +78,7 @@ class GuardianContactTests(TestCase):
         self.assertEqual(self.client.get(self.url+'?all=true').status_code, 400)
         self.assertFalse(AccountContactChange.objects.exists())
 
-    def test_new_guardian_requires_phone_but_teacher_does_not(self):
+    def test_new_guardian_and_teacher_require_phone(self):
         data = {'request_id':str(uuid4()), 'first_name':'Paula', 'last_name':'Vera', 'role':UserRole.GUARDIAN}
         url = '/api/accounts/registro-pendiente/'
         self.assertEqual(self.client.post(url, data, format='json').status_code, 400)
@@ -89,8 +89,50 @@ class GuardianContactTests(TestCase):
         self.assertNotIn('12345678', json.dumps(AccountRegistration.objects.get(target=target).payload))
         self.assertEqual(self.client.post(url, {**data,'contact_phone':'87654321'}, format='json').status_code, 409)
         data.update(request_id=str(uuid4()), role=UserRole.TEACHER)
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 400)
+        data['contact_phone'] = '87654321'
         self.assertEqual(self.client.post(url, data, format='json').status_code, 201)
 
-    def test_database_rejects_student_or_teacher_phone_storage_on_account(self):
+    def test_database_rejects_phone_storage_on_admin_account(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
-            User.objects.filter(pk=self.teacher.pk).update(contact_phone='+56912345678')
+            User.objects.filter(pk=self.root.pk).update(contact_phone='+56912345678')
+
+    def test_optional_address_and_run_normalized_without_leaking_to_audit_or_lists(self):
+        response = self.save(contact_address='Domicilio ficticio 123', run='06.000.000-k')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['run'], '6000000-K')
+        self.assertEqual(response.data['contact_address'], 'Domicilio ficticio 123')
+        for source in (AccountContactChange.objects.values().get(), self.client.get('/api/accounts/?role=guardian&page=1').data):
+            text = json.dumps(source, default=str)
+            self.assertNotIn('6000000-K', text)
+            self.assertNotIn('Domicilio ficticio', text)
+
+    def test_bad_run_is_rejected_and_empty_run_clears_optional_field(self):
+        self.assertEqual(self.save(run='12345678-0').status_code, 400)
+        self.assertFalse(AccountContactChange.objects.exists())
+        self.assertEqual(self.save(run='').status_code, 200)
+        self.guardian.refresh_from_db()
+        self.assertIsNone(self.guardian.run)
+
+    def test_same_person_may_have_teacher_and_guardian_accounts_but_not_duplicate_same_role_run(self):
+        self.assertEqual(self.save(run='6000000-K').status_code, 200)
+        self.url = f'/api/accounts/{self.teacher.pk}/contacto/'
+        self.assertEqual(self.save(request_id=str(uuid4()), run='6000000-K').status_code, 200)
+        other = User.objects.create_user(username='paula.vera', role=UserRole.GUARDIAN)
+        self.url = f'/api/accounts/{other.pk}/contacto/'
+        self.assertEqual(self.save(request_id=str(uuid4()), run='6000000-K').status_code, 400)
+        other.refresh_from_db()
+        self.assertIsNone(other.run)
+
+    def test_pending_registration_private_details_are_optional_and_bound_to_retries(self):
+        data = {'request_id':str(uuid4()), 'first_name':'Paula', 'last_name':'Vera',
+                'role':UserRole.TEACHER, 'contact_phone':'12345678', 'run':'6000000-K',
+                'contact_address':'Domicilio ficticio docente'}
+        url = '/api/accounts/registro-pendiente/'
+        created = self.client.post(url, data, format='json')
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 200)
+        self.assertEqual(self.client.post(url, {**data,'contact_address':'Otra dirección'}, format='json').status_code, 409)
+        duplicate = self.client.post(url, {**data,'request_id':str(uuid4())}, format='json')
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertNotIn('6000000-K', json.dumps(AccountRegistration.objects.get().payload))
