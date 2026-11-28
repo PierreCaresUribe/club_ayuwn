@@ -1,5 +1,17 @@
 # HU09 — Conciliación administrativa de pagos excedentes
 
+> Actualización de alcance — 27/11/2026: el panel ofrece únicamente Por revisar,
+> Todos, Pendientes, Pagados, Rechazados y Anulados. Se retiraron los filtros
+> específicos Sin confirmar, Requieren revisión y Excedentes y el acceso desde
+> la aplicación a Conciliar excedente. Las condiciones internas se conservan
+> en Por revisar y en el detalle para no ocultar incidencias ni habilitar pagos
+> repetidos. El detalle permite consultar Flow, pero no registrar devoluciones
+> de excedentes. El código de conciliación, sus endpoints protegidos y los
+> registros anteriores se conservan por compatibilidad; no se borran datos ni
+> migraciones. La demostración aislada conserva su versión histórica y simulada.
+> Lo que sigue documenta el incremento anterior, no la navegación vigente.
+
+
 Incremento del MVP solicitado por Pierre para completar pendientes relacionados.
 Extiende el registro de devoluciones totales/parciales ya verificado; no establece
 una política institucional de reasignación de dinero ni modifica los informes 1/2.

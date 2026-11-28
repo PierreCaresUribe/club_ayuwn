@@ -1,5 +1,17 @@
 # HU09 — Revisión administrativa de intentos Flow
 
+> Actualización de alcance — 27/11/2026: el panel ofrece únicamente Por revisar,
+> Todos, Pendientes, Pagados, Rechazados y Anulados. Se retiraron los filtros
+> específicos Sin confirmar, Requieren revisión y Excedentes y el acceso desde
+> la aplicación a Conciliar excedente. Las condiciones internas se conservan
+> en Por revisar y en el detalle para no ocultar incidencias ni habilitar pagos
+> repetidos. El detalle permite consultar Flow, pero no registrar devoluciones
+> de excedentes. El código de conciliación, sus endpoints protegidos y los
+> registros anteriores se conservan por compatibilidad; no se borran datos ni
+> migraciones. La demostración aislada conserva su versión histórica y simulada.
+> Lo que sigue documenta el incremento anterior, no la navegación vigente.
+
+
 Panel para Súper Admin desde Mensualidades: **Revisar intentos de Flow**.
 Lista intentos, no abonos: un intento rechazado y otro pagado del mismo concepto
 son registros distintos; el historial de pagos sigue mostrando solo imputaciones.

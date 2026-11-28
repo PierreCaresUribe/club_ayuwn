@@ -125,6 +125,62 @@ Future<void> _confirm(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Un cobro extraordinario pendiente no ofrece transferencias manuales',
+    (tester) async {
+      await _open(
+        tester,
+        (_) async => _json(
+          _list(
+            rows: [
+              {..._row(), 'payable': true},
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Registrar transferencia'), findsNothing);
+      expect(find.text('Ver transferencia histórica'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'El cobro extraordinario conserva el recibo histórico de solo lectura',
+    (tester) async {
+      const identifier = '00000000-0000-4000-8000-000000000002';
+      final methods = <String>[];
+      await _open(tester, (request) async {
+        methods.add(request.method);
+        if (request.url.path == '/api/pagos/transferencias/$identifier/') {
+          return _json({
+            'transfer': {
+              'id': identifier,
+              'charge_id': _row()['id'],
+              'kind': 'extraordinary',
+              'amount': 12000,
+              'currency': 'CLP',
+              'method': 'bank_transfer',
+              'is_test': true,
+              'reference': 'DEMO-EXTRA-HISTORICA',
+              'received_on': '2026-11-24',
+              'verified_at_display': '24/11/2026 16:00:00',
+            },
+          });
+        }
+        return _json(
+          _list(
+            rows: [
+              {..._row(), 'transfer_id': identifier, 'payable': false},
+            ],
+          ),
+        );
+      });
+      await _tap(tester, find.text('Ver transferencia histórica'));
+      expect(find.text('Referencia: DEMO-EXTRA-HISTORICA'), findsOneWidget);
+      expect(methods.every((method) => method == 'GET'), isTrue);
+      expect(find.byType(TextFormField), findsNothing);
+    },
+  );
+
+  testWidgets(
     'Sugerencia no sobrescribe lo escrito y usarla permite editar libremente el importe final',
     (tester) async {
       final suggestion = Completer<http.Response>();

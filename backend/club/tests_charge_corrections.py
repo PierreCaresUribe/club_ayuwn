@@ -94,7 +94,7 @@ class ChargeCorrectionTests(CorrectionFixtures, TestCase):
         self.create(); self.gateway.status=2; self.verify()
         self.assertEqual(self.correction().status_code,409)
         extra=self.extra()
-        self.transfer(kind='extraordinary',charge_id=extra.pk)
+        self.legacy_transfer(kind='extraordinary',charge_id=extra.pk)
         self.assertEqual(self.correction(kind='extraordinary',identifier=extra.pk).status_code,409)
         self.assertFalse(ChargeCancellation.objects.exists())
 
@@ -148,7 +148,7 @@ class ChargeCorrectionTests(CorrectionFixtures, TestCase):
         old=self.closed_order(); new_id=self.correction().data['correction']['replacement_id']
         self.gateway.status=2; self.assertEqual(self.verify(old).data['order']['state'],'excess')
         self.assertEqual(self.create(charge_id=new_id).status_code,409)
-        self.assertEqual(self.transfer(charge_id=new_id,data=self.data(amount=20000)).status_code,409)
+        self.assertEqual(self.transfer(charge_id=new_id,data=self.data(amount=20000)).status_code,410)
         self.assertEqual(self.correction(identifier=new_id,data=self.correction_body(expected_amount=20000,amount=21000)).status_code,409)
         self.assertFalse(PaymentCredit.objects.exists())
 

@@ -69,7 +69,7 @@ class CancellationTests(CancellationFixtures, TestCase):
         self.assertEqual(ChargeCancellation.objects.count(),1)
 
     def test_transfer_or_flow_payment_prevents_cancellation_without_financial_changes(self):
-        self.transfer(); self.assertEqual(self.cancellation().status_code,409)
+        self.legacy_transfer(); self.assertEqual(self.cancellation().status_code,409)
         self.assertEqual(PaymentCredit.objects.count(),1); self.assertFalse(ChargeCancellation.objects.exists())
 
     def test_every_open_or_paid_or_excess_state_prevents_cancel_without_provider_http(self):
@@ -89,7 +89,7 @@ class CancellationTests(CancellationFixtures, TestCase):
         self.assertEqual(self.cancellation().status_code,409)
         self.assertFalse(ChargeCancellation.objects.exists())
         order.refresh_from_db(); self.assertEqual(order.state,'review')
-        self.assertEqual(self.transfer().status_code,409)
+        self.assertEqual(self.transfer().status_code,410)
         self.gateway.status_error=None; self.gateway.status=2; self.gateway.overrides={'amount':1}
         self.assertEqual(self.cancellation().status_code,409)
         order.refresh_from_db(); self.assertEqual(order.state,'review')
@@ -121,8 +121,8 @@ class CancellationTests(CancellationFixtures, TestCase):
     def test_cancellation_blocks_transfer_preview_confirmation_and_new_flow_order(self):
         self.cancellation()
         path=f'/api/cobros/monthly/{self.charge_id}/transferencia/'
-        self.assertFalse(self.client_for(self.root).get(path,secure=True).data['can_register'])
-        self.assertEqual(self.transfer().status_code,409); self.assertEqual(self.create().status_code,409)
+        self.assertEqual(self.client_for(self.root).get(path,secure=True).status_code,410)
+        self.assertEqual(self.transfer().status_code,410); self.assertEqual(self.create().status_code,409)
         self.assertFalse(self.gateway.calls); self.assertFalse(PaymentCredit.objects.exists())
 
     def test_late_real_provider_payment_is_preserved_as_excess_without_credit_or_reopening_debt(self):
@@ -171,10 +171,11 @@ class CancellationConcurrencyTests(CancellationFixtures, TransactionTestCase):
             left=pool.submit(execute,first); right=pool.submit(execute,second)
             return left.result(timeout=30),right.result(timeout=30)
 
-    def test_transfer_and_cancellation_cannot_both_succeed(self):
+    def test_retired_transfer_cannot_create_credit_while_cancelling(self):
         codes=self.race(self.cancellation,self.transfer)
-        self.assertEqual(sorted(codes),[201,409])
-        self.assertEqual(ChargeCancellation.objects.count()+PaymentCredit.objects.count(),1)
+        self.assertEqual(sorted(codes),[201,410])
+        self.assertEqual(ChargeCancellation.objects.count(),1)
+        self.assertFalse(PaymentCredit.objects.exists())
 
     def test_new_flow_order_and_cancellation_cannot_both_succeed(self):
         codes=self.race(self.cancellation,self.create)

@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'charge_status_badge.dart';
-import 'flow_excess_page.dart';
 
 class _Failure implements Exception {
   const _Failure(this.status);
@@ -61,6 +60,17 @@ String? _colorState(String state, [bool resolved = false]) =>
     : {'creating', 'unknown', 'pending', 'review'}.contains(state)
     ? 'pending'
     : null;
+// Internal safety conditions are not provider payment states.
+String _label(Map<String, dynamic> order) => switch (order['state']) {
+  'creating' => 'Creación en curso',
+  'unknown' => 'Creación por confirmar',
+  'review' => 'Verificación pendiente de revisión',
+  'excess' =>
+    order['excess_resolution']?['closed'] == true
+        ? 'Pago confirmado · revisión cerrada'
+        : 'Pago confirmado pendiente de revisión',
+  _ => order['state_name'] as String,
+};
 String _message(Object error) =>
     error is _Failure && {403, 404}.contains(error.status)
     ? 'No tienes autorización para revisar este intento.'
@@ -177,27 +187,10 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
       _rows = [];
       _loaded = false;
     });
-    final destination = await showDialog<String>(
+    await showDialog<void>(
       context: context,
       builder: (_) => _ReviewDialog(selected: row, call: _call),
     );
-    if (mounted && !_expired && destination == 'excess') {
-      final expired = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => FlowExcessPage(
-            accessToken: widget.accessToken,
-            orderId: row['id'],
-            clientFactory: widget.clientFactory,
-          ),
-        ),
-      );
-      if (mounted && expired == true) {
-        _expired = true;
-        Navigator.pop(context, true);
-        return;
-      }
-    }
     if (mounted && !_expired) await _load(_page);
   }
 
@@ -208,7 +201,7 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
-          'Seguimiento de intentos de Flow, su resultado y las consultas realizadas.',
+          'Por revisar reúne pagos pendientes, consultas sin confirmar e inconsistencias. Los demás filtros muestran el resultado del intento.',
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
@@ -219,9 +212,6 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
                     'attention': 'Por revisar',
                     'all': 'Todos',
                     'pending': 'Pendientes',
-                    'unknown': 'Sin confirmar',
-                    'review': 'Requieren revisión',
-                    'excess': 'Excedentes',
                     'paid': 'Pagados',
                     'rejected': 'Rechazados',
                     'cancelled': 'Anulados',
@@ -294,7 +284,7 @@ class _FlowReviewPageState extends State<FlowReviewPage> {
                         row['state'],
                         row['excess_resolution']?['closed'] == true,
                       ),
-                      label: row['state_name'],
+                      label: _label(row),
                     ),
                     const SizedBox(height: 12),
                     Text('Creado: ${row['created_at_display']}'),
@@ -421,7 +411,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         'verified_pending': 'Pendiente confirmado',
         'verified_rejected': 'Rechazo confirmado',
         'verified_cancelled': 'Anulación confirmada',
-        'verified_excess': 'Pago excedente',
+        'verified_excess': 'Pago confirmado sin abono adicional',
         'mismatch': 'Datos requieren revisión',
         'stale_status': 'Se conservó el pago confirmado',
       }[action] ??
@@ -458,7 +448,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                   order['state'],
                   order['excess_resolution']?['closed'] == true,
                 ),
-                label: order['state_name'],
+                label: _label(order),
               ),
               const SizedBox(height: 16),
               Text('Apoderado: ${order['requested_by_name']}'),
@@ -468,7 +458,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Text(
-                    'El excedente no genera otro abono. Consulta su seguimiento y las devoluciones verificadas.',
+                    'Flow confirmó el pago, pero no se aplicó otro abono al cobro. Revisa la operación en Flow antes de actuar. Esta pantalla no realiza devoluciones.',
                   ),
                 ),
               const SizedBox(height: 16),
@@ -503,12 +493,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cerrar'),
         ),
-        if (order != null)
-          if (order['state'] == 'excess')
-            OutlinedButton(
-              onPressed: _busy ? null : () => Navigator.pop(context, 'excess'),
-              child: const Text('Conciliar excedente'),
-            ),
         if (order != null)
           FilledButton(
             onPressed: _busy ? null : () => _run(_verify),

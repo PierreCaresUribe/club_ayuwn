@@ -12,7 +12,7 @@ from .tests_bank_transfers import TransferFixtures
 class PaymentHistoryTests(TransferFixtures, TestCase):
     def setUp(self):
         self.prepare_payments()
-        self.bank=self.transfer().data['transfer']
+        self.bank=self.legacy_transfer().data['transfer']
         self.extra_charge=self.extra(amount=12000)
         self.create(kind='extraordinary',charge_id=self.extra_charge.pk)
         self.order=FlowOrder.objects.get()

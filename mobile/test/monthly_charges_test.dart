@@ -133,6 +133,62 @@ Future<void> _start(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Administración no ofrece registrar transferencias en cobros pendientes',
+    (tester) async {
+      await _open(
+        tester,
+        (_) async => _json(
+          _list(
+            rows: [
+              {..._charge(), 'payable': true},
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Registrar transferencia'), findsNothing);
+      expect(find.text('Ver transferencia histórica'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Administración conserva consulta de una transferencia histórica',
+    (tester) async {
+      const identifier = '00000000-0000-4000-8000-000000000002';
+      final calls = <String>[];
+      await _open(tester, (request) async {
+        calls.add(request.method);
+        if (request.url.path == '/api/pagos/transferencias/$identifier/') {
+          return _json({
+            'transfer': {
+              'id': identifier,
+              'charge_id': _charge()['id'],
+              'kind': 'monthly',
+              'amount': 30000,
+              'currency': 'CLP',
+              'method': 'bank_transfer',
+              'is_test': true,
+              'reference': 'DEMO-HISTORICA',
+              'received_on': '2026-11-24',
+              'verified_at_display': '24/11/2026 16:00:00',
+            },
+          });
+        }
+        return _json(
+          _list(
+            rows: [
+              {..._charge(), 'transfer_id': identifier, 'payable': false},
+            ],
+          ),
+        );
+      });
+      await _tap(tester, find.text('Ver transferencia histórica'));
+      expect(find.text('Referencia: DEMO-HISTORICA'), findsOneWidget);
+      expect(calls.every((method) => method == 'GET'), isTrue);
+      expect(find.text('Registrar transferencia'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'Mis cobros muestra extraordinarios junto a mensualidades y separa totales futuros sin menú adicional',
     (tester) async {
       await _open(

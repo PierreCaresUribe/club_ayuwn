@@ -56,7 +56,7 @@ class PaymentRefundTests(RefundFixtures,TestCase):
         self.refund(body=self.body(amount=30000))
         row=self.client_for(self.guardian).get('/api/mensualidades/',secure=True).data['results'][0]
         self.assertEqual((row['status'],row['can_pay_online']),('paid',False))
-        self.assertEqual(self.transfer().status_code,409)
+        self.assertEqual(self.transfer().status_code,410)
         for action,body in [('anular',{'request_id':str(uuid4()),'reason':'Prueba'}),
             ('corregir',{'request_id':str(uuid4()),'expected_amount':30000,'amount':20000,'reason':'Prueba'})]:
             response=self.client_for(self.root).post(f'/api/cobros/monthly/{self.charge_id}/{action}/',body,format='json',secure=True)
@@ -129,7 +129,7 @@ class PaymentRefundTests(RefundFixtures,TestCase):
         self.assertFalse(PaymentRefund.objects.exists())
 
     def test_transfer_and_uncredited_orders_cannot_receive_flow_refund(self):
-        extra=self.extra();self.transfer(kind='extraordinary',charge_id=extra.pk)
+        extra=self.extra();self.legacy_transfer(kind='extraordinary',charge_id=extra.pk)
         other=self.extra(future=True)
         order=FlowOrder.objects.get();order.pk=uuid4();order.monthly_charge=None;order.extraordinary_charge=other
         order.request_id=uuid4();order.token='different';order.flow_id=2000;order.save(force_insert=True)

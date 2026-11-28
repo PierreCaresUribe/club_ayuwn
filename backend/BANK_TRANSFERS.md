@@ -1,3 +1,23 @@
+# Transferencias históricas — solo consulta
+
+## Regla vigente del MVP (27/11/2026)
+
+Los nuevos pagos se inician desde la aplicación mediante Flow. Se retiró el
+registro manual de transferencias tanto de Flutter como de Django. El antiguo
+endpoint de alta devuelve HTTP 410 a Administración autenticada; no valida,
+crea ni reproduce recibos, ni concede abonos. Mantiene los controles de sesión
+y rol. No existe una variable para reactivarlo.
+
+Se conservan las transferencias ya registradas, sus abonos y auditorías. Siguen
+figurando pagadas en saldos e historial y bloquean pagar nuevamente la misma
+deuda. El Súper Admin puede consultar su detalle, nunca editarlo ni borrarlo.
+No se ejecutan migraciones, borrados ni reclasificaciones de pagos anteriores.
+
+Esta regla limita el portal del club; no impide que alguien envíe dinero por
+fuera a una cuenta bancaria, ni convierte un pago en cumplimiento tributario.
+
+## Documentación histórica de la funcionalidad retirada
+
 # HU09 — Transferencias verificadas por Administración
 
 Decisión del tesista, 24/11/2026: solo transferencias bancarias; efectivo fuera

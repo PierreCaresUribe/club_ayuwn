@@ -80,7 +80,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
   bool _consolidated = false;
   Map<String, dynamic>? _pending;
   final Map<String, Map<String, dynamic>> _paymentDrafts = {};
-  final Map<String, Map<String, Object?>> _transferDrafts = {};
   String? _month, _currentMonth, _error;
   bool _busy = false,
       _loaded = false,
@@ -101,7 +100,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     _search.dispose();
     _pending = null;
     _paymentDrafts.clear();
-    _transferDrafts.clear();
     super.dispose();
   }
 
@@ -125,7 +123,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
       _expired = true;
       _pending = null;
       _paymentDrafts.clear();
-      _transferDrafts.clear();
       final route = ModalRoute.of(context);
       Navigator.of(context).popUntil((item) => item == route);
       Navigator.of(context).pop(true);
@@ -138,7 +135,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
         _canIssue = false;
         _pending = null;
         _paymentDrafts.clear();
-        _transferDrafts.clear();
         _error = _message(_Failure(response.statusCode));
       });
     }
@@ -257,7 +253,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (expired == true) {
       _expired = true;
       _paymentDrafts.clear();
-      _transferDrafts.clear();
       Navigator.pop(context, true);
       return;
     }
@@ -277,7 +272,6 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
     if (expired == true) {
       _expired = true;
       _paymentDrafts.clear();
-      _transferDrafts.clear();
       Navigator.pop(context, true);
       return;
     }
@@ -323,23 +317,14 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
   }
 
   Future<void> _transfer(Map<String, dynamic> row) async {
-    if (_busy || _expired || !_canIssue) return;
-    final key = '${row['kind'] ?? 'monthly'}:${row['id']}';
+    if (_busy || _expired || !_canIssue || row['transfer_id'] is! String)
+      return;
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => BankTransferDialog(
         charge: row,
-        draft: _transferDrafts[key],
-        receiptId: row['transfer_id'] as String?,
-        remember: (value) {
-          if (!mounted || _expired) return;
-          if (value == null) {
-            _transferDrafts.remove(key);
-          } else {
-            _transferDrafts[key] = value;
-          }
-        },
+        receiptId: row['transfer_id'] as String,
         call: (method, path, [body]) async {
           try {
             return await _request(method, path, body);
@@ -510,11 +495,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
                   )
                 : null,
             guardianView: _consolidated,
-            onTransfer:
-                _canIssue &&
-                    !_busy &&
-                    (row['transfer_id'] is String ||
-                        (row['payable'] == true && row['amount'] > 0))
+            onTransfer: _canIssue && !_busy && row['transfer_id'] is String
                 ? () => _transfer(row)
                 : null,
             onPay:
@@ -612,16 +593,8 @@ class _ChargeCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 12),
               child: OutlinedButton.icon(
                 onPressed: onTransfer,
-                icon: Icon(
-                  row['transfer_id'] is String
-                      ? Icons.receipt_long
-                      : Icons.account_balance,
-                ),
-                label: Text(
-                  row['transfer_id'] is String
-                      ? 'Ver transferencia'
-                      : 'Registrar transferencia',
-                ),
+                icon: const Icon(Icons.receipt_long),
+                label: const Text('Ver transferencia histórica'),
               ),
             ),
           if (onPay != null)

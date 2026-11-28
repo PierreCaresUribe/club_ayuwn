@@ -100,6 +100,62 @@ Future<List<bool?>> open(
 }
 
 void main() {
+  testWidgets('Ofrece resultados de Flow y una sola bandeja de revisión', (
+    tester,
+  ) async {
+    await open(tester, (_) async => json(listing([])));
+    await tap(tester, find.byType(DropdownButtonFormField<String>));
+    for (final label in [
+      'Por revisar',
+      'Todos',
+      'Pendientes',
+      'Pagados',
+      'Rechazados',
+      'Anulados',
+    ]) {
+      expect(find.text(label), findsWidgets);
+    }
+    for (final label in ['Sin confirmar', 'Requieren revisión', 'Excedentes']) {
+      expect(find.text(label), findsNothing);
+    }
+  });
+
+  for (final state in ['creating', 'unknown', 'review', 'excess']) {
+    testWidgets(
+      'Mantiene visible y revalida la incidencia $state sin conciliar',
+      (tester) async {
+        final calls = <String>[];
+        await open(tester, (request) async {
+          calls.add(request.url.path);
+          return json(
+            request.url.path.endsWith('/ordenes/')
+                ? listing([order(state: state)])
+                : detail(state: state),
+          );
+        });
+        await tap(tester, find.text('Revisar intento'));
+        expect(find.text('Comprobar estado'), findsOneWidget);
+        expect(find.text('Conciliar excedente'), findsNothing);
+        expect(find.text('Registrar devolución verificada'), findsNothing);
+        expect(find.text('Nuevo intento'), findsNothing);
+        expect(calls, [
+          '/api/pagos/flow/ordenes/',
+          '/api/pagos/flow/ordenes/$orderId/',
+        ]);
+        if (state == 'excess') {
+          expect(
+            find.text('Pago confirmado pendiente de revisión'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('no se aplicó otro abono'),
+            findsOneWidget,
+          );
+        }
+      },
+    );
+  }
+
   testWidgets(
     'Carga por revisar y revalida el detalle sin crear o comprobar otra orden',
     (tester) async {
