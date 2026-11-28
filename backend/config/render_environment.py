@@ -19,6 +19,11 @@ def render_environment(environ):
     hostname = environ.get("RENDER_EXTERNAL_HOSTNAME", "")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com", hostname):
         raise ImproperlyConfigured("Falta el nombre público del servicio Render.")
+    web_origin = environ.get("CLUB_WEB_ORIGIN", "")
+    if web_origin and not re.fullmatch(
+        r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com", web_origin
+    ):
+        raise ImproperlyConfigured("Configura el origen HTTPS exacto del portal Render, sin rutas ni comodines.")
     try:
         parts = urlsplit(environ.get("DATABASE_URL", ""))
         options = parse_qs(parts.query, strict_parsing=True)
@@ -59,4 +64,5 @@ def render_environment(environ):
         "CSRF_TRUSTED_ORIGINS": [f"https://{hostname}"],
         "ACCOUNT_ACTIVATION_URL": f"https://{hostname}/activar/",
         "SECURE_SSL_HOST": hostname,
+        "CORS_ALLOWED_ORIGINS": [web_origin] if web_origin else [],
     }

@@ -5,6 +5,7 @@ from .render_environment import render_environment
 globals().update(render_environment(os.environ))
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     *MIDDLEWARE[1:],

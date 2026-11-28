@@ -93,3 +93,52 @@ Referencia: [limitaciones web de url_launcher](https://pub.dev/documentation/url
 
 Referencia del procedimiento estándar: [Flutter Web](https://docs.flutter.dev/platform-integration/web/building)
 y [compilación y publicación](https://docs.flutter.dev/deployment/web).
+
+## Publicación HTTPS en Render — preparación del 28 de noviembre
+
+El archivo `mobile/render-static.yaml` prepara un sitio estático separado llamado
+`club-ayuwn-web`. No crea otra API ni otra base de datos. Conserva el backend
+`https://club-ayuwn.onrender.com` y los permisos por rol existentes. Este archivo
+es independiente de `backend/render.yaml`: no sustituir la configuración del
+servicio Django. **Preparado y probado localmente; publicación remota pendiente.**
+
+El Blueprint se configura desde New → Blueprint, con el mismo repositorio/rama
+`main` y la ruta personalizada `mobile/render-static.yaml`. Antes de crearlo,
+revisar que proponga solamente un servicio estático y ningún servicio de pago.
+La alternativa manual equivalente es New → Static Site: raíz `mobile`, comando
+`bash tools/build_render_web.sh`, publicación `build/web`; copiar también las
+reglas de cabeceras y reescritura del YAML. No usar Web Service para este frontend.
+
+La compilación descarga Flutter 3.47.8 y verifica la revisión exacta
+`737ba8f885dc774b53b442759999a312c9461e4e`, respeta `pubspec.lock` y compila
+en release con la dirección pública de la API. CanvasKit se sirve desde el
+propio sitio y no se habilita caché offline. El CSP permite las fuentes de
+respaldo oficiales de Flutter en `fonts.gstatic.com`, además del propio sitio
+y la API. No se copian `.env`, credenciales de Neon, claves de Flow ni cuentas
+de servicio Firebase al sitio estático. No agregar secrets del backend al portal.
+
+Una vez conocida la URL definitiva asignada por Render, configurar **en el
+servicio Django existente** `CLUB_WEB_ORIGIN=https://DIRECCION-EXACTA.onrender.com`
+y desplegar su código actualizado. Sin barra final. Esta variable no es secreta.
+Sin ella, CORS permanece deshabilitado. Se admite un solo origen HTTPS exacto,
+sin comodines, cookies de sesión entre sitios ni inclusión del portal en los
+orígenes CSRF del Django Admin. Los tokens Bearer y la autorización por recurso
+siguen siendo obligatorios. CORS no sustituye esos controles ni bloquea clientes
+que no son navegadores.
+
+Las cabeceras del sitio impiden enmarcarlo, desactivan la caché HTTP y restringen
+los recursos externos. El sitio no tiene servidor persistente ni región propia;
+usa la CDN de Render y sus límites de almacenamiento/tráfico/compilación vigentes.
+La API gratuita conserva su posible demora al despertar. Las actualizaciones del
+portal son manuales (`autoDeployTrigger: off`) para comprobarlas antes de mostrar.
+
+Prueba después de publicar: abrir HTTPS, iniciar sesión como administración,
+consultar Alumnas y Gestión, cerrar sesión y comprobar que recargar/Atrás no
+recupera la sesión. Con una cuenta de apoderado, verificar su menú limitado.
+Las notificaciones push continúan siendo Android; los avisos se consultan en web.
+Publicar no crea ni confirma pagos; cualquier prueba de pago requiere la acción
+expresa del usuario desde su cuenta autorizada.
+
+Fuentes: [Render Static Sites](https://render.com/docs/static-sites),
+[Blueprints](https://render.com/docs/blueprint-spec),
+[configuración CORS](https://github.com/adamchainz/django-cors-headers).
