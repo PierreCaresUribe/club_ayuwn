@@ -114,5 +114,24 @@ class BackupFormatTests(unittest.TestCase):
                 restore_check(self.payload(), self.pem, 'frase incorrecta', Path('/unused'))
             start.assert_not_called()
 
+    def test_failure_report_identifies_connection_without_exposing_credentials(self):
+        secret='sentinel-password-must-not-appear'
+        try:
+            backup.neon_config('postgresql://neondb_owner:'+secret+'@invalid.example/neondb')
+        except ValueError as error:
+            report=backup.safe_failure(error)
+        self.assertEqual(report['stage'],'database_configuration')
+        self.assertTrue(report['location'].startswith('backup_tool.py:'))
+        self.assertNotIn(secret,json.dumps(report))
+        self.assertNotIn('postgresql://',json.dumps(report))
+
+    def test_failure_report_identifies_public_key_without_exposing_value(self):
+        try:
+            backup.public_key(b'sentinel-invalid-public-key-value')
+        except ValueError as error:
+            report=backup.safe_failure(error)
+        self.assertEqual(report['stage'],'public_key_configuration')
+        self.assertNotIn('sentinel',json.dumps(report))
+
 
 if __name__ == '__main__': unittest.main()

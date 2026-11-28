@@ -12,8 +12,10 @@ import secrets
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
+import traceback
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, unquote, urlsplit
 import uuid
@@ -298,6 +300,26 @@ def create_backup(config, public_pem, output_directory, *, pg_dump='pg_dump', is
                 'sha256': digest, 'tables': len(manifest['tables']), 'key_id': key_id(public_key(public_pem))}
 
 
+def safe_failure(error):
+    """Report only a fixed stage and code location, never exception text or locals."""
+    stages = {
+        'neon_config': 'database_configuration',
+        'public_key': 'public_key_configuration',
+        'verify_reader': 'database_privileges',
+        'fingerprints': 'snapshot_verification',
+        'encrypt_archive': 'archive_encryption',
+        'create_backup': 'database_export',
+        'temporary_workdir': 'temporary_files',
+        'generate_keys': 'recovery_key_generation',
+    }
+    frames = traceback.extract_tb(error.__traceback__)
+    frame = next((item for item in reversed(frames)
+                  if Path(item.filename).resolve() == Path(__file__).resolve() and item.name in stages), None)
+    return {'status': 'backup_failed', 'error': type(error).__name__,
+            'stage': stages[frame.name] if frame else 'unexpected_failure',
+            'location': f'backup_tool.py:{frame.lineno}' if frame else 'unavailable'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -320,10 +342,14 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except FileExistsError:
-        print('Ya existen claves en esa carpeta. Se conservaron sin modificarlas; no necesitas generarlas otra vez.')
+    except FileExistsError as error:
+        if len(sys.argv)>1 and sys.argv[1]=='keygen':
+            print('Ya existen claves en esa carpeta. Se conservaron sin modificarlas; no necesitas generarlas otra vez.')
+        else:
+            print(json.dumps(safe_failure(error)))
         raise SystemExit(1) from None
     except Exception as error:
-        print(json.dumps({'status': 'backup_failed', 'error': type(error).__name__}))
-        print('Si estabas creando claves, usa una frase de al menos 15 caracteres, repítela igual y elige una carpeta fuera del proyecto.')
+        print(json.dumps(safe_failure(error)))
+        if len(sys.argv)>1 and sys.argv[1]=='keygen':
+            print('Usa una frase de al menos 15 caracteres, repítela igual y elige una carpeta fuera del proyecto.')
         raise SystemExit(1) from None
