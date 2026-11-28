@@ -1,0 +1,45 @@
+name: Respaldo cifrado de PostgreSQL
+
+on:
+  schedule:
+    - cron: '47 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: encrypted-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DATABASE_BACKUP_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    container: postgres:18.7-bookworm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Preparar herramientas de respaldo
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3 python3-venv ca-certificates
+          python3 -m venv "$RUNNER_TEMP/backup-venv"
+          "$RUNNER_TEMP/backup-venv/bin/python" -m pip install --disable-pip-version-check -r backend/requirements-backup.txt
+      - name: Exportar y cifrar con clave pública
+        env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+          DATABASE_BACKUP_PUBLIC_KEY: ${{ vars.DATABASE_BACKUP_PUBLIC_KEY }}
+        run: '"$RUNNER_TEMP/backup-venv/bin/python" -B backend/backup_tool.py create --output "$RUNNER_TEMP/club-encrypted-backup"'
+      - name: Conservar únicamente el respaldo cifrado
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: respaldo-postgresql-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/club-encrypted-backup/*.aybkp
+            ${{ runner.temp }}/club-encrypted-backup/*.sha256
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

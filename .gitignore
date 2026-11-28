@@ -2,6 +2,11 @@
 .env
 __pycache__/
 *.pyc
+*.pem
+*.aybkp
+*.aybkp.sha256
+*.dump
+.backup-keys/
 firebase-service-account*.json
 *-firebase-adminsdk-*.json
 club-ayuwn-demo-*.json
