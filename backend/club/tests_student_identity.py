@@ -4,7 +4,7 @@ from datetime import timedelta
 from threading import Barrier
 from uuid import uuid4
 from django.db import IntegrityError, close_old_connections, connections, transaction
-from django.test import SimpleTestCase, TestCase, TransactionTestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 from accounts.models import User, UserRole
@@ -135,10 +135,10 @@ class StudentIdentityTests(CategoryFixtures, TestCase):
         self.assertEqual(len(receipt.payload_digest),64)
         for key in ('birth_date','contact_phone','address','run'):
             self.assertNotIn(key,receipt.payload)
-        self.assertEqual(self.register(data).data,first.data)
+        self.assert_registration_replay(first,self.register(data))
         self.assertEqual(self.register({**data,'birth_date':'2011-02-03'}).status_code,409)
         # Exact legacy-shaped receipt lookup is read-only and remains compatible with the demo operator.
-        self.assertEqual(self.register({'request_id':data['request_id'],**receipt.payload}).data,first.data)
+        self.assert_registration_replay(first,self.register({'request_id':data['request_id'],**receipt.payload}))
 
     def test_legacy_phone_is_ignored_and_not_copied_to_guardian(self):
         result=self.register(self.registration(run='',address='',contact_phone='+56 (9) 1234-5678'))
@@ -162,6 +162,7 @@ class LegacyReentryIdentityTests(ReentryFixtures, TestCase):
         self.assertEqual(Enrollment.objects.filter(student=self.student).count(),2)
 
 
+@override_settings(ACCOUNT_ACTIVATION_URL='https://club-demo.onrender.com/activar/')
 class IdentityConcurrencyTests(CategoryFixtures, TransactionTestCase):
     def setUp(self):
         self.people()

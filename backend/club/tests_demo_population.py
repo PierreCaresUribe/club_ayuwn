@@ -57,7 +57,7 @@ class DemoPopulationTests(TransactionTestCase):
         self.saved = copy.deepcopy(self.state)
 
     def assert_structure(self):
-        self.assertEqual(User.objects.count(), 6)
+        self.assertEqual(User.objects.count(), 15)
         self.assertEqual(User.objects.filter(role=UserRole.SUPER_ADMIN).count(), 1)
         self.assertEqual(User.objects.exclude(pk=self.admin.pk).filter(is_staff=True).count(), 0)
         self.assertEqual(User.objects.exclude(pk=self.admin.pk).filter(is_superuser=True).count(), 0)
@@ -69,9 +69,9 @@ class DemoPopulationTests(TransactionTestCase):
         self.assertEqual(Guardianship.objects.filter(kind="primary", can_view=True).count(), 9)
         self.assertFalse(Guardianship.objects.filter(can_pay=True).exists())
         self.assertFalse(Guardianship.objects.filter(can_justify_absence=True).exists())
-        self.assertEqual(AccountRegistration.objects.count(), 5)
+        self.assertEqual(AccountRegistration.objects.count(), 14)
         self.assertEqual(AccountActivation.objects.filter(consumed_at__isnull=False).count(), 5)
-        self.assertEqual(RoleChange.objects.count(), 5)
+        self.assertEqual(RoleChange.objects.count(), 14)
         self.assertEqual(StudentRegistration.objects.count(), 9)
         self.assertEqual(GuardianshipChange.objects.count(), 9)
         self.assertEqual(TeachingAssignment.objects.count(), 2)

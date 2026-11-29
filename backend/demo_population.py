@@ -182,6 +182,7 @@ class DemoPopulation:
                 if row is None:
                     created = self.api.call("POST", "/api/accounts/registro-pendiente/", {
                         "request_id": str(request_id("account", key)), "first_name": first, "last_name": last, "role": role,
+                        "contact_phone": f"+5690000000{PEOPLE.index(person)}",
                     }, token=token, expected=(200, 201))
                     activation = created.get("activation")
                     row = self.person(person)
@@ -207,6 +208,7 @@ class DemoPopulation:
                                "group_id": groups[group], "category": self.state["initial_categories"][key],
                                **self.state["student_profiles"][key]}
                 created = self.api.call("POST", "/api/alumnas/registro/", {
+                    "identity_verified": True,
                     "request_id": str(request_id("student", key)), **payload,
                 }, token=token, expected=(200, 201))
                 students[key] = created["id"]

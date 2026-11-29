@@ -9,6 +9,7 @@ import 'api_config.dart';
 import 'student_categories.dart';
 import 'student_identity_fields.dart';
 import 'student_edit_page.dart';
+import 'activation_code_dialog.dart';
 
 typedef _Choice = ({int id, String name});
 
@@ -256,6 +257,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
         'POST',
         body: {
           'request_id': _requestId,
+          'identity_verified': true,
           'display_name': _name.text.trim(),
           'group_id': group,
           'guardian_id': guardian,
@@ -264,7 +266,41 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
           ..._review.payload,
         },
       );
-      if (jsonDecode(response.body) case {'id': final int id} when id > 0) {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (body case {'id': final int id} when id > 0) {
+        final account = body['account'];
+        if (account is Map<String, dynamic> &&
+            account['username'] is String &&
+            account['role'] == 'student') {
+          final activation = ActivationCodeData.read(account['activation']);
+          if (response.statusCode == 201 && activation == null)
+            throw const FormatException();
+          if (activation != null && mounted) {
+            await showActivationCodeDialog(
+              context,
+              username: account['username'] as String,
+              activation: activation,
+            );
+          } else if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Alumna y cuenta ya registradas'),
+                content: Text(
+                  'Usuario: ${account['username']}\nPuedes emitir un nuevo código desde Cuentas y acceso si necesitas entregarlo otra vez.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Continuar'),
+                  ),
+                ],
+              ),
+            );
+          }
+        } else if (response.statusCode == 201) {
+          throw const FormatException();
+        }
         if (mounted) Navigator.of(context).pop('created');
         return;
       }
@@ -438,6 +474,10 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                                 'Las facultades de ausencia y pago se gestionan desde la tutela.',
                               ),
                               const SizedBox(height: 20),
+                              const Text(
+                                'Se creará también su cuenta de acceso. Verifica la identidad antes de registrar y entregar el código.',
+                              ),
+                              const SizedBox(height: 16),
                               FilledButton(
                                 onPressed:
                                     _busy ||

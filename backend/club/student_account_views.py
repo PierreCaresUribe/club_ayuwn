@@ -9,13 +9,12 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from accounts.activation_service import IN_PERSON_ACTIVATION_MODE, issue_activation_code
-from accounts.models import AccountRegistration, RoleChange, User, UserRole
+from accounts.models import UserRole
 from accounts.pending_registration_views import PendingAccountRegistrationView, StrictInputSerializer
-from accounts.registration_views import AccountRegistrationConflict, create_named_account
 from accounts.student_scope import student_is_enrolled
 from config.time_display import club_timezone, format_club_datetime
-from .models import Enrollment, Evaluation, Notice, Student, StudentAccount
+from .models import Evaluation, Notice, Student, StudentAccount
+from .student_accounts import create_student_account, current_enrollment
 from .notice_views import NoticeBaseView
 from .student_progress import student_sessions
 from .training_sessions import public_actor
@@ -24,11 +23,6 @@ from .training_sessions import public_actor
 class StudentAccountInput(StrictInputSerializer):
     request_id = serializers.UUIDField()
     identity_verified = serializers.BooleanField()
-
-
-def current_enrollment(student):
-    return Enrollment.objects.filter(student=student, starts_at__lte=timezone.now(),
-        ends_at__isnull=True, status__in=['habilitada', 'suspendida']).exists()
 
 
 class StudentAccountView(PendingAccountRegistrationView):
@@ -52,36 +46,10 @@ class StudentAccountView(PendingAccountRegistrationView):
         data = serializer.validated_data
         if data['identity_verified'] is not True:
             raise serializers.ValidationError({'identity_verified':'Verifica la identidad antes de entregar el acceso.'})
-        actor = User.objects.select_for_update().filter(pk=request.user.pk,
-            is_active=True, role=UserRole.SUPER_ADMIN).first()
-        if actor is None:
-            raise PermissionDenied('Solo Administración puede crear una cuenta de alumna.')
-        student = get_object_or_404(Student.objects.select_for_update(), pk=student_id)
-        previous = AccountRegistration.objects.select_related('target').filter(
-            actor=actor, request_id=data['request_id']).first()
-        if previous is not None:
-            if previous.payload.get('student_public_id') != str(student.public_id):
-                raise AccountRegistrationConflict('Este envío corresponde a otro registro.')
-            return self.account_response(previous.target, status.HTTP_200_OK)
-        if StudentAccount.objects.filter(student=student).exists():
-            raise AccountRegistrationConflict('Esta alumna ya tiene una cuenta. Gestiona su acceso desde Cuentas y acceso.')
-        if not current_enrollment(student):
-            raise serializers.ValidationError({'detail':'La alumna necesita una matrícula vigente para crear su cuenta.'})
-        names = student.display_name.split(maxsplit=1)
-        if len(names) < 2:
-            raise serializers.ValidationError({'detail':'Completa los nombres y apellidos de la alumna antes de crear su cuenta.'})
-        user = create_named_account({'first_name':names[0],
-            'last_name':names[1], 'role':UserRole.STUDENT},
-            password=None, is_active=False)
-        StudentAccount.objects.create(student=student, user=user, created_by=actor)
-        RoleChange.objects.create(actor=actor, target=user, previous_role='', new_role=UserRole.STUDENT)
-        AccountRegistration.objects.create(actor=actor, target=user, request_id=data['request_id'],
-            payload={'first_name':user.first_name, 'last_name':user.last_name,
-                'role':UserRole.STUDENT, 'username':user.username,
-                'student_public_id':str(student.public_id), 'identity_verified':True,
-                'activation_mode':IN_PERSON_ACTIVATION_MODE})
-        activation = issue_activation_code(actor_id=actor.pk, user_id=user.pk)
-        return self.account_response(user, status.HTTP_201_CREATED, activation=activation)
+        user, activation, replayed = create_student_account(
+            actor_id=request.user.pk, student_id=student_id, request_id=data['request_id'])
+        return self.account_response(user, status.HTTP_200_OK if replayed else status.HTTP_201_CREATED,
+            activation=activation)
 
 
 class StudentPortalQuery(StrictInputSerializer):

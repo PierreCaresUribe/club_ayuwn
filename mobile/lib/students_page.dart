@@ -249,9 +249,7 @@ class _StudentsPageState extends State<StudentsPage> {
       if (result == 'created')
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Alumna, matrícula y apoderado principal registrados.',
-            ),
+            content: Text('Alumna, matrícula y cuenta de acceso registradas.'),
           ),
         );
     }

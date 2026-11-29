@@ -4,7 +4,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import IntegrityError, close_old_connections, connections, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -13,13 +13,22 @@ from .tests_notices import NoticeFixtures
 
 
 class CategoryFixtures(NoticeFixtures):
+    def assert_registration_replay(self, first, replay):
+        expected=dict(first.data)
+        if expected.get('account') is not None:
+            expected['account']={**expected['account'],'activation':None}
+        self.assertEqual(replay.status_code,200)
+        self.assertEqual(replay.data,expected)
+
     def registration(self, **changes):
         return {"request_id": str(uuid4()), "display_name": "Julieta Fuentes Contreras",
+                "identity_verified": True,
                 "group_id": self.b.pk, "guardian_id": self.guardian.pk, "category": "PREPARACION",
                 "birth_date": "2014-06-10", "contact_phone": "+56900000000", **changes}
 
     def register(self, data=None, person=None):
-        return self.client_for(person or self.root).post("/api/alumnas/registro/", data or self.registration(), format="json")
+        with override_settings(ACCOUNT_ACTIVATION_URL='https://club-demo.onrender.com/activar/'):
+            return self.client_for(person or self.root).post("/api/alumnas/registro/", data or self.registration(), format="json")
 
     def assign(self, category="INTERMEDIO", revision=0, person=None, **extra):
         return self.client_for(person or self.root).post(f"/api/alumnas/{self.student.pk}/categoria-inicial/",
@@ -62,13 +71,14 @@ class StudentCategoryTests(CategoryFixtures, TestCase):
     def test_registration_retries_do_not_duplicate_or_change_category(self):
         data = self.registration()
         first = self.register(data)
-        self.assertEqual(self.register(data).data, first.data)
+        self.assert_registration_replay(first,self.register(data))
         self.assertEqual(self.register({**data, "category": "FEDERADA"}).status_code, 409)
         self.assertEqual(Student.objects.count(), 3)
         self.assertEqual(StudentChange.objects.count(), 1)
 
     def test_legacy_registration_retry_preserves_missing_category_and_existing_edits(self):
         data = self.registration(); data.pop("category")
+        data.pop('identity_verified')
         data.pop("birth_date"); data.pop("contact_phone")
         payload = {key: value for key, value in data.items() if key != "request_id"}
         StudentRegistration.objects.create(actor=self.root, student=self.student, request_id=data["request_id"], payload=payload)

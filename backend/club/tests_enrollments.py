@@ -41,7 +41,7 @@ class EnrollmentTests(CategoryFixtures, TestCase):
     def test_registration_retry_does_not_create_second_enrollment(self):
         data = self.registration()
         first = self.register(data)
-        self.assertEqual(self.register(data).data, first.data)
+        self.assert_registration_replay(first,self.register(data))
         self.assertEqual(Enrollment.objects.count(), 1)
         self.assertEqual(EnrollmentChange.objects.count(), 1)
 

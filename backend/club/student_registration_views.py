@@ -10,7 +10,9 @@ from rest_framework.views import APIView
 
 from accounts.models import User, UserRole
 from accounts.views import IsClubSuperAdmin
-from accounts.pending_registration_views import StrictInputSerializer
+from accounts.pending_registration_views import StrictInputSerializer, PendingAccountRegistrationView
+from .student_accounts import create_student_account
+from .models import StudentAccount
 
 from .guardianship_views import lock_active_guardian, record_guardianship_creation
 from .models import Guardianship, GuardianshipKind, Student, StudentCategory, StudentRegistration, TrainingGroup
@@ -27,6 +29,7 @@ class RegistrationConflict(APIException):
 
 class StudentRegistrationSerializer(IdentityFieldsMixin, StrictInputSerializer):
     request_id = serializers.UUIDField()
+    identity_verified = serializers.BooleanField(required=False)
     display_name = serializers.CharField(max_length=150)
     group_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     guardian_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
@@ -61,6 +64,7 @@ class StudentRegistrationView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         request_id = data.pop("request_id")
+        identity_verified = data.pop('identity_verified', False)
         lock_identity_writes()
 
         # La misma petición, incluso si llega en paralelo, crea una sola ficha.
@@ -77,8 +81,11 @@ class StudentRegistrationView(APIView):
                 raise RegistrationConflict(
                     "Este envío ya registró una ficha con otros datos. Revisa la lista antes de crear otra."
                 )
-            return Response({"id": existing.student_id}, headers={"Cache-Control": "no-store"})
+            link = StudentAccount.objects.select_related('user').filter(student_id=existing.student_id).first()
+            return self.registration_response(existing.student_id, user=link.user if link else None)
 
+        if identity_verified is not True:
+            raise serializers.ValidationError({'detail':'Verifica la identidad y utiliza el formulario actualizado para registrar la alumna y su acceso.'})
         if "category" not in data:
             raise serializers.ValidationError({"category": "Selecciona la categoría inicial de la alumna."})
         guardian = lock_active_guardian(data["guardian_id"])
@@ -106,8 +113,14 @@ class StudentRegistrationView(APIView):
             payload={field: data[field] for field in ("display_name", "group_id", "guardian_id", "category")},
             payload_digest=command_digest(data),
         )
-        return Response(
-            {"id": student.pk},
-            status=status.HTTP_201_CREATED,
-            headers={"Cache-Control": "no-store"},
-        )
+        user, activation, _ = create_student_account(
+            actor_id=actor.pk, student_id=student.pk, request_id=request_id)
+        return self.registration_response(student.pk, user=user, activation=activation,
+            response_status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def registration_response(student_id, *, user=None, activation=None, response_status=status.HTTP_200_OK):
+        account = None if user is None else PendingAccountRegistrationView.account_response(
+            user, response_status, activation=activation).data
+        return Response({'id':student_id, 'account':account}, status=response_status,
+            headers={'Cache-Control':'no-store', 'Pragma':'no-cache'})

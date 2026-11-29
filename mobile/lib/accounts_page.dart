@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'account_registration_page.dart';
+import 'student_registration_page.dart';
 import 'activation_code_dialog.dart';
 import 'recovery_code_dialog.dart';
 import 'request_id.dart';
@@ -38,15 +39,20 @@ class _RequestFailed implements Exception {
 }
 
 class AccountsPage extends StatefulWidget {
-  const AccountsPage({super.key, required this.accessToken});
+  const AccountsPage({
+    super.key,
+    required this.accessToken,
+    this.clientFactory,
+  });
   final String accessToken;
+  final http.Client Function()? clientFactory;
 
   @override
   State<AccountsPage> createState() => _AccountsPageState();
 }
 
 class _AccountsPageState extends State<AccountsPage> {
-  final _client = http.Client();
+  late final http.Client _client;
   final _search = TextEditingController();
   Timer? _searchDebounce;
   String _role = 'guardian';
@@ -63,6 +69,7 @@ class _AccountsPageState extends State<AccountsPage> {
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     _run(_load);
   }
 
@@ -324,15 +331,26 @@ class _AccountsPageState extends State<AccountsPage> {
     _searchDebounce?.cancel();
     final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (context) => AccountRegistrationPage(
-          accessToken: widget.accessToken,
-          role: role,
-        ),
+        builder: (context) => role == 'student'
+            ? StudentRegistrationPage(
+                accessToken: widget.accessToken,
+                clientFactory: widget.clientFactory,
+              )
+            : AccountRegistrationPage(
+                accessToken: widget.accessToken,
+                role: role,
+                clientFactory: widget.clientFactory,
+              ),
       ),
     );
     if (!mounted) return;
     if (result == 'expired') {
       Navigator.of(context).pop(true);
+      return;
+    }
+    if (role == 'student' && (result == 'created' || result == 'existing')) {
+      _search.clear();
+      _reload(page: 1);
       return;
     }
     if (result != null && result.startsWith('created:')) {
@@ -517,12 +535,16 @@ class _AccountsPageState extends State<AccountsPage> {
                           },
                   ),
                   const SizedBox(height: 16),
-                  if (_role == 'guardian' || _role == 'teacher')
+                  if (_role == 'guardian' ||
+                      _role == 'teacher' ||
+                      _role == 'student')
                     FilledButton.icon(
                       onPressed: _busy || !_loaded ? null : _registerAccount,
                       icon: const Icon(Icons.person_add_outlined),
                       label: Text(
-                        _role == 'guardian'
+                        _role == 'student'
+                            ? 'Crear alumna'
+                            : _role == 'guardian'
                             ? 'Crear apoderado'
                             : 'Crear docente',
                       ),
@@ -532,7 +554,7 @@ class _AccountsPageState extends State<AccountsPage> {
                     const Padding(
                       padding: EdgeInsets.only(bottom: 16),
                       child: Text(
-                        'Las cuentas de alumna se crean desde Alumnas → Opciones → Cuenta de alumna.',
+                        'El registro crea su ficha y cuenta en un solo paso. Si la alumna ya tiene una ficha, habilita el acceso desde Alumnas.',
                       ),
                     ),
                   TextField(

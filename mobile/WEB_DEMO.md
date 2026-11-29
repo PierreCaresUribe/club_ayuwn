@@ -145,13 +145,23 @@ Fuentes: [Render Static Sites](https://render.com/docs/static-sites),
 
 ## Cuentas de alumna — ampliación del MVP
 
-Administración puede crear una cuenta opcional desde Alumnas → Opciones de la
-ficha → Cuenta de alumna. Debe confirmar la verificación de identidad antes de
-entregar el código de activación. Se reutiliza la ficha; no se crea otra alumna,
-no se pide teléfono y no se copian RUN, domicilio o contactos a su cuenta.
+Al registrar una alumna, Administración crea su ficha, matrícula, tutela y cuenta
+de acceso en una sola operación y recibe el usuario y código de activación.
+Puede comenzar desde Alumnas → Registrar alumna o desde Gestión → Cuentas y
+acceso → Alumnas → Crear alumna: ambos caminos usan el mismo formulario.
+Debe verificar la identidad antes de registrar y entregar el código. No se pide
+teléfono a la alumna ni se copian RUN, domicilio o contactos a su cuenta.
+Para fichas anteriores que todavía no tienen usuario se conserva Alumnas →
+Opciones de la ficha → Cuenta de alumna, sin repetir la inscripción.
 Una cuenta se vincula a una sola ficha y una ficha a una sola cuenta. El vínculo
 queda auditado y protegido contra UPDATE/DELETE/TRUNCATE del rol operativo.
 Desactivar el acceso no borra ni reasigna la identidad.
+
+Ficha y cuenta se guardan en una sola transacción: un fallo de cuenta, activación
+o auditoría revierte el alta completa. Reintentar el mismo envío conserva la
+ficha y el usuario y no revela ni renueva el código. Los reintentos de altas
+antiguas no crean cuentas automáticamente. El cambio que unifica estos flujos
+no añade migraciones: actualizar primero Django y luego el portal estático.
 
 El código sigue el flujo existente: contraseña elegida por su titular, código
 de un uso, vencimiento y límite de intentos. Los nuevos códigos, recuperación
