@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-29",
+  "dataset": "club-ayuwn-history-demo-20261129-v1",
+  "fictional": true,
+  "applied_to_existing_neon_demonstration": true,
+  "changes": {
+    "guardians": 3,
+    "students": 5,
+    "classes": 14,
+    "attendance": 36,
+    "evaluations": 24
+  },
+  "verified_live_totals": {
+    "students": 15,
+    "guardians": 6,
+    "teachers": 3,
+    "groups": 2,
+    "classes": 18,
+    "attendance": 41,
+    "evaluations": 25,
+    "students_without_primary_guardian": 0,
+    "guardians_without_students": 0,
+    "fixture_grades_for_absences": 0,
+    "fixture_classes": 14
+  },
+  "tests": {
+    "passed": 9,
+    "skipped": 0,
+    "isolated_postgresql": true,
+    "source_application_database_unchanged": true,
+    "temporary_cluster_stopped": true,
+    "temporary_plaintext_removed": true
+  },
+  "safeguards": {
+    "all_or_nothing_transaction": true,
+    "repeat_created_zero": true,
+    "existing_rows_verified_unchanged": 606,
+    "recovery_branch_without_compute": {
+      "id": "br-divine-truth-bdzj12y8",
+      "name": "pre-historial-demo-20261129-v1"
+    },
+    "credentials_encrypted_outside_repository": true,
+    "historical_rosters_follow_effective_enrollment_and_group_periods": true,
+    "new_students_have_no_attendance_before_enrollment": true,
+    "no_grade_for_a_fixture_absence": true,
+    "ordinary_attendance_deadline_unchanged_and_tested": true,
+    "clock_checked_against_database_before_load": true,
+    "created_at_and_audit_not_backdated": true,
+    "no_new_payments_charges_notices_or_push": true
+  },
+  "interpretation": {
+    "dates": "Historical fictional activity: 22-28 November 2026; planned classes: 30 November, 2 and 4 December.",
+    "actors": "Two original fictional teachers associated with their authorized groups; no new teacher or administrator.",
+    "new_accounts": "Fictional guardians use privately generated passwords; five student accounts await normal activation.",
+    "importer": "Privileged fixture initializer, not a new API or an end-user attendance/grade permission.",
+    "evidence_limit": "Synthetic history does not prove real club operations, teacher actions, adoption KPI or SLA.",
+    "manual_verification": "Pending user walkthrough in the deployed application."
+  },
+  "schema_changes": false,
+  "application_endpoints_changed": false,
+  "reports_1_and_2_modified": false,
+  "deployment_required_for_loaded_data": false,
+  "source_sha256": {
+    "backend/club/demo_history.py": "d2a65e2cc5bd63e448a7849d4ceab5226b6a8f6958973fd3369bbfa15d438be2",
+    "backend/club/tests_demo_history.py": "d69d1537d00b42f966a673b16834bc07e8580a345078def9e2441443cc468b14"
+  }
+}
