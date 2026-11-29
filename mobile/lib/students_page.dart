@@ -4,16 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import 'guardianship_page.dart';
-import 'student_edit_page.dart';
-import 'student_history_page.dart';
-import 'student_group_periods_page.dart';
 import 'student_registration_page.dart';
 import 'api_config.dart';
-import 'evaluations_page.dart';
-import 'category_progress_page.dart';
-import 'student_progress_page.dart';
-import 'student_account_page.dart';
+import 'student_detail_page.dart';
 
 typedef _Student = ({
   int id,
@@ -34,16 +27,20 @@ class StudentsPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.canManageGuardianships,
+    this.embedded = false,
+    this.clientFactory,
   });
   final bool canManageGuardianships;
   final String accessToken;
+  final bool embedded;
+  final http.Client Function()? clientFactory;
 
   @override
   State<StudentsPage> createState() => _StudentsPageState();
 }
 
 class _StudentsPageState extends State<StudentsPage> {
-  final _client = http.Client();
+  late final http.Client _client;
   final _search = TextEditingController();
   Timer? _searchDebounce;
   int? _group;
@@ -60,6 +57,7 @@ class _StudentsPageState extends State<StudentsPage> {
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     _run(_load);
   }
 
@@ -235,6 +233,7 @@ class _StudentsPageState extends State<StudentsPage> {
         builder: (context) => StudentRegistrationPage(
           accessToken: widget.accessToken,
           initialGroupId: _group,
+          clientFactory: widget.clientFactory,
         ),
       ),
     );
@@ -256,125 +255,14 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload();
   }
 
-  Future<void> _editStudent(_Student student) async {
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (context) => StudentEditPage(
-          studentId: student.id,
-          accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (result == 'expired') {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    if (result == 'updated') {
-      _search.clear();
-      setState(() => _group = null);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Ficha actualizada.')));
-      _reload();
-      return;
-    }
-    _reload(page: _page);
-  }
-
-  Future<void> _showStudentAccount(_Student student) async {
+  Future<void> _openStudent(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => StudentAccountPage(
-          accessToken: widget.accessToken,
-          studentId: student.id,
-        ),
-      ),
-    );
-    if (mounted && expired == true) Navigator.of(context).pop(true);
-  }
-
-  Future<void> _showHistory(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (context) => StudentHistoryPage(
+        builder: (_) => StudentDetailPage(
           studentId: student.id,
           accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (expired == true) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    _reload(page: _page);
-  }
-
-  Future<void> _showGroupPeriods(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => StudentGroupPeriodsPage(
-          studentId: student.id,
-          accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (mounted && expired == true) Navigator.of(context).pop(true);
-  }
-
-  Future<void> _manageGuardian(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (context) => GuardianshipPage(
-          studentId: student.id,
-          studentName: student.name,
-          accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (expired == true) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    _reload(page: _page);
-  }
-
-  Future<void> _showEvaluations(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => EvaluationsPage(
-          studentId: student.id,
-          accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (mounted && expired == true) Navigator.of(context).pop(true);
-  }
-
-  Future<void> _showCategoryProgress(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CategoryProgressPage(
-          studentId: student.id,
-          accessToken: widget.accessToken,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (expired == true) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    _reload(page: _page);
-  }
-
-  Future<void> _showProgress(_Student student) async {
-    final expired = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => StudentProgressPage(
-          studentId: student.id,
-          accessToken: widget.accessToken,
+          canManage: widget.canManageGuardianships,
+          clientFactory: widget.clientFactory,
         ),
       ),
     );
@@ -391,14 +279,14 @@ class _StudentsPageState extends State<StudentsPage> {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(title: const Text('Alumnas')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Alumnas')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -482,7 +370,7 @@ class _StudentsPageState extends State<StudentsPage> {
                     else
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text('$_total alumnas encontradas'),
+                        child: Text('$_total ${_total == 1 ? 'alumna encontrada' : 'alumnas encontradas'}'),
                       ),
                     for (final student in _students)
                       Card.outlined(
@@ -490,105 +378,13 @@ class _StudentsPageState extends State<StudentsPage> {
                         child: ListTile(
                           leading: const Icon(Icons.person_outline),
                           title: Text(student.name),
+                          onTap: _busy ? null : () => _openStudent(student),
                           subtitle: Text(
                             '${student.isWithdrawn ? 'Retirada · ' : ''}Grupo: ${student.groupName ?? 'Sin grupo'}\n'
                             'Categoría: ${student.categoryName ?? 'Sin categoría registrada'}',
                           ),
                           isThreeLine: true,
-                          trailing: PopupMenuButton<String>(
-                            tooltip: 'Opciones de alumna',
-                            enabled: !_busy,
-                            onSelected: (action) {
-                              if (action == 'progress') {
-                                _showProgress(student);
-                              } else if (action == 'category-progress') {
-                                _showCategoryProgress(student);
-                              } else if (action == 'evaluations') {
-                                _showEvaluations(student);
-                              } else if (action == 'edit') {
-                                _editStudent(student);
-                              } else if (action == 'guardian') {
-                                _manageGuardian(student);
-                              } else if (action == 'history') {
-                                _showHistory(student);
-                              } else if (action == 'group-periods') {
-                                _showGroupPeriods(student);
-                              } else if (action == 'student-account') {
-                                _showStudentAccount(student);
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              const PopupMenuItem(
-                                value: 'progress',
-                                child: ListTile(
-                                  leading: Icon(Icons.insights_outlined),
-                                  title: Text('Progreso y asistencia'),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'category-progress',
-                                child: ListTile(
-                                  leading: Icon(Icons.trending_up),
-                                  title: Text('Categoría e historial'),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'evaluations',
-                                child: ListTile(
-                                  leading: Icon(Icons.assessment_outlined),
-                                  title: Text('Evaluaciones'),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                              if (widget.canManageGuardianships) ...[
-                                const PopupMenuItem(
-                                  value: 'student-account',
-                                  child: ListTile(
-                                    leading: Icon(Icons.person_pin_outlined),
-                                    title: Text('Cuenta de alumna'),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: ListTile(
-                                    leading: Icon(Icons.edit_outlined),
-                                    title: Text('Editar ficha'),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'guardian',
-                                  enabled: !student.isWithdrawn,
-                                  child: ListTile(
-                                    leading: Icon(
-                                      Icons.manage_accounts_outlined,
-                                    ),
-                                    title: Text('Gestionar tutela'),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'history',
-                                  child: ListTile(
-                                    leading: Icon(Icons.history),
-                                    title: Text('Historial de cambios'),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'group-periods',
-                                  child: ListTile(
-                                    leading: Icon(Icons.date_range_outlined),
-                                    title: Text('Períodos en grupos'),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                          trailing: const Icon(Icons.chevron_right),
                         ),
                       ),
                     if (_page > 1 || _hasNext)

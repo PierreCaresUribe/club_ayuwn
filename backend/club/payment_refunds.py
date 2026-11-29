@@ -58,7 +58,7 @@ def record_refund(user, order_id, data):
     actor = User.objects.select_for_update(no_key=True).filter(pk=user.pk, is_active=True,
         role=UserRole.SUPER_ADMIN).first()
     if actor is None:
-        raise PermissionDenied('Solo el Súper Admin puede registrar devoluciones.')
+        raise PermissionDenied('Solo Administración puede registrar devoluciones.')
     digest = command_digest({'order_id':str(order_id), **data})
     previous = PaymentRefund.objects.filter(recorded_by=actor, request_id=data['request_id']).first()
     if previous:
@@ -129,7 +129,7 @@ class PaymentRefundView(NoticeBaseView):
     def post(self, request, order_id):
         if request.query_params: raise ValidationError('Solicitud no válida.')
         if request.user.role != UserRole.SUPER_ADMIN:
-            raise PermissionDenied('Solo el Súper Admin puede registrar devoluciones.')
+            raise PermissionDenied('Solo Administración puede registrar devoluciones.')
         serializer = RefundInput(data=request.data); serializer.is_valid(raise_exception=True)
         row,repeated = record_refund(request.user,order_id,serializer.validated_data)
         return Response({'refund':refund_data(row,administrative=True), 'order_id':str(order_id),

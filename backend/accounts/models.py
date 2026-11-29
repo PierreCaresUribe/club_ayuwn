@@ -13,7 +13,7 @@ from .security_models import AccessDenialEvent  # noqa: F401
 
 
 class UserRole(models.TextChoices):
-    SUPER_ADMIN = "super_admin", "Súper Administrador"
+    SUPER_ADMIN = "super_admin", "Administración"
     TEACHER = "teacher", "Docente"
     GUARDIAN = "guardian", "Apoderado"
     STUDENT = "student", "Alumna"

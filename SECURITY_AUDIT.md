@@ -20,7 +20,7 @@ mediante la política existente de `config.audit_permissions`. El propietario de
 la base conserva sus facultades administrativas; no se promete inmutabilidad frente a él.
 
 Consulta: Django Admin → Accounts → Accesos denegados. Solo cuentas activas del
-rol Súper Admin con acceso al panel pueden consultar. No hay altas, cambios,
+rol Administración con acceso al panel pueden consultar. No hay altas, cambios,
 borrados ni acciones masivas desde el panel; no se añade una pantalla Flutter.
 
 Si PostgreSQL no permite registrar el evento, se conserva la denegación original

@@ -25,7 +25,7 @@ typedef _Account = ({
 });
 
 const _roles = {
-  'super_admin': 'Súper Administrador',
+  'super_admin': 'Administración',
   'teacher': 'Docente',
   'guardian': 'Apoderado',
   'student': 'Alumna',
@@ -43,9 +43,13 @@ class AccountsPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     this.clientFactory,
+    this.initialRole = 'guardian',
+    this.embedded = false,
   });
   final String accessToken;
   final http.Client Function()? clientFactory;
+  final String initialRole;
+  final bool embedded;
 
   @override
   State<AccountsPage> createState() => _AccountsPageState();
@@ -70,6 +74,7 @@ class _AccountsPageState extends State<AccountsPage> {
   void initState() {
     super.initState();
     _client = widget.clientFactory?.call() ?? http.Client();
+    _role = widget.initialRole;
     _run(_load);
   }
 
@@ -492,48 +497,47 @@ class _AccountsPageState extends State<AccountsPage> {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(title: const Text('Cuentas y acceso')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Cuentas y acceso')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 640),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _role,
-                    decoration: const InputDecoration(
-                      labelText: 'Tipo de cuenta',
+                  if (!widget.embedded)
+                    DropdownButtonFormField<String>(
+                      initialValue: _role,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo de cuenta',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'guardian',
+                          child: Text('Apoderados'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'teacher',
+                          child: Text('Docentes'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'student',
+                          child: Text('Alumnas'),
+                        ),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (value) {
+                              if (value == null) return;
+                              setState(() => _role = value);
+                              _reload();
+                            },
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'guardian',
-                        child: Text('Apoderados'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'teacher',
-                        child: Text('Docentes'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'student',
-                        child: Text('Alumnas'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'super_admin',
-                        child: Text('Administración'),
-                      ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (value) {
-                            if (value == null) return;
-                            setState(() => _role = value);
-                            _reload();
-                          },
-                  ),
                   const SizedBox(height: 16),
                   if (_role == 'guardian' ||
                       _role == 'teacher' ||

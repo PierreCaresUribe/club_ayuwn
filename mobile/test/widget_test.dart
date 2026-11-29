@@ -72,7 +72,7 @@ Future<List<_TrackedClient>> _signIn(
   );
   await tester.tap(find.text('Iniciar sesión'));
   await tester.pumpAndSettle();
-  expect(find.text('Consultar alumnas'), findsOneWidget);
+  expect(find.text('Personas del club'), findsOneWidget);
   expect(find.byType(ClubShell), findsOneWidget);
   expect(find.text('Gestión'), findsOneWidget);
   return clients;
@@ -82,7 +82,7 @@ void _expectLocalExit(WidgetTester tester) {
   expect(find.byType(ClubShell), findsNothing);
   expect(find.byType(NavigationRail), findsNothing);
   expect(find.byType(NavigationBar), findsNothing);
-  expect(find.text('Consultar alumnas'), findsNothing);
+  expect(find.text('Personas del club'), findsNothing);
   expect(find.text('Cuentas y acceso'), findsNothing);
   expect(find.text('Avisos del club'), findsNothing);
   expect(find.text('Cerrar sesión'), findsNothing);

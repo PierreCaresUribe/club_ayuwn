@@ -26,7 +26,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         actor = User.objects.filter(username=options['actor'], is_active=True, role=UserRole.SUPER_ADMIN).first()
         if actor is None:
-            raise CommandError('El responsable debe ser un Súper Admin activo.')
+            raise CommandError('El responsable debe ser una cuenta activa de Administración.')
         if options['apply'] and not options['confirmed_no_order_in_panel']:
             raise CommandError('Antes de aplicar, verifica externamente que Flow no muestra la orden.')
         try:

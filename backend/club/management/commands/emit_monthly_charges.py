@@ -21,7 +21,7 @@ class Command(BaseCommand):
 
     def handle(self,*args,**options):
         actor=User.objects.filter(username=options['actor'],is_active=True,role=UserRole.SUPER_ADMIN).first()
-        if actor is None:raise CommandError('El responsable debe ser un Súper Admin activo.')
+        if actor is None:raise CommandError('El responsable debe ser una cuenta activa de Administración.')
         if not 1<=options['due_day']<=31:raise CommandError('Día de vencimiento inválido.')
         try:month=MonthField().run_validation(options['month'] or timezone.localdate(billing_now(),club_timezone()).strftime('%Y-%m'))
         except APIException:raise CommandError('Mes inválido.') from None

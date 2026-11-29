@@ -1,0 +1,163 @@
+{
+  "date": "2026-11-29",
+  "project": "odd-credit-58470179",
+  "branch": "br-rough-mountain-bd34uck7",
+  "database": "neondb",
+  "user_approved": true,
+  "source_proposal": "workspace outputs/demo-data-completion-proposal.json",
+  "applied_via": "Existing authenticated administrative HTTPS endpoints; no SQL data writes",
+  "approved_changes": {
+    "birth_dates": 7,
+    "initial_categories": 8,
+    "adult_contacts": 5
+  },
+  "verified_changes": 20,
+  "synthetic_data_only": true,
+  "institutional_or_teacher_approval_claimed": false,
+  "protected_relations_checked": 12,
+  "protected_snapshots_unchanged": true,
+  "after_counts": {
+    "students": "10",
+    "missing_birth_dates": "0",
+    "missing_categories": "0",
+    "missing_approved_contacts": "0",
+    "excluded_teacher_unchanged": true,
+    "pupil_accounts": "2",
+    "fictitious_profile_audit_events": "7",
+    "contact_change_events": "5"
+  },
+  "sql_role_for_verification": "club_ayuwn_backup",
+  "before": [
+    {
+      "relation": "club_enrollment",
+      "rows": "11",
+      "fingerprint": "a3a289c1a859a8cbaae0ea41e6abde49"
+    },
+    {
+      "relation": "club_guardianship",
+      "rows": "11",
+      "fingerprint": "6338886ca0dd4c67ad35cfb47e5ce23a"
+    },
+    {
+      "relation": "club_studentgroupperiod",
+      "rows": "12",
+      "fingerprint": "02f097b4fd04a60a3e26c7415c9317da"
+    },
+    {
+      "relation": "club_teachingassignment",
+      "rows": "4",
+      "fingerprint": "1bfd0f16075675d293d4ccf027e0c91b"
+    },
+    {
+      "relation": "club_studentaccount",
+      "rows": "2",
+      "fingerprint": "fe4248bdbe71d57874151c25f80e064a"
+    },
+    {
+      "relation": "club_monthlycharge",
+      "rows": "1",
+      "fingerprint": "aa7360bcdda878d42816f4c34e359009"
+    },
+    {
+      "relation": "club_extraordinarycharge",
+      "rows": "5",
+      "fingerprint": "7e346b01cdb643fc9b55f7a32b03925e"
+    },
+    {
+      "relation": "club_paymentcredit",
+      "rows": "3",
+      "fingerprint": "40f245f828d0354c14341200f27e1570"
+    },
+    {
+      "relation": "club_paymentrefund",
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "relation": "club_chargecancellation",
+      "rows": "3",
+      "fingerprint": "cf6b2f9238be121c944aea4a00607326"
+    },
+    {
+      "relation": "accounts_user_except_approved_fields",
+      "rows": "9",
+      "fingerprint": "b01f3b347451be6f3a72401c28486634"
+    },
+    {
+      "relation": "club_student_except_approved_fields",
+      "rows": "10",
+      "fingerprint": "b12ae0fbb4d6b9cac330d084be7f751f"
+    }
+  ],
+  "after": [
+    {
+      "relation": "club_enrollment",
+      "rows": "11",
+      "fingerprint": "a3a289c1a859a8cbaae0ea41e6abde49"
+    },
+    {
+      "relation": "club_guardianship",
+      "rows": "11",
+      "fingerprint": "6338886ca0dd4c67ad35cfb47e5ce23a"
+    },
+    {
+      "relation": "club_studentgroupperiod",
+      "rows": "12",
+      "fingerprint": "02f097b4fd04a60a3e26c7415c9317da"
+    },
+    {
+      "relation": "club_teachingassignment",
+      "rows": "4",
+      "fingerprint": "1bfd0f16075675d293d4ccf027e0c91b"
+    },
+    {
+      "relation": "club_studentaccount",
+      "rows": "2",
+      "fingerprint": "fe4248bdbe71d57874151c25f80e064a"
+    },
+    {
+      "relation": "club_monthlycharge",
+      "rows": "1",
+      "fingerprint": "aa7360bcdda878d42816f4c34e359009"
+    },
+    {
+      "relation": "club_extraordinarycharge",
+      "rows": "5",
+      "fingerprint": "7e346b01cdb643fc9b55f7a32b03925e"
+    },
+    {
+      "relation": "club_paymentcredit",
+      "rows": "3",
+      "fingerprint": "40f245f828d0354c14341200f27e1570"
+    },
+    {
+      "relation": "club_paymentrefund",
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "relation": "club_chargecancellation",
+      "rows": "3",
+      "fingerprint": "cf6b2f9238be121c944aea4a00607326"
+    },
+    {
+      "relation": "accounts_user_except_approved_fields",
+      "rows": "9",
+      "fingerprint": "b01f3b347451be6f3a72401c28486634"
+    },
+    {
+      "relation": "club_student_except_approved_fields",
+      "rows": "10",
+      "fingerprint": "b12ae0fbb4d6b9cac330d084be7f751f"
+    }
+  ],
+  "tests": {
+    "cases": 7,
+    "result": "passed",
+    "evidence": "workspace outputs/demo-profile-completion-isolated.json"
+  },
+  "temporary_admin_session_revoked": true,
+  "manual_ui_verification": "pending",
+  "excluded_profile": "Cuenta fuera del conjunto ficticio original; sin cambios",
+  "credentials_recorded": false
+}

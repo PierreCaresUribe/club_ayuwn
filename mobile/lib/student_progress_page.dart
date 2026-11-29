@@ -28,10 +28,12 @@ class StudentProgressPage extends StatefulWidget {
     required this.accessToken,
     required this.studentId,
     this.clientFactory,
+    this.embedded = false,
   });
   final String accessToken;
   final int studentId;
   final http.Client Function()? clientFactory;
+  final bool embedded;
   @override
   State<StudentProgressPage> createState() => _StudentProgressPageState();
 }
@@ -247,7 +249,9 @@ class _StudentProgressPageState extends State<StudentProgressPage> {
     final summary = _summary;
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(title: const Text('Progreso de alumna')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Progreso de alumna')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

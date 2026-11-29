@@ -12,6 +12,7 @@ import 'appearance.dart';
 import 'students_page.dart';
 import 'teaching_assignments_page.dart';
 import 'accounts_page.dart';
+import 'people_page.dart';
 import 'account_activation_page.dart';
 import 'api_config.dart';
 import 'notices_page.dart';
@@ -325,9 +326,15 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
   }
 
   Widget _buildModule(ClubModule module, String token) => switch (module) {
+    ClubModule.people => PeoplePage(
+      accessToken: token,
+      clientFactory: widget.clientFactory,
+      assignmentBuilder: (_) => TeachingAssignmentsPage(accessToken: token),
+    ),
     ClubModule.students => StudentsPage(
       accessToken: token,
       canManageGuardianships: _role == 'super_admin',
+      clientFactory: widget.clientFactory,
     ),
     ClubModule.notices => NoticesPage(
       accessToken: token,

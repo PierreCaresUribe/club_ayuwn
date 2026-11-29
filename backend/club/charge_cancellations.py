@@ -30,7 +30,7 @@ def cancelled(row):
 
 def root(user):
     actor = User.objects.select_for_update(no_key=True).filter(pk=user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
-    if actor is None: raise PermissionDenied('Solo el Súper Admin puede anular cobros.')
+    if actor is None: raise PermissionDenied('Solo Administración puede anular cobros.')
     return actor
 
 

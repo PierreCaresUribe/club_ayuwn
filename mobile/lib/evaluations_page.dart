@@ -53,10 +53,12 @@ class EvaluationsPage extends StatefulWidget {
     required this.accessToken,
     required this.studentId,
     this.clientFactory,
+    this.embedded = false,
   });
   final String accessToken;
   final int studentId;
   final http.Client Function()? clientFactory;
+  final bool embedded;
   @override
   State<EvaluationsPage> createState() => _EvaluationsPageState();
 }
@@ -223,7 +225,7 @@ class _EvaluationsPageState extends State<EvaluationsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-    appBar: AppBar(title: const Text('Evaluaciones')),
+    appBar: widget.embedded ? null : AppBar(title: const Text('Evaluaciones')),
     body: SafeArea(
       child: Align(
         alignment: Alignment.topCenter,

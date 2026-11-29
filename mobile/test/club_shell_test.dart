@@ -93,15 +93,15 @@ void main() {
     'La barra permanece en módulos y detalles; Atrás vuelve dentro de la app',
     (tester) async {
       await _shell(tester);
-      await _destination(tester, 'Alumnas');
-      expect(find.text('Módulo students'), findsOneWidget);
+      await _destination(tester, 'Personas');
+      expect(find.text('Módulo people'), findsOneWidget);
       await tester.tap(find.text('Abrir detalle'));
       await tester.pumpAndSettle();
       expect(find.text('Detalle privado'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Módulo students'), findsOneWidget);
+      expect(find.text('Módulo people'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Tu club, en un solo lugar'), findsOneWidget);
@@ -121,11 +121,11 @@ void main() {
         module: (item) => _TestModule(
           item.name,
           onCreate: () {
-            if (item == ClubModule.students) visits++;
+            if (item == ClubModule.people) visits++;
           },
         ),
       );
-      await _destination(tester, 'Alumnas');
+      await _destination(tester, 'Personas');
       await tester.enterText(
         find.byType(TextField),
         'Dato que no debe conservarse',
@@ -135,7 +135,7 @@ void main() {
       await tester.pumpAndSettle();
       await _destination(tester, 'Avisos');
       expect(find.text('Módulo notices'), findsOneWidget);
-      await _destination(tester, 'Alumnas');
+      await _destination(tester, 'Personas');
       expect(visits, 2);
       expect(
         tester.widget<EditableText>(find.byType(EditableText)).controller.text,
@@ -157,7 +157,7 @@ void main() {
         tester,
         module: (item) => _TestModule(item.name, onCreate: () => visits++),
       );
-      await _destination(tester, 'Alumnas');
+      await _destination(tester, 'Personas');
       await tester.tap(find.text('Abrir detalle'));
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(1280, 900);
@@ -195,10 +195,7 @@ void main() {
       );
       if (role == 'unknown') expect(labels, ['Inicio', 'Más']);
       await _destination(tester, role == 'super_admin' ? 'Gestión' : 'Más');
-      expect(
-        find.text('Cuentas y acceso'),
-        role == 'super_admin' ? findsOneWidget : findsNothing,
-      );
+      expect(find.text('Cuentas y acceso'), findsNothing);
       expect(
         find.text('Tarifas mensuales'),
         role == 'super_admin' ? findsOneWidget : findsNothing,
@@ -217,7 +214,7 @@ void main() {
   ) async {
     var expirations = 0;
     await _shell(tester, expire: () => expirations++);
-    await _destination(tester, 'Alumnas');
+    await _destination(tester, 'Personas');
     await tester.tap(find.text('Simular caducidad'));
     await tester.pumpAndSettle();
     expect(expirations, 1);

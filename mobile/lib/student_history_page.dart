@@ -30,17 +30,21 @@ class StudentHistoryPage extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.studentId,
+    this.embedded = false,
+    this.clientFactory,
   });
 
   final String accessToken;
   final int studentId;
+  final bool embedded;
+  final http.Client Function()? clientFactory;
 
   @override
   State<StudentHistoryPage> createState() => _StudentHistoryPageState();
 }
 
 class _StudentHistoryPageState extends State<StudentHistoryPage> {
-  final _client = http.Client();
+  late final http.Client _client;
   List<_Event> _events = [];
   String? _studentName;
   String? _timeZoneLabel;
@@ -54,6 +58,7 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     _load(1);
   }
 
@@ -201,7 +206,9 @@ class _StudentHistoryPageState extends State<StudentHistoryPage> {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(title: const Text('Historial de cambios')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Historial de cambios')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

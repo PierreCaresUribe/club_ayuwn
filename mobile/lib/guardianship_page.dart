@@ -12,11 +12,13 @@ class GuardianshipPage extends StatefulWidget {
     required this.studentId,
     required this.studentName,
     required this.accessToken,
+    this.clientFactory,
   });
 
   final int studentId;
   final String studentName;
   final String accessToken;
+  final http.Client Function()? clientFactory;
 
   @override
   State<GuardianshipPage> createState() => _GuardianshipPageState();
@@ -34,7 +36,7 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
     'can_pay': 'Realizar pagos',
   };
 
-  final _client = http.Client();
+  late final http.Client _client;
   bool _busy = false;
   bool _loaded = false;
   String? _error;
@@ -47,6 +49,7 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
   @override
   void initState() {
     super.initState();
+    _client = widget.clientFactory?.call() ?? http.Client();
     _run(_load);
   }
 

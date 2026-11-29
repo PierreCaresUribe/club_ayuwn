@@ -4,6 +4,7 @@ import 'appearance.dart';
 import 'notice_inbox_controller.dart';
 
 enum ClubModule {
+  people,
   students,
   notices,
   training,
@@ -98,7 +99,11 @@ class _ClubShellState extends State<ClubShell> {
     if (_knownRole) ...[
       _Destination(
         _Section.students,
-        _guardian ? 'Mis alumnas' : 'Alumnas',
+        _admin
+            ? 'Personas'
+            : _guardian
+            ? 'Mis alumnas'
+            : 'Alumnas',
         Icons.groups_outlined,
       ),
       if (!_guardian)
@@ -141,7 +146,9 @@ class _ClubShellState extends State<ClubShell> {
     final expired = await _navigator.currentState!.push<bool>(
       MaterialPageRoute(
         builder: (_) => switch (section) {
-          _Section.students => widget.buildModule(ClubModule.students),
+          _Section.students => widget.buildModule(
+            _admin ? ClubModule.people : ClubModule.students,
+          ),
           _Section.notices => widget.buildModule(ClubModule.notices),
           _Section.charges => widget.buildModule(ClubModule.charges),
           _Section.activity => _activity(),
@@ -196,19 +203,6 @@ class _ClubShellState extends State<ClubShell> {
           'Montos por grupo y excepciones individuales.',
           Icons.price_change_outlined,
           () => _openModule(ClubModule.tariffs),
-        ),
-        const _GroupTitle('Personas'),
-        _tile(
-          'Cuentas y acceso',
-          'Docentes, apoderados y recuperación de acceso.',
-          Icons.manage_accounts_outlined,
-          () => _openModule(ClubModule.accounts),
-        ),
-        _tile(
-          'Asignaciones docentes',
-          'Autorizaciones vigentes para cada grupo.',
-          Icons.event_available_outlined,
-          () => _openModule(ClubModule.assignments),
         ),
       ],
       if (_guardian) ...[
@@ -285,8 +279,10 @@ class _ClubShellState extends State<ClubShell> {
     final actions = <(String, String, IconData, VoidCallback)>[
       if (_knownRole) ...[
         (
-          'Consultar alumnas',
-          _guardian
+          _admin ? 'Personas del club' : 'Consultar alumnas',
+          _admin
+              ? 'Alumnas, apoderados y docentes'
+              : _guardian
               ? 'Fichas de tus alumnas vinculadas'
               : 'Fichas y seguimiento deportivo',
           Icons.groups_outlined,
@@ -316,7 +312,7 @@ class _ClubShellState extends State<ClubShell> {
         if (_admin)
           (
             'Gestión del club',
-            'Finanzas, cuentas y autorizaciones',
+            'Finanzas y preferencias',
             Icons.admin_panel_settings_outlined,
             () => _select(_Section.management),
           ),

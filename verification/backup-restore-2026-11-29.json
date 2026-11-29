@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-29",
+  "backup_workflow_run": "46308428770",
+  "run_attempt": 1,
+  "archive": "respaldo-postgresql-46308428770-1.zip",
+  "ciphertext_sha256": "2d673bd2dabf58ca1ce5587961b23c11b5fd8b2544d12a802ec859525ff1529e",
+  "public_key_match_verified": true,
+  "separate_sha256_sidecar_present": false,
+  "integrity_check": "AES-GCM authenticated decryption and matching restored table/row fingerprints",
+  "restore": {
+    "status": "restore_verified",
+    "tables": 71,
+    "rows": 984,
+    "seconds": 8.46,
+    "row_hashes_match": true,
+    "disposable_local_cluster": true,
+    "source_connection_used": false,
+    "temporary_cluster_stopped": true,
+    "temporary_plaintext_removed": true
+  },
+  "restoration_executed_by_user": true,
+  "secrets_recorded": false,
+  "neon_or_operational_database_modified": false,
+  "scheduled_run_observed": false,
+  "external_recovery_key_custody": "not_verified",
+  "limits": [
+    "One manual workflow archive and local disposable restore were verified.",
+    "Restore duration is an observed local result, not a production RTO or SLA.",
+    "This does not prove continued daily execution or recovery after loss of this PC and its recovery key."
+  ]
+}

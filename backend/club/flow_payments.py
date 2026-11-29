@@ -177,7 +177,7 @@ def review_legacy_email_rejection(user, order_id, evidence_digest):
     actor = User.objects.select_for_update(no_key=True).filter(
         pk=user.pk, is_active=True, role=UserRole.SUPER_ADMIN).first()
     if actor is None:
-        raise PermissionDenied('La revisión exige un Súper Admin activo.')
+        raise PermissionDenied('La revisión exige una cuenta activa de Administración.')
     if not re.fullmatch(r'[0-9a-f]{64}', evidence_digest):
         raise SessionConflict('La evidencia de revisión no es válida.')
     order = FlowOrder.objects.select_for_update().get(pk=order_id)

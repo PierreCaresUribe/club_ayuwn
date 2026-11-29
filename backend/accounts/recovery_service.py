@@ -59,7 +59,7 @@ def issue_recovery(*, actor_id, user_id, request_id, identity_verified):
     users={u.pk:u for u in User.objects.select_for_update().filter(pk__in=[actor_id,user_id]).order_by('pk')}
     actor=users.get(actor_id); user=users.get(user_id)
     if actor is None or not actor.is_active or actor.role!=UserRole.SUPER_ADMIN:
-        raise PermissionDenied('Solo el Súper Admin puede iniciar una recuperación.')
+        raise PermissionDenied('Solo Administración puede iniciar una recuperación.')
     if not eligible(user): raise NotFound('Esta cuenta no admite recuperación. Revisa su estado de acceso.')
     previous=PasswordRecovery.objects.filter(pk=request_id).first()
     if previous:
