@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-29",
+  "scope": "Home presentation for Administration, Teacher, Guardian and Student",
+  "automated_tests": {
+    "passed": true,
+    "flutter_tests_passed": 47,
+    "backend_changed": false,
+    "schema_migrations_prepared": false,
+    "live_database_changed": false,
+    "payment_locks_changed": false,
+    "deployed": false,
+    "method": "Installed Flutter engine running the project test declarations",
+    "suites": {
+      "home_dashboard": 11,
+      "club_shell": 10,
+      "notice_inbox": 10,
+      "student_account": 8,
+      "logout": 8
+    }
+  },
+  "targeted_analysis": {
+    "files": 4,
+    "errors": 0,
+    "warnings": 0,
+    "informational_lints": 5,
+    "method": "installed Dart analysis server, targeted files"
+  },
+  "web_compilation": {
+    "entrypoint_compiled": true,
+    "release_defines": true,
+    "csp_compilation": true,
+    "api_base": "https://club-ayuwn.onrender.com",
+    "bytes": 4759204,
+    "sha256": "af69db5d95c6dd00465dc4f81a9bfc87d4eafd19d35958eb63a34863990bf69a",
+    "full_flutter_build_verified": false,
+    "deployed": false,
+    "apk_created": false,
+    "limitation": "Standard Flutter build blocked by child-process access permissions on Windows; direct official compiler used."
+  },
+  "visual_review": {
+    "method": "Inspected widget-rendered fixtures with project color themes",
+    "mobile_width": 412,
+    "desktop_width": 1280,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "student_portal": true,
+    "live_browser_verified": false
+  },
+  "verified_behaviors": [
+    "Role-specific shortcuts preserve module navigation and session expiration",
+    "Training shortcut opens the existing training module directly",
+    "Unread summary reuses the existing controller without additional requests",
+    "Unknown unread count after network failure is not rendered as zero",
+    "Uniform action dimensions at mobile and desktop widths, in both themes",
+    "At 320px with text scale 2, scrolling reaches a working guardian charge shortcut",
+    "Student shortcuts use only the existing scoped GET endpoint without resource identifiers",
+    "Unknown role has no home module shortcuts or notification action",
+    "Existing notification deep links, late response isolation and logout scenarios pass"
+  ],
+  "backend_changed": false,
+  "migrations": false,
+  "additional_api_requests": false,
+  "authorization_rules_changed": false,
+  "live_database_modified": false,
+  "real_payment_initiated": false,
+  "apk_created": false,
+  "deployed": false,
+  "pending": [
+    "Full Render static build and user deployed walkthrough"
+  ],
+  "source_sha256": {
+    "mobile/lib/home_dashboard.dart": "1dd2b3bb1cbfd419e2f112c10d59ccdb28ed623a56cc6bb12dae62449115d688",
+    "mobile/lib/club_shell.dart": "ad873bdd75ddc3d0e31a07000de5eaa2cd7a4f54a056b2b47ae9acd5b9e8ac2a",
+    "mobile/lib/student_portal_page.dart": "d1fa9c4601d76e2648073d8ff79a6447f1982d1c846f7e90a058a724e4d72298",
+    "mobile/test/home_dashboard_test.dart": "2748d2962406dece04436e94570797f0ece8fb1cd7381ceb0ba21eda28bd8d0b"
+  }
+}

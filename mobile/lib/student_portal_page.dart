@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'appearance.dart';
+import 'home_dashboard.dart';
 
 class StudentPortalPage extends StatefulWidget {
   const StudentPortalPage({
@@ -130,6 +131,7 @@ class _StudentPortalPageState extends State<StudentPortalPage>
   Widget build(BuildContext context) {
     final data = _data;
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       appBar: AppBar(
         title: const Text('Club Ayüwn'),
         actions: [
@@ -174,12 +176,13 @@ class _StudentPortalPageState extends State<StudentPortalPage>
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    Text(
-                      data['student']['display_name'] as String,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 16),
                     if (_selected == 0) ...[
+                      HomeWelcome(
+                        role: 'Alumna',
+                        title: data['student']['display_name'] as String,
+                        description: 'Tu espacio para seguir aprendiendo y creciendo en el club.',
+                      ),
+                      const SizedBox(height: 20),
                       Card.outlined(
                         child: Padding(
                           padding: const EdgeInsets.all(20),
@@ -198,10 +201,44 @@ class _StudentPortalPageState extends State<StudentPortalPage>
                         ),
                       ),
                       const SizedBox(height: 16),
+                      Text(
+                        'Tu actividad',
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 14),
+                      HomeActionGrid(
+                        actions: [
+                          (
+                            'Ver horarios',
+                            'Tus próximas clases',
+                            Icons.event_outlined,
+                            () => _load(1),
+                          ),
+                          (
+                            'Ver notas',
+                            'Tu seguimiento deportivo',
+                            Icons.assessment_outlined,
+                            () => _load(2),
+                          ),
+                          (
+                            'Ver avisos',
+                            'Novedades del club',
+                            Icons.campaign_outlined,
+                            () => _load(3),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
                       const Text(
-                        'Puedes consultar tus horarios, notas y avisos. Para solicitar un cambio, contacta a Administración.',
+                        'Para solicitar un cambio en tu ficha, contacta a Administración.',
                       ),
                     ] else ...[
+                      Text(
+                        data['student']['display_name'] as String,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 16),
                       if ((data['period_note'] as String? ?? '').isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 16),

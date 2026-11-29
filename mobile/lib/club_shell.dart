@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'appearance.dart';
+import 'home_dashboard.dart';
 import 'notice_inbox_controller.dart';
 
 enum ClubModule {
@@ -279,7 +280,7 @@ class _ClubShellState extends State<ClubShell> {
       'guardian' => 'Apoderado',
       _ => 'Cuenta sin rol habilitado',
     };
-    final actions = <(String, String, IconData, VoidCallback)>[
+    final actions = <HomeAction>[
       if (_knownRole) ...[
         (
           _admin ? 'Personas del club' : 'Consultar alumnas',
@@ -301,9 +302,7 @@ class _ClubShellState extends State<ClubShell> {
           'Entrenamientos',
           'Calendario y asistencia',
           Icons.event_outlined,
-          () => _guardian
-              ? _openModule(ClubModule.training)
-              : _select(_Section.activity),
+          () => _openModule(ClubModule.training),
         ),
         if (_guardian)
           (
@@ -339,11 +338,12 @@ class _ClubShellState extends State<ClubShell> {
             icon: const Icon(Icons.settings_outlined),
           ),
         if (MediaQuery.sizeOf(context).width < 900) const DesktopThemeToggle(),
-        IconButton(
-          tooltip: 'Avisos pendientes',
-          onPressed: () => _select(_Section.notices),
-          icon: _noticeIcon(Icons.notifications_outlined),
-        ),
+        if (_knownRole)
+          IconButton(
+            tooltip: 'Avisos pendientes',
+            onPressed: () => _select(_Section.notices),
+            icon: _noticeIcon(Icons.notifications_outlined),
+          ),
         if (MediaQuery.sizeOf(context).width < 900)
           IconButton(
             tooltip: 'Cerrar sesión',
@@ -351,91 +351,36 @@ class _ClubShellState extends State<ClubShell> {
             icon: const Icon(Icons.logout),
           ),
       ],
+      showDescription: false,
       children: [
-        Text(
-          'Tu club, en un solo lugar',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _knownRole ? 'Elige una sección para comenzar.' : 'Solicita a Administración que revise los permisos de tu cuenta.',
-        ),
-        const SizedBox(height: 24),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 700
-                ? 3
-                : (constraints.maxWidth >= 330 ? 2 : 1);
-            final width = (constraints.maxWidth - 16 * (columns - 1)) / columns;
-            final titleStyle = Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600);
-            final subtitleStyle = Theme.of(context).textTheme.bodyMedium;
-            double textHeight(String text, TextStyle? style) {
-              final painter = TextPainter(
-                text: TextSpan(text: text, style: style),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-                locale: Localizations.maybeLocaleOf(context),
-              )..layout(maxWidth: width - 40);
-              final height = painter.height.ceilToDouble();
-              painter.dispose();
-              return height;
-            }
-
-            // Reserve the same text areas in every card, including with large text.
-            var titleHeight = 0.0;
-            var subtitleHeight = 0.0;
-            for (final (title, subtitle, _, _) in actions) {
-              final measuredTitle = textHeight(title, titleStyle);
-              final measuredSubtitle = textHeight(subtitle, subtitleStyle);
-              if (measuredTitle > titleHeight) titleHeight = measuredTitle;
-              if (measuredSubtitle > subtitleHeight) {
-                subtitleHeight = measuredSubtitle;
-              }
-            }
-            return Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                for (final (title, subtitle, icon, action) in actions)
-                  SizedBox(
-                    width: width,
-                    child: Card.outlined(
-                      margin: EdgeInsets.zero,
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: action,
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                icon,
-                                size: 30,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(height: 20),
-                              SizedBox(
-                                height: titleHeight,
-                                child: Text(title, style: titleStyle),
-                              ),
-                              const SizedBox(height: 6),
-                              SizedBox(
-                                height: subtitleHeight,
-                                child: Text(subtitle, style: subtitleStyle),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
+        HomeWelcome(
+          role: roleLabel,
+          title: 'Tu club, en un solo lugar',
+          description: switch (widget.role) {
+            'super_admin' =>
+              'Organiza las personas, la actividad y las finanzas del club.',
+            'teacher' =>
+              'Acompaña a tus alumnas y organiza la actividad de tus grupos.',
+            'guardian' => 'Acompaña su progreso y mantente al día con el club.',
+            _ =>
+              'Solicita a Administración que revise los permisos de tu cuenta.',
           },
         ),
+        if (_knownRole) ...[
+          const SizedBox(height: 20),
+          HomeNoticeSummary(
+            unread: widget.inbox?.unreadCount,
+            onOpen: () => _select(_Section.notices),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            'Accesos directos',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 14),
+          HomeActionGrid(actions: actions),
+        ],
       ],
     );
   }
@@ -558,11 +503,13 @@ class _Hub extends StatelessWidget {
     required this.description,
     required this.children,
     this.actions,
+    this.showDescription = true,
   });
   final String title;
   final String description;
   final List<Widget> children;
   final List<Widget>? actions;
+  final bool showDescription;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -577,12 +524,14 @@ class _Hub extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text(
-                description,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
-              ),
-              const SizedBox(height: 24),
+              if (showDescription) ...[
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(color: Theme.of(context).colorScheme.primary),
+                ),
+                const SizedBox(height: 24),
+              ],
               ...children,
             ],
           ),
