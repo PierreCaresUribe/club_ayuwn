@@ -152,7 +152,7 @@ class ActivationCodeReissueView(PendingAccountRegistrationView):
         if actor is None:
             raise PermissionDenied("No tienes permiso para emitir códigos de activación.")
         user = User.objects.select_for_update().filter(
-            pk=user_id, role__in=(UserRole.GUARDIAN, UserRole.TEACHER),
+            pk=user_id, role__in=(UserRole.GUARDIAN, UserRole.TEACHER, UserRole.STUDENT),
         ).first()
         if user is None or not AccountRegistration.objects.filter(
             target=user, payload__activation_mode=ACTIVATION_MODE,

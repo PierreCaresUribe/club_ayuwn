@@ -15,6 +15,7 @@ class UserRole(models.TextChoices):
     SUPER_ADMIN = "super_admin", "Súper Administrador"
     TEACHER = "teacher", "Docente"
     GUARDIAN = "guardian", "Apoderado"
+    STUDENT = "student", "Alumna"
 
 
 class User(AbstractUser):

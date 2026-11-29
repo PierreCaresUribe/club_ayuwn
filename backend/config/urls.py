@@ -16,6 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from club.student_account_views import StudentAccountView, StudentPortalView
 from accounts.views import LoginView, LogoutView, RoleAssignmentView, UserListView, AccountAccessView
 from accounts.pending_registration_views import ActivationCodeReissueView, PendingAccountRegistrationView
 from accounts.activation_views import AccountActivationView
@@ -66,6 +67,8 @@ from club.views import StudentDetailView, StudentListView
 from club.notice_views import NoticeListView, NoticeDetailView, NoticeOptionsView, NoticeWithdrawView
 
 urlpatterns = [
+    path('api/alumna/mi-informacion/', StudentPortalView.as_view(), name='api-own-student-information'),
+    path('api/alumnas/<int:student_id>/cuenta/', StudentAccountView.as_view(), name='api-student-account'),
     path('api/accounts/<int:user_id>/contacto/', GuardianContactView.as_view(), name='api-guardian-contact'),
     path('api/jobs/notificaciones/', NoticePushJobView.as_view(), name='api-notice-push-job'),
     path('api/auth/recover/',PasswordRecoveryView.as_view(),name='api-password-recovery'),

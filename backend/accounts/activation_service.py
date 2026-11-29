@@ -29,7 +29,7 @@ from .activation_codes import (
 from .models import AccountAccessChange, AccountActivation, AuthSession, User, UserRole
 
 
-REGULAR_ROLES = (UserRole.GUARDIAN, UserRole.TEACHER)
+REGULAR_ROLES = (UserRole.GUARDIAN, UserRole.TEACHER, UserRole.STUDENT)
 IN_PERSON_ACTIVATION_MODE = "in_person_code_v1"
 # Comparable hash work for unknown, unavailable or expired accounts. This does
 # not promise identical network timings or remove the need for request limits.
@@ -68,6 +68,10 @@ def _pending_accounts():
 
 
 def _first_activation_allowed(user):
+    if user is not None and user.role == UserRole.STUDENT:
+        from .student_scope import student_is_enrolled
+        if not student_is_enrolled(user.pk):
+            return False
     return (
         user is not None and not user.has_usable_password()
         and not AccountActivation.objects.filter(user=user, consumed_at__isnull=False).exists()

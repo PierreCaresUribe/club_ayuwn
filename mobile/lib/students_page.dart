@@ -13,6 +13,7 @@ import 'api_config.dart';
 import 'evaluations_page.dart';
 import 'category_progress_page.dart';
 import 'student_progress_page.dart';
+import 'student_account_page.dart';
 
 typedef _Student = ({
   int id,
@@ -282,6 +283,18 @@ class _StudentsPageState extends State<StudentsPage> {
     _reload(page: _page);
   }
 
+  Future<void> _showStudentAccount(_Student student) async {
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StudentAccountPage(
+          accessToken: widget.accessToken,
+          studentId: student.id,
+        ),
+      ),
+    );
+    if (mounted && expired == true) Navigator.of(context).pop(true);
+  }
+
   Future<void> _showHistory(_Student student) async {
     final expired = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -502,6 +515,8 @@ class _StudentsPageState extends State<StudentsPage> {
                                 _showHistory(student);
                               } else if (action == 'group-periods') {
                                 _showGroupPeriods(student);
+                              } else if (action == 'student-account') {
+                                _showStudentAccount(student);
                               }
                             },
                             itemBuilder: (context) => [
@@ -530,6 +545,14 @@ class _StudentsPageState extends State<StudentsPage> {
                                 ),
                               ),
                               if (widget.canManageGuardianships) ...[
+                                const PopupMenuItem(
+                                  value: 'student-account',
+                                  child: ListTile(
+                                    leading: Icon(Icons.person_pin_outlined),
+                                    title: Text('Cuenta de alumna'),
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
                                 PopupMenuItem(
                                   value: 'edit',
                                   child: ListTile(

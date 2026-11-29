@@ -64,6 +64,14 @@ class Student(models.Model):
         return super().save(*args, **kwargs)
 
 
+class StudentAccount(models.Model):
+    """Permanent, audited link; access is managed on the user account."""
+    student = models.OneToOneField(Student, on_delete=models.PROTECT, related_name='student_account')
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='student_account')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='student_accounts_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class EnrollmentStatus(models.TextChoices):
     ENABLED = "habilitada", "Habilitada"
     SUSPENDED = "suspendida", "Suspendida"

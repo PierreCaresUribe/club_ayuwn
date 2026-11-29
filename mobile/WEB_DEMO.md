@@ -142,3 +142,55 @@ expresa del usuario desde su cuenta autorizada.
 Fuentes: [Render Static Sites](https://render.com/docs/static-sites),
 [Blueprints](https://render.com/docs/blueprint-spec),
 [configuración CORS](https://github.com/adamchainz/django-cors-headers).
+
+## Cuentas de alumna — ampliación del MVP
+
+Administración puede crear una cuenta opcional desde Alumnas → Opciones de la
+ficha → Cuenta de alumna. Debe confirmar la verificación de identidad antes de
+entregar el código de activación. Se reutiliza la ficha; no se crea otra alumna,
+no se pide teléfono y no se copian RUN, domicilio o contactos a su cuenta.
+Una cuenta se vincula a una sola ficha y una ficha a una sola cuenta. El vínculo
+queda auditado y protegido contra UPDATE/DELETE/TRUNCATE del rol operativo.
+Desactivar el acceso no borra ni reasigna la identidad.
+
+El código sigue el flujo existente: contraseña elegida por su titular, código
+de un uso, vencimiento y límite de intentos. Los nuevos códigos, recuperación
+y activación/desactivación se gestionan en Gestión → Cuentas y acceso → Alumnas.
+No se puede convertir una cuenta adulta en cuenta de alumna cambiando su rol.
+
+La alumna tiene una pantalla propia con cuatro secciones:
+
+- Mi ficha: nombre, grupo y categoría actuales.
+- Horarios: clases elegibles según su historial de matrícula/grupo, desde hoy
+  hasta 90 días después; 20 registros por página, incluidas las canceladas.
+- Notas: sus evaluaciones y la nota vigente, sin operaciones docentes.
+- Avisos: publicaciones generales y de su grupo actual, excluidas las retiradas.
+
+La consulta usa `/api/alumna/mi-informacion/`, sin identificador de alumna
+enviado por el cliente. El servidor obtiene la ficha del vínculo autenticado.
+Una lista explícita en la autenticación JWT bloquea para este rol las demás
+rutas autenticadas y las escrituras de negocio. Las operaciones de seguridad
+(activación, recuperación y cierre de sesión) mantienen sus controles propios.
+No se habilitan pagos, avisos de ausencia, contactos familiares, listas de
+alumnas ni edición de datos. Las notificaciones push y marcas de lectura no se
+amplían al nuevo rol en este bloque; puede leer los avisos dentro de su pantalla.
+
+Retirar a la alumna impide iniciar sesión y consultar su información con un
+token anterior. Desactivar su cuenta también revoca sus sesiones. El cliente
+limpia la pantalla ante 401/403 y revalida al volver del segundo plano. No guarda
+el token ni los datos deportivos de forma persistente. El acceso requiere una
+matrícula no finalizada; el estado suspendida conserva la consulta, coherente
+con los demás perfiles de lectura.
+
+Despliegue: publicar primero Django con las migraciones `accounts.0013` y
+`club.0034`; su arranque reconstruye y verifica los permisos del rol operativo.
+Después publicar el sitio estático desde el mismo commit. No se crean cuentas
+ni se cambian registros de alumnas automáticamente durante la migración.
+La APK anterior necesita una compilación posterior para mostrar estas pantallas;
+no se genera una nueva sin la petición del usuario.
+
+Comprobación manual pendiente de esta ampliación: crear una cuenta desde una
+ficha habilitada, activarla, entrar y consultar las cuatro secciones; verificar
+que no aparecen operaciones de escritura; cerrar sesión; desactivar el acceso
+desde Administración y comprobar la denegación. La decisión de incorporar este
+perfil pertenece al diseño del MVP y no modifica los informes académicos 1/2.

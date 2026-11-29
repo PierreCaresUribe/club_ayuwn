@@ -43,6 +43,8 @@ class JWTSessionAuthentication(BaseAuthentication):
         if session is None or str(session.user_id) != claims["sub"]:
             raise AuthenticationFailed("Sesión inválida o vencida.")
 
+        from .student_scope import enforce_student_scope
+        enforce_student_scope(request, session.user)
         return session.user, session
 
     def authenticate_header(self, request):

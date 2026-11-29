@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'club_shell.dart';
+import 'student_portal_page.dart';
 import 'appearance.dart';
 import 'students_page.dart';
 import 'teaching_assignments_page.dart';
@@ -263,8 +264,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
 
     if (!mounted) return;
     if (token != null) _password.clear();
-    if (token != null) _notifications.attachSession(token);
-    if (token != null) _inbox.attachSession(token);
+    if (token != null && role != 'student') _notifications.attachSession(token);
+    if (token != null && role != 'student') _inbox.attachSession(token);
     setState(() {
       _accessToken = token;
       _role = role;
@@ -272,7 +273,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
       _error = error;
       _loading = false;
     });
-    if (token != null) {
+    if (token != null && role != 'student') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _accessToken == token) {
           unawaited(_notifications.activate(automatic: true));
@@ -408,6 +409,15 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
     final colors = theme.colorScheme;
     final token = _accessToken;
     final generation = _sessionGeneration;
+    if (token != null && _role == 'student') {
+      return StudentPortalPage(
+        key: ValueKey(generation),
+        accessToken: token,
+        clientFactory: widget.clientFactory,
+        onLogout: _logout,
+        onSessionExpired: () => _expireSession(token, generation),
+      );
+    }
     if (token != null) {
       return ClubShell(
         key: ValueKey(generation),

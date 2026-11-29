@@ -39,6 +39,10 @@ class LoginView(APIView):
         # Serialize credential verification/session creation with password recovery.
         list(User.objects.select_for_update().filter(username=serializer.validated_data['username']))
         user = authenticate(request._request, **serializer.validated_data)
+        if user is not None and user.role == UserRole.STUDENT:
+            from .student_scope import student_is_enrolled
+            if not student_is_enrolled(user.pk):
+                user = None
         if user is None:
             return Response(
                 {"detail": "Usuario o contraseña incorrectos."},
@@ -123,16 +127,16 @@ class UserListView(APIView):
                 "role": user.role,
                 "is_active": user.is_active,
                 "requires_activation": (
-                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN, UserRole.STUDENT)
                     and not user.has_usable_password()
                 ),
                 "can_manage_access": (
                     user.pk != request.user.pk
-                    and user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    and user.role in (UserRole.TEACHER, UserRole.GUARDIAN, UserRole.STUDENT)
                     and user.has_usable_password()
                 ),
                 "can_issue_activation": (
-                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN)
+                    user.role in (UserRole.TEACHER, UserRole.GUARDIAN, UserRole.STUDENT)
                     and not user.is_active and not user.is_staff and not user.is_superuser
                     and not user.has_usable_password() and not user.activation_completed
                     and getattr(user, "account_registration", None) is not None
@@ -161,7 +165,7 @@ class RoleAssignmentView(APIView):
         serializer.is_valid(raise_exception=True)
         new_role = serializer.validated_data["role"]
 
-        if user_id == request.user.pk or new_role == UserRole.SUPER_ADMIN:
+        if user_id == request.user.pk or new_role in (UserRole.SUPER_ADMIN, UserRole.STUDENT):
             raise PermissionDenied("No tienes permiso para cambiar este rol.")
 
         target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
@@ -204,7 +208,7 @@ class AccountAccessView(APIView):
             raise PermissionDenied("No puedes modificar tu propio acceso.")
 
         target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
-        if target.role not in (UserRole.TEACHER, UserRole.GUARDIAN):
+        if target.role not in (UserRole.TEACHER, UserRole.GUARDIAN, UserRole.STUDENT):
             raise PermissionDenied("Esta cuenta requiere otra gestión administrativa.")
         if enabled and not target.has_usable_password():
             raise ValidationError({

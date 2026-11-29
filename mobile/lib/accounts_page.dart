@@ -27,6 +27,7 @@ const _roles = {
   'super_admin': 'Súper Administrador',
   'teacher': 'Docente',
   'guardian': 'Apoderado',
+  'student': 'Alumna',
   '': 'Sin rol',
 };
 
@@ -484,27 +485,39 @@ class _AccountsPageState extends State<AccountsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
+                  DropdownButtonFormField<String>(
+                    initialValue: _role,
+                    decoration: const InputDecoration(
+                      labelText: 'Tipo de cuenta',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
                         value: 'guardian',
-                        label: Text('Apoderados'),
+                        child: Text('Apoderados'),
                       ),
-                      ButtonSegment(value: 'teacher', label: Text('Docentes')),
-                      ButtonSegment(
+                      DropdownMenuItem(
+                        value: 'teacher',
+                        child: Text('Docentes'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'student',
+                        child: Text('Alumnas'),
+                      ),
+                      DropdownMenuItem(
                         value: 'super_admin',
-                        label: Text('Administración'),
+                        child: Text('Administración'),
                       ),
                     ],
-                    selected: {_role},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (selection) {
-                      setState(() => _role = selection.first);
-                      _reload();
-                    },
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value == null) return;
+                            setState(() => _role = value);
+                            _reload();
+                          },
                   ),
                   const SizedBox(height: 16),
-                  if (_role != 'super_admin')
+                  if (_role == 'guardian' || _role == 'teacher')
                     FilledButton.icon(
                       onPressed: _busy || !_loaded ? null : _registerAccount,
                       icon: const Icon(Icons.person_add_outlined),
@@ -515,6 +528,13 @@ class _AccountsPageState extends State<AccountsPage> {
                       ),
                     ),
                   const SizedBox(height: 16),
+                  if (_role == 'student')
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 16),
+                      child: Text(
+                        'Las cuentas de alumna se crean desde Alumnas → Opciones → Cuenta de alumna.',
+                      ),
+                    ),
                   TextField(
                     controller: _search,
                     maxLength: 150,
