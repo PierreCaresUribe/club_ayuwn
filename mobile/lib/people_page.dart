@@ -41,18 +41,20 @@ class _PeoplePageState extends State<PeoplePage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SizedBox(
               width: 640,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('Alumnas')),
-                    ButtonSegment(value: 1, label: Text('Apoderados')),
-                    ButtonSegment(value: 2, label: Text('Docentes')),
-                  ],
-                  selected: {_section},
-                  onSelectionChanged: (value) =>
-                      setState(() => _section = value.single),
+              child: Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Alumnas')),
+                      ButtonSegment(value: 1, label: Text('Apoderados')),
+                      ButtonSegment(value: 2, label: Text('Docentes')),
+                    ],
+                    selected: {_section},
+                    onSelectionChanged: (value) =>
+                        setState(() => _section = value.single),
+                  ),
                 ),
               ),
             ),
