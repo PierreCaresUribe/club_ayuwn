@@ -64,10 +64,12 @@ class MonthlyChargesPage extends StatefulWidget {
     required this.accessToken,
     this.clientFactory,
     this.paymentLauncher,
+    this.showRelatedLinks = true,
   });
   final String accessToken;
   final http.Client Function()? clientFactory;
   final FlowLauncher? paymentLauncher;
+  final bool showRelatedLinks;
   @override
   State<MonthlyChargesPage> createState() => _MonthlyChargesPageState();
 }
@@ -406,7 +408,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           onSubmitted: (_) => _load(),
         ),
         const SizedBox(height: 16),
-        if (_loaded) ...[
+        if (_loaded && widget.showRelatedLinks) ...[
           OutlinedButton.icon(
             onPressed: _busy ? null : _history,
             icon: const Icon(Icons.history),
@@ -414,7 +416,7 @@ class _MonthlyChargesPageState extends State<MonthlyChargesPage> {
           ),
           const SizedBox(height: 12),
         ],
-        if (_loaded && _canIssue) ...[
+        if (_loaded && _canIssue && widget.showRelatedLinks) ...[
           OutlinedButton.icon(
             onPressed: _busy ? null : _reviewFlow,
             icon: const Icon(Icons.manage_search),

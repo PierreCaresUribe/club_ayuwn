@@ -4,6 +4,7 @@ import 'appearance.dart';
 import 'notice_inbox_controller.dart';
 
 enum ClubModule {
+  finances,
   people,
   students,
   notices,
@@ -17,7 +18,15 @@ enum ClubModule {
   notificationProbe,
 }
 
-enum _Section { home, students, activity, notices, charges, management }
+enum _Section {
+  home,
+  students,
+  activity,
+  notices,
+  charges,
+  finances,
+  management,
+}
 
 /// A single inner navigator keeps module app bars and Back behavior intact.
 /// Switching sections disposes the previous stack; private pages are not cached.
@@ -120,17 +129,25 @@ class _ClubShellState extends State<ClubShell> {
           Icons.receipt_long_outlined,
         ),
     ],
-    _Destination(
-      _Section.management,
-      _admin ? 'Gestión' : 'Más',
-      Icons.menu_rounded,
-    ),
+    if (_admin)
+      const _Destination(
+        _Section.finances,
+        'Finanzas',
+        Icons.account_balance_wallet_outlined,
+      )
+    else
+      const _Destination(_Section.management, 'Más', Icons.menu_rounded),
   ];
 
-  Future<void> _openModule(ClubModule module) async {
+  Future<void> _openModule(ClubModule module) =>
+      _openPage((_) => widget.buildModule(module));
+
+  Future<void> _openSettings() => _openPage((_) => _management());
+
+  Future<void> _openPage(WidgetBuilder builder) async {
     final epoch = _navigationEpoch;
     final expired = await _navigator.currentState!.push<bool>(
-      MaterialPageRoute(builder: (_) => widget.buildModule(module)),
+      MaterialPageRoute(builder: builder),
     );
     if (mounted && epoch == _navigationEpoch && expired == true) {
       widget.onSessionExpired();
@@ -151,6 +168,7 @@ class _ClubShellState extends State<ClubShell> {
           ),
           _Section.notices => widget.buildModule(ClubModule.notices),
           _Section.charges => widget.buildModule(ClubModule.charges),
+          _Section.finances => widget.buildModule(ClubModule.finances),
           _Section.activity => _activity(),
           _Section.management => _management(),
           _Section.home => throw StateError('Home is the root route'),
@@ -185,26 +203,11 @@ class _ClubShellState extends State<ClubShell> {
   );
 
   Widget _management() => _Hub(
-    title: _admin ? 'Gestión' : 'Más',
+    title: _admin ? 'Configuración' : 'Más',
     description: _admin
-        ? 'Finanzas, personas y preferencias.'
+        ? 'Preferencias de tu cuenta y este dispositivo.'
         : 'Otras funciones y preferencias de tu cuenta.',
     children: [
-      if (_admin) ...[
-        const _GroupTitle('Finanzas'),
-        _tile(
-          'Mensualidades',
-          'Cobros, pagos y operaciones financieras.',
-          Icons.receipt_long_outlined,
-          () => _openModule(ClubModule.charges),
-        ),
-        _tile(
-          'Tarifas mensuales',
-          'Montos por grupo y excepciones individuales.',
-          Icons.price_change_outlined,
-          () => _openModule(ClubModule.tariffs),
-        ),
-      ],
       if (_guardian) ...[
         _tile(
           'Entrenamientos',
@@ -222,7 +225,7 @@ class _ClubShellState extends State<ClubShell> {
       const _GroupTitle('Preferencias'),
       if (AppearanceScope.maybeOf(context) != null)
         _tile(
-          'Configuración',
+          _admin ? 'Apariencia' : 'Configuración',
           'Apariencia clara u oscura en este dispositivo.',
           Icons.settings_outlined,
           () => _navigator.currentState!.push<void>(
@@ -311,10 +314,10 @@ class _ClubShellState extends State<ClubShell> {
           ),
         if (_admin)
           (
-            'Gestión del club',
-            'Finanzas y preferencias',
-            Icons.admin_panel_settings_outlined,
-            () => _select(_Section.management),
+            'Finanzas del club',
+            'Tarifas, cobros y pagos',
+            Icons.account_balance_wallet_outlined,
+            () => _select(_Section.finances),
           ),
         if (widget.role == 'teacher')
           (
@@ -329,6 +332,12 @@ class _ClubShellState extends State<ClubShell> {
       title: 'Club Ayüwn',
       description: roleLabel,
       actions: [
+        if (_admin)
+          IconButton(
+            tooltip: 'Configuración',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
         if (MediaQuery.sizeOf(context).width < 900) const DesktopThemeToggle(),
         IconButton(
           tooltip: 'Avisos pendientes',
@@ -466,13 +475,24 @@ class _ClubShellState extends State<ClubShell> {
                 ),
                 trailing: Padding(
                   padding: const EdgeInsets.only(top: 24),
-                  child: Tooltip(
-                    message: 'Cerrar sesión',
-                    child: TextButton.icon(
-                      onPressed: widget.onLogout,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Cerrar sesión'),
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_admin)
+                        TextButton.icon(
+                          onPressed: _openSettings,
+                          icon: const Icon(Icons.settings_outlined),
+                          label: const Text('Configuración'),
+                        ),
+                      Tooltip(
+                        message: 'Cerrar sesión',
+                        child: TextButton.icon(
+                          onPressed: widget.onLogout,
+                          icon: const Icon(Icons.logout),
+                          label: const Text('Cerrar sesión'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 selectedIndex: index,

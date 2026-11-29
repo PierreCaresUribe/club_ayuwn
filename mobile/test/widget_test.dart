@@ -74,7 +74,7 @@ Future<List<_TrackedClient>> _signIn(
   await tester.pumpAndSettle();
   expect(find.text('Personas del club'), findsOneWidget);
   expect(find.byType(ClubShell), findsOneWidget);
-  expect(find.text('Gestión'), findsOneWidget);
+  expect(find.text('Finanzas'), findsOneWidget);
   return clients;
 }
 

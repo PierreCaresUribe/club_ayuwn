@@ -188,23 +188,18 @@ void main() {
           .map((item) => item.label)
           .toList();
       expect(labels.contains('Mis cobros'), role == 'guardian');
-      expect(labels.contains('Gestión'), role == 'super_admin');
+      expect(labels.contains('Finanzas'), role == 'super_admin');
       expect(
         labels.contains('Actividad'),
         role == 'teacher' || role == 'super_admin',
       );
       if (role == 'unknown') expect(labels, ['Inicio', 'Más']);
-      await _destination(tester, role == 'super_admin' ? 'Gestión' : 'Más');
+      await _destination(tester, role == 'super_admin' ? 'Finanzas' : 'Más');
       expect(find.text('Cuentas y acceso'), findsNothing);
       expect(
-        find.text('Tarifas mensuales'),
+        find.text('Módulo finances'),
         role == 'super_admin' ? findsOneWidget : findsNothing,
       );
-      if (role == 'super_admin') {
-        await tester.tap(find.text('Tarifas mensuales'));
-        await tester.pumpAndSettle();
-        expect(find.text('Módulo tariffs'), findsOneWidget);
-      }
       expect(tester.takeException(), isNull);
     });
   }
@@ -228,7 +223,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await _destination(tester, 'Gestión');
+    await _destination(tester, 'Finanzas');
     expect(tester.takeException(), isNull);
   });
 

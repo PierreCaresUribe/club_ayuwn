@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-29",
+  "scope": "Administrative finance navigation and access to preferences",
+  "automated_tests": {
+    "passed": true,
+    "flutter_tests_passed": 51,
+    "backend_changed": false,
+    "schema_migrations_prepared": false,
+    "live_database_changed": false,
+    "payment_locks_changed": false,
+    "deployed": false,
+    "method": "Installed Flutter engine running the project test declarations",
+    "suites": {
+      "finance_navigation": 12,
+      "club_shell": 10,
+      "monthly_charges": 13,
+      "student_account": 8,
+      "logout": 8
+    }
+  },
+  "targeted_analysis": {
+    "files": 5,
+    "errors": 0,
+    "warnings": 0,
+    "informational_lints": 18,
+    "method": "installed Dart analysis server, targeted files"
+  },
+  "web_compilation": {
+    "entrypoint_compiled": true,
+    "release_defines": true,
+    "csp_compilation": true,
+    "api_base": "https://club-ayuwn.onrender.com",
+    "bytes": 4755685,
+    "sha256": "8db919c735a26377c04b2e8f7cd34c33ad8321883170bde6dc9d466c89dc28d7",
+    "full_flutter_build_verified": false,
+    "deployed": false,
+    "apk_created": false,
+    "limitation": "Standard Flutter build blocked by child-process access permissions on Windows; direct official compiler used."
+  },
+  "visual_review": {
+    "method": "Inspected widget-rendered fixtures using project theme",
+    "mobile": "412px",
+    "desktop": "1280px",
+    "screenshots": [
+      "finance-mobile.png",
+      "finance-desktop.png"
+    ],
+    "live_browser_verified": false
+  },
+  "verified_behaviors": [
+    "Opening the finance hub sends no request and creates no charge or payment",
+    "Existing five modules retain their own routes and requests",
+    "Administrative monthly charges hide duplicate navigation links",
+    "Guardian consolidated charges and payment history remain accessible",
+    "Unauthorized session result propagates to the session owner",
+    "Preferences remain reachable on mobile and desktop",
+    "Existing signed issuance preview and replay identifiers remain covered"
+  ],
+  "additional_test_file": {
+    "path": "mobile/test/people_navigation_test.dart",
+    "note": "Includes two earlier centering regressions; excluded from the 51-test total"
+  },
+  "backend_changed": false,
+  "migrations": false,
+  "live_database_modified": false,
+  "real_payment_initiated": false,
+  "apk_created": false,
+  "deployed": false,
+  "pending": [
+    "User full Render static build and deployed manual walkthrough"
+  ],
+  "source_sha256": {
+    "mobile/lib/finance_page.dart": "c2bd461dc8784e22d664117cfd32a8e5b03a742bf0fdf2e2943917a668c2c952",
+    "mobile/lib/club_shell.dart": "0182da56498a45cab3c7cc7231188738ac5be680e51d6d12d7945f0a95e20450",
+    "mobile/lib/main.dart": "8952a34653ba9f8e6a989b848dd383ae008c44c1368b3a11ac7f95252b36b131",
+    "mobile/lib/monthly_charges_page.dart": "d3bc80a3c3137d91888b8b4404dec90dbd94b1ccba64b28ed0c35993ad0e1ecf",
+    "mobile/test/finance_navigation_test.dart": "8442a74a5f819addf5821b79a0dc01f1eb5302f95aba3eaedebd70f65e6a2c68",
+    "mobile/test/club_shell_test.dart": "321da95fab2f8884503a5e580fffa0c981b9065cece25e7fa80de5441bedf00b",
+    "mobile/test/widget_test.dart": "fe26db8d8be9e2ac1b36338c5bb40726e36cf8163867f2a2f841eaca855713a0",
+    "mobile/test/student_account_test.dart": "866878da020be5daddf55470acd3ff1b4565c53ee0c09e123890e2b124743ccb"
+  }
+}

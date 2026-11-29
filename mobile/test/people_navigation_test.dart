@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:club_ayuwn/people_page.dart';
+import 'package:club_ayuwn/club_shell.dart';
 import 'package:club_ayuwn/appearance.dart';
 import 'package:club_ayuwn/student_detail_page.dart';
 import 'package:club_ayuwn/student_progress_page.dart';
@@ -11,6 +12,7 @@ import 'package:club_ayuwn/evaluations_page.dart';
 import 'package:club_ayuwn/category_progress_page.dart';
 import 'package:club_ayuwn/student_group_periods_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +227,7 @@ Future<void> capture(WidgetTester tester, String name) async {
 }
 
 void main() {
+  centeringCases();
   testWidgets(
     'Personas reúne las tres listas y solo solicita la pestaña visible',
     (tester) async {
@@ -473,6 +476,58 @@ void main() {
               : 'student-profile-large-text',
         );
       },
+    );
+  }
+}
+
+void centeringCases() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      'Selector centrado sobre el formulario con navegación en $platform',
+      (tester) async {
+        final desktop = platform == TargetPlatform.windows;
+        await open(
+          tester,
+          ClubShell(
+            role: 'super_admin',
+            onLogout: () {},
+            onSessionExpired: () {},
+            buildModule: (module) => module == ClubModule.people
+                ? PeoplePage(
+                    accessToken: 'test-session',
+                    clientFactory: () => MockClient(normal),
+                    assignmentBuilder: (_) =>
+                        const Scaffold(body: Text('Asignaciones')),
+                  )
+                : const Scaffold(body: Text('Otro módulo')),
+          ),
+          size: desktop ? const Size(1280, 900) : const Size(412, 915),
+        );
+        await tap(tester, 'Personas');
+        await tap(tester, 'Docentes');
+        final selector = find.byType(SegmentedButton<int>).first;
+        final form = find
+            .ancestor(
+              of: find.text('Crear docente'),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is FilledButton,
+              ),
+            )
+            .first;
+        final selectorX = tester.getCenter(selector).dx;
+        final formX = tester.getCenter(form).dx;
+        expect(
+          (selectorX - formX).abs(),
+          lessThan(1.0),
+          reason: 'El selector debe compartir el centro del formulario, incluido el menú lateral.',
+        );
+        expect(tester.takeException(), isNull);
+        await capture(
+          tester,
+          desktop ? 'people-desktop-rail' : 'people-mobile-bar',
+        );
+      },
+      variant: TargetPlatformVariant({platform}),
     );
   }
 }

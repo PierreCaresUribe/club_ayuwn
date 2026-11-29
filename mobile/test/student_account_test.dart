@@ -377,7 +377,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(StudentPortalPage), findsOneWidget);
       expect(paths, ['/api/auth/login/', '/api/alumna/mi-informacion/']);
-      expect(find.text('Gestión'), findsNothing);
+      expect(find.text('Finanzas'), findsNothing);
       expect(find.text('Mis cobros'), findsNothing);
     },
   );
