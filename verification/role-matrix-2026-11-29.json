@@ -1,0 +1,128 @@
+{
+  "date": "2026-11-29",
+  "code_commit": "742e907461b3c411277c7f1a968c638ac901c34e",
+  "automated_cases_passed": 11,
+  "automated_cases_skipped": 0,
+  "new_four_role_matrix_cases": 8,
+  "existing_payment_concurrency_cases": 3,
+  "authentication": "real signed JWT and database sessions",
+  "payment_provider": "simulated gateway; no external payment calls",
+  "application_data_changed": false,
+  "render_or_neon_modified": false,
+  "temporary_postgres_stopped": true,
+  "temporary_plaintext_removed": true,
+  "test_log": "workspace outputs/role-matrix-tests.txt",
+  "isolated_report": "workspace outputs/role-matrix-isolated.json",
+  "sources": [
+    "backend/club/tests_role_matrix.py",
+    "backend/club/tests_flow_payments.py",
+    "verification/performance_baseline.py"
+  ],
+  "benchmark_script_sha256": "137b83b074981a894c6ba7acd1ed4ffc6f1acaa931d252a1c9d2f8570bd1dd99",
+  "test_fixture_issue_resolved": {
+    "issue": "Temporary PostgreSQL configured for only 8 total connections, including reserved slots.",
+    "adjustment": "20 connections in disposable test cluster only; deployment configuration unchanged."
+  },
+  "performance": {
+    "baseline_environment": "local disposable PostgreSQL, in-process Django APIClient, DEBUG=False",
+    "synthetic_students": 200,
+    "synthetic_guardians": 50,
+    "synthetic_notices": 200,
+    "sequential": {
+      "total": {
+        "requests": 40,
+        "median_ms": 13.88,
+        "p95_nearest_rank_ms": 19.59,
+        "max_ms": 20.13
+      },
+      "by_role": {
+        "super_admin": {
+          "requests": 10,
+          "median_ms": 11.68,
+          "p95_nearest_rank_ms": 15.57,
+          "max_ms": 15.57
+        },
+        "teacher": {
+          "requests": 10,
+          "median_ms": 17.85,
+          "p95_nearest_rank_ms": 20.13,
+          "max_ms": 20.13
+        },
+        "guardian": {
+          "requests": 10,
+          "median_ms": 14.2,
+          "p95_nearest_rank_ms": 17.07,
+          "max_ms": 17.07
+        },
+        "student": {
+          "requests": 10,
+          "median_ms": 11.31,
+          "p95_nearest_rank_ms": 12.08,
+          "max_ms": 12.08
+        }
+      }
+    },
+    "concurrent": {
+      "total": {
+        "requests": 80,
+        "median_ms": 86.03,
+        "p95_nearest_rank_ms": 193.08,
+        "max_ms": 282.52
+      },
+      "by_role": {
+        "super_admin": {
+          "requests": 20,
+          "median_ms": 88.41,
+          "p95_nearest_rank_ms": 172.46,
+          "max_ms": 193.08
+        },
+        "teacher": {
+          "requests": 20,
+          "median_ms": 85.02,
+          "p95_nearest_rank_ms": 192.07,
+          "max_ms": 218.19
+        },
+        "guardian": {
+          "requests": 20,
+          "median_ms": 82.18,
+          "p95_nearest_rank_ms": 127.2,
+          "max_ms": 237.78
+        },
+        "student": {
+          "requests": 20,
+          "median_ms": 89.08,
+          "p95_nearest_rank_ms": 216.43,
+          "max_ms": 282.52
+        }
+      }
+    },
+    "concurrent_workers": 8,
+    "concurrent_wall_seconds": 1.02,
+    "concurrent_requests_per_second": 78.42,
+    "measured_responses": 120,
+    "warmups_excluded": 4,
+    "all_responses_validated": true,
+    "limits": [
+      "No HTTP/TLS, Flutter rendering, mobile network or hosted Render/Neon measured.",
+      "Short local baseline; no sustained load, maximum capacity, SLA or club KPI established.",
+      "Flow and FCM are not called; no payment or notification load test.",
+      "Dataset size is a test scenario, not an estimate of the actual club population."
+    ]
+  },
+  "manual_render_audit": {
+    "reported_by_user": true,
+    "date": "2026-11-29",
+    "deployed_commit": "742e907461b3c411277c7f1a968c638ac901c34e",
+    "unauthenticated_status": 401,
+    "method": "GET",
+    "route": "api/accounts/",
+    "unidentified_actor": true,
+    "super_admin_can_read_record": true,
+    "secrets_recorded": false
+  },
+  "limits": [
+    "Only the listed role boundaries and payment races were tested, not every function or every OWASP control.",
+    "Manual Render check covers the reported denial record, not a hosted performance test.",
+    "No institutionally approved SLA, availability measurement or club time-saving KPI established."
+  ]
+}
