@@ -43,6 +43,9 @@ class JWTSessionAuthentication(BaseAuthentication):
         if session is None or str(session.user_id) != claims["sub"]:
             raise AuthenticationFailed("Sesión inválida o vencida.")
 
+        # Preserve verified attribution even when the pupil scope rejects the call
+        # before DRF finishes assigning request.user.
+        request._request._verified_security_actor_id = session.user_id
         from .student_scope import enforce_student_scope
         enforce_student_scope(request, session.user)
         return session.user, session
