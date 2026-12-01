@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "verified_at_utc": "2026-12-01T01:33:26.514862+00:00",
+  "commit": "90355dd9b60799987552432976e8f9808e70c00a",
+  "tag": "entrega-universidad-v1",
+  "workflow_run": 46552661216,
+  "workflow_url": "https://github.com/PierreCaresUribe/club_ayuwn/actions/runs/46552661216",
+  "workflow_conclusion": "success",
+  "web_and_apk_compiled": true,
+  "docker_integration": {
+    "status": "passed",
+    "target": "isolated_local_docker",
+    "checks": [
+      "health_http",
+      "compiled_web_served",
+      "four_real_password_logins",
+      "fifteen_pupils",
+      "four_role_read_boundaries",
+      "student_data_minimization",
+      "teacher_grade_reaches_guardian_and_pupil",
+      "admin_cannot_write_grades",
+      "pupil_cannot_publish",
+      "external_payment_disabled",
+      "grade_and_accounts_survive_restart_without_reseeding",
+      "logout_revokes_session"
+    ],
+    "checks_count": 12,
+    "external_payment_sent": false,
+    "cloud_secrets_used": false,
+    "browser_interaction_tested": false
+  },
+  "source_files": 461,
+  "archive_sha256": "5b91b69333b46efb4b6a814f7f52c9f8ed0a113eb6151340160da49ad73947cc",
+  "archive_manifest_hashes_verified": true,
+  "archive_bytes": 43915127,
+  "apk_sha256": "d013896994e8725ba52a4457b30d80d112d7eb905c81979822934ad0e07710fa",
+  "manual_windows_installation_verified": false,
+  "apk_installed_on_real_device": false,
+  "fixes_verified": [
+    "Nginx unprivileged temporary paths",
+    "Pupil grade title/grade smoke contract"
+  ]
+}
