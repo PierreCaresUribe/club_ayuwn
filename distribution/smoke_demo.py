@@ -96,7 +96,7 @@ def check(path, output, *, verify_persistence=False):
         evaluations = call('GET', evaluations_path, tokens[kind])
         assert any(row['criterion'] == criterion and row['grade'] == '6.0' for row in evaluations['results'])
     own = call('GET', '/api/alumna/mi-informacion/?section=evaluations', tokens['student'])
-    assert any(row['criterion'] == criterion for row in own['results'])
+    assert any(row['title'] == criterion and row['grade'] == '6.0' for row in own['results'])
     call('POST', evaluations_path, tokens['admin'], data={}, expected=403)
     call('POST', '/api/avisos/', tokens['student'], data={}, expected=403)
     checks += ['teacher_grade_reaches_guardian_and_pupil', 'admin_cannot_write_grades', 'pupil_cannot_publish']
