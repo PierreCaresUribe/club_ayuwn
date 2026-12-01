@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "purpose": "Prepare a complete academic delivery; not a production deployment",
+  "backend_tests_passed": 9,
+  "backend_tests_database": "separate disposable PostgreSQL, not Neon or the source application database",
+  "packager_tests_passed": 3,
+  "flutter_login_logout_tests_passed": 8,
+  "flutter_test_method": "installed official Flutter engine and frontend compiler, targeted project test declarations",
+  "dart_analysis": {"files": 3, "errors": 0, "warnings": 0},
+  "api_configuration_contract": {
+    "release_https_accepted": true,
+    "release_http_rejected": true,
+    "release_missing_configuration_rejected": true,
+    "local_demo_rejected_outside_loopback_browser": true
+  },
+  "powershell_launchers_syntax_checked": true,
+  "synthetic_dataset": {"students": 15, "guardians": 6, "teachers": 2, "groups": 2},
+  "source_database_unchanged": true,
+  "live_neon_database_modified": false,
+  "real_payments_sent": false,
+  "academic_reports_modified": false,
+  "docker_engine_available_in_agent_environment": false,
+  "full_docker_integration_verified": false,
+  "delivery_zip_with_real_builds_created": false,
+  "pending": [
+    "Commit and push the delivery source files",
+    "Run GitHub Actions: Preparar entrega para la universidad",
+    "Verify Docker startup, four HTTP logins, cross-role grade flow and restart persistence",
+    "Build the current Android evaluation APK and compiled local web",
+    "Download the verified delivery artifact and manually rehearse installation on another PC"
+  ],
+  "external_services_in_local_demo": "Flow, Firebase push and external scheduled jobs disabled; online APK retains configured Render/Neon origin"
+}

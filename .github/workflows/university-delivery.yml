@@ -1,0 +1,65 @@
+name: Preparar entrega para la universidad
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: university-delivery
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Comprobar herramientas del ejecutor
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          docker compose version
+          python3 --version
+      - name: Compilar web local y APK de evaluacion
+        run: bash distribution/build_assets.sh
+      - name: Comprobar politica de archivos del paquete
+        run: python3 -B -m unittest discover -s distribution -p 'test_*.py' -v
+      - name: Preparar secretos exclusivos de esta prueba
+        run: python3 -B distribution/smoke_demo.py --generate
+      - name: Construir e iniciar instalacion independiente
+        run: |
+          docker compose --env-file distribution/.env -f compose.university.yml config --quiet
+          docker compose --env-file distribution/.env -f compose.university.yml up -d --build
+      - name: Comprobar cuatro roles y flujo de notas por HTTP
+        run: python3 -B distribution/smoke_demo.py
+      - name: Comprobar conservacion de datos al reiniciar
+        run: |
+          docker compose --env-file distribution/.env -f compose.university.yml stop api web
+          docker compose --env-file distribution/.env -f compose.university.yml run --rm --no-deps init
+          docker compose --env-file distribution/.env -f compose.university.yml up -d api web
+          python3 -B distribution/smoke_demo.py --persistence
+      - name: Crear paquete limpio con manifiesto y SHA256
+        run: python3 -B distribution/package_delivery.py
+      - name: Descargar entrega verificada
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ClubAyuwn-Entrega-${{ github.run_number }}
+          path: |
+            distribution/output/*.zip
+            distribution/output/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Mostrar diagnostico del arranque si fallo
+        if: failure()
+        run: docker compose --env-file distribution/.env -f compose.university.yml logs --tail=80 init api web
+      - name: Detener contenedores de la prueba
+        if: always()
+        run: docker compose --env-file distribution/.env -f compose.university.yml stop

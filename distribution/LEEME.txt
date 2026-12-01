@@ -1,0 +1,60 @@
+CLUB AYUWN - ENTREGA ACADEMICA
+
+1. COPIAR E INICIAR
+Copia la carpeta completa del pendrive a una carpeta del PC (por ejemplo,
+Documentos\ClubAyuwn). No ejecutes desde una carpeta ZIP comprimida.
+Se necesita Windows compatible con Docker Desktop, virtualizacion habilitada,
+WSL2 y conexion a Internet para descargar las imagenes y dependencias.
+Instalacion oficial: https://docs.docker.com/desktop/setup/install/windows-install/
+Las politicas de la universidad pueden requerir a su administrador para instalarlo.
+Abre Docker Desktop con contenedores Linux y espera a que el motor este listo.
+Ejecuta INICIAR_LOCAL.cmd. La primera preparacion puede tardar varios minutos.
+Se abrira http://127.0.0.1:8787 . No hace falta instalar Python, PostgreSQL o
+Flutter en Windows para usar esta web ya compilada.
+
+2. CUENTAS Y DATOS LOCALES
+El iniciador genera claves distintas para esta instalacion. Consulta
+Proyecto\distribution\Cuentas-locales.txt. No son las cuentas de Render.
+Incluye Administracion, docente Natalia, apoderada Valentina y alumna Lucia.
+Hay 15 alumnas ficticias, 6 apoderadas, 2 docentes, 2 grupos, clases y notas.
+Las fechas deportivas son simuladas; la auditoria conserva la insercion real.
+No se importaron datos privados, contrasenas ni pagos del entorno alojado.
+Las otras cuentas de alumna requieren activacion desde Administracion.
+Los datos se guardan en un volumen de Docker. Reiniciar no vuelve a cargar ni
+restablece lo editado. DETENER_LOCAL.cmd detiene sin borrar los datos.
+No elimines volumenes ni el archivo Proyecto\distribution\.env si quieres
+conservar esta instalacion. Una misma computadora usa un volumen de esta demo.
+Si el puerto 8787 esta ocupado, deten el sistema y cambia DEMO_WEB_PORT en
+Proyecto\distribution\.env por otro puerto libre entre 1024 y 65535.
+No se publican PostgreSQL ni Django directamente a la red. La web local usa
+HTTP solo en bucle local. No esta destinada a publicarse en Internet.
+
+3. DEMOSTRACION EN LINEA Y ANDROID
+ABRIR_SISTEMA_EN_LINEA.url abre https://club-ayuwn-web.onrender.com .
+Android\ClubAyuwn-evaluacion.apk usa https://club-ayuwn.onrender.com y Neon.
+Android necesita Internet y permitir la instalacion desde la fuente elegida.
+Esta APK de evaluacion usa la firma de desarrollo de la compilacion; si una
+APK anterior tiene otra firma, Android exigira desinstalarla antes de instalar.
+No es una publicacion para Google Play. El inicio en Render puede tardar tras
+inactividad del servicio gratuito.
+
+4. ALCANCE DE LOS SERVICIOS EXTERNOS
+La demo Docker es independiente de Render/Neon: no sincroniza los datos.
+Flow real/Sandbox, push Firebase y trabajos externos estan desactivados en la
+demo local porque requieren credenciales privadas, HTTPS y/o callbacks publicos.
+Las funciones locales de matricula, permisos, clases, notas, avisos internos y
+cobros administrativos pueden probarse sin esas credenciales. No simulan un
+pago bancario confirmado. Para demostrar la integracion ya configurada con
+Flow o las notificaciones usa la APK o la web en linea, con cuentas autorizadas.
+No incluyas claves de proveedores en el pendrive. Para desplegar una instalacion
+propia con esos servicios se requieren cuentas y configuracion independientes.
+
+5. PROYECTO Y VERIFICACION
+CodigoFuente.zip contiene el codigo, migraciones, pruebas, requirements.txt,
+pubspec.lock, configuraciones de despliegue y scripts. Proyecto contiene tambien
+la web local compilada. No se incluye .git, .venv, SDKs, copias privadas de la
+base, archivos .env del desarrollador ni claves privadas de servidores.
+El informe de verificacion del paquete indica que comprobaciones se ejecutaron.
+No interpretes una compilacion correcta como una prueba manual de toda la app.
+El SHA256 permite comprobar que el ZIP descargado no cambio durante la copia.
+Los informes academicos 1 y 2 no se modifican mediante esta entrega.

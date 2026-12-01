@@ -20,9 +20,10 @@ from django.core.exceptions import ImproperlyConfigured
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 IS_RENDER_PROFILE = os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings_render"
+IS_LOCAL_DEMO_PROFILE = os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings_demo"
 if os.environ.get("RENDER") == "true" and not IS_RENDER_PROFILE:
     raise ImproperlyConfigured("Render requiere config.settings_render; no uses el perfil local.")
-if not IS_RENDER_PROFILE:
+if not (IS_RENDER_PROFILE or IS_LOCAL_DEMO_PROFILE):
     load_dotenv(BASE_DIR.parent / ".env", interpolate=False)
 
 

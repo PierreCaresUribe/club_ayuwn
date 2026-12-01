@@ -1,0 +1,73 @@
+name: club-ayuwn-university
+x-api-environment: &api-environment
+  DJANGO_SETTINGS_MODULE: config.settings_demo
+  DEMO_MODE: university-local
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Ejecuta primero el iniciador}
+  JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?Ejecuta primero el iniciador}
+  DB_HOST: db
+  DB_NAME: club_ayuwn_demo
+  DEMO_PUBLIC_ORIGIN: http://127.0.0.1:${DEMO_WEB_PORT:-8787}
+services:
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: club_demo_owner
+      POSTGRES_DB: club_ayuwn_demo
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Ejecuta primero el iniciador}
+    volumes:
+      - demo-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U club_demo_owner -d club_ayuwn_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+  init:
+    image: club-ayuwn-demo-api:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: distribution/Dockerfile.api
+    environment:
+      <<: *api-environment
+      DB_USER: club_demo_owner
+      DB_PASSWORD: ${DB_OWNER_PASSWORD}
+      DEMO_RUNTIME_PASSWORD: ${DB_APP_PASSWORD:?Ejecuta primero el iniciador}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Ejecuta primero el iniciador}
+      DEMO_TEACHER_PASSWORD: ${DEMO_TEACHER_PASSWORD:?Ejecuta primero el iniciador}
+      DEMO_GUARDIAN_PASSWORD: ${DEMO_GUARDIAN_PASSWORD:?Ejecuta primero el iniciador}
+      DEMO_STUDENT_PASSWORD: ${DEMO_STUDENT_PASSWORD:?Ejecuta primero el iniciador}
+    command: [python, -B, start_demo.py, initialize]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  api:
+    image: club-ayuwn-demo-api:local
+    pull_policy: never
+    environment:
+      <<: *api-environment
+      DB_USER: club_demo_app
+      DB_PASSWORD: ${DB_APP_PASSWORD}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=5)"]
+      interval: 5s
+      timeout: 8s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: distribution/Dockerfile.web
+    ports:
+      - "127.0.0.1:${DEMO_WEB_PORT:-8787}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  demo-postgres:

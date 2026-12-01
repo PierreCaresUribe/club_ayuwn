@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-29",
+  "scope": "Cross-role demonstration walkthrough and existing authorization/payment race tests",
+  "automated_cases_passed": 13,
+  "automated_cases_skipped": 0,
+  "new_cross_role_stories": 2,
+  "existing_role_boundaries": 8,
+  "existing_payment_concurrency_cases": 3,
+  "authentication": "Real signed JWT and database sessions in isolated PostgreSQL",
+  "stories": [
+    "A teacher grade reaches authorized guardian, student personal portal and administration; viewers cannot edit",
+    "A teacher group notice reaches the same family and student; another family is denied"
+  ],
+  "live_demonstration_mapping_verified_read_only": {
+    "student_name": "Lucia Valdés Torres",
+    "student_account": "lucia.valdes",
+    "guardian_account": "valentina.munoz",
+    "teacher_account": "natalia.ferrada",
+    "group": "Grupo Mañana",
+    "guardian_can_view": true,
+    "guardian_can_pay": false,
+    "guardian_can_justify_absence": false,
+    "payment_case": {
+      "student": "Martina Rojas Solís",
+      "guardian": "camila.solis",
+      "can_view": true,
+      "can_pay": true,
+      "can_justify_absence": true
+    }
+  },
+  "guide": {
+    "title": "Guion de demostración de Club Ayüwn",
+    "url": "https://chatgpt.com/space/page_4a5b1d1169788191a555550c00d77aa4",
+    "saved_and_read_back": true,
+    "visual_preview_available": false,
+    "manual_rehearsal_status": "Pending user walkthrough in the deployed web and Android app"
+  },
+  "payment_provider_in_tests": "Simulated gateway; no real payment",
+  "live_notice_published": false,
+  "live_grade_created": false,
+  "production_configuration_changed": false,
+  "deployment_required": false,
+  "temporary_postgres_stopped": true,
+  "temporary_plaintext_removed": true,
+  "reports_1_and_2_modified": false,
+  "test_source": "backend/club/tests_demo_walkthrough.py",
+  "test_source_sha256": "4a80d9d0899394fd3daa90964edf8aee58e9af1bdd490b0d1a5a7cba47b264bd",
+  "test_log": "workspace outputs/demo-walkthrough-tests.txt"
+}

@@ -97,6 +97,30 @@ class _MyAppState extends State<MyApp> {
           theme: clubTheme(Brightness.light),
           darkTheme: clubTheme(Brightness.dark),
           themeMode: _appearance.mode,
+          builder: localDemoBuild
+              ? (context, child) => Column(
+                  children: [
+                    Material(
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      child: const SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Demostración local · Datos ficticios · Pagos y push externos desactivados',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: child!),
+                  ],
+                )
+              : null,
           home: const LoginPage(),
         ),
       ),

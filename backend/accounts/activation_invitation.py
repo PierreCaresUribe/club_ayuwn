@@ -26,10 +26,11 @@ def activation_base_url():
     except ValueError as error:
         raise ImproperlyConfigured("Configura una URL de activación válida.") from error
     local = parts.scheme == "http" and parts.hostname in {"10.0.2.2", "127.0.0.1", "localhost"}
+    university_loopback = getattr(settings, 'LOCAL_DEMO', False) and local and parts.hostname in {'127.0.0.1', 'localhost'}
     if (
         not parts.hostname or parts.username is not None or parts.password is not None
         or parts.path != "/activar/" or parts.query or parts.fragment
-        or (parts.scheme != "https" and not (settings.DEBUG and local))
+        or (parts.scheme != "https" and not ((settings.DEBUG and local) or university_loopback))
         or (port is not None and port < 1)
     ):
         raise ImproperlyConfigured("La activación requiere HTTPS; HTTP local solo está permitido en desarrollo.")

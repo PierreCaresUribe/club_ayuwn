@@ -15,6 +15,22 @@ void reject(void Function() action) {
 }
 
 void main() {
+  for (final origin in ['http://127.0.0.1:8787', 'http://localhost:9876']) {
+    require(validateLocalDemoOrigin(origin).origin == origin);
+  }
+  for (final origin in [
+    'https://example.com',
+    'http://192.168.1.10:8787',
+    'http://10.0.2.2:8000',
+    'http://localhost',
+    'http://localhost:70000',
+    'http://localhost:80',
+    'http://127.0.0.1:8787/path',
+    'http://user:secret@127.0.0.1:8787',
+    'http://localhost:8787?token=secret',
+  ]) {
+    reject(() => validateLocalDemoOrigin(origin));
+  }
   if (const bool.fromEnvironment('EXPECT_CONFIGURATION_FAILURE')) {
     reject(() => apiUri('/api/auth/login/'));
     print('Unsafe build configuration rejected');

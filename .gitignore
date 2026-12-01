@@ -10,3 +10,8 @@ __pycache__/
 firebase-service-account*.json
 *-firebase-adminsdk-*.json
 club-ayuwn-demo-*.json
+distribution/public/
+distribution/output/
+distribution/.env
+distribution/Cuentas-locales.txt
+distribution/docker-verification.json
