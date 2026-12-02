@@ -36,7 +36,7 @@
   <form id="activation" hidden>
     <label for="username">Tu usuario de acceso</label>
     <input id="username" type="text" readonly autocomplete="off">
-    <p class="help" id="password-help">Usa una frase difícil de adivinar de 15 a {{ password_max_length }} caracteres. Evita tu nombre y contraseñas comunes.</p>
+    <p class="help" id="password-help">Usa una frase difícil de adivinar de 15 a {{ password_max_length }} caracteres. Evita tu nombre, apellidos, sus abreviaturas y combinaciones con años.</p>
     <label for="password">Nueva contraseña</label>
     <input id="password" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" aria-describedby="password-help" required>
     <label for="confirmation">Repetir nueva contraseña</label>

@@ -106,6 +106,27 @@ class InvitationApiTests(TestCase):
         self.assertFalse(user.is_staff or user.is_superuser)
         self.assertEqual(AccountActivation.objects.filter(consumed_at__isnull=False).count(), 1)
 
+    def test_link_rejects_personal_name_abbreviation_without_consuming_code(self):
+        created = self.admin_client.post('/api/accounts/registro-pendiente/', {
+            **self.data, 'first_name': 'Gabriela', 'last_name': 'Contreras',
+            'request_id': str(uuid4()),
+        }, format='json').data
+        payload = activation_input(created['activation']['invitation']['url'])
+        password = '@GabrielaCon2002'
+        payload['new_password'] = password
+        response = self.public_client.post('/api/auth/activate/', payload, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('new_password', response.data)
+        self.assertNotIn(password, str(response.data))
+        recipient = User.objects.get(pk=created['id'])
+        self.assertFalse(recipient.is_active)
+        self.assertFalse(recipient.has_usable_password())
+        activation = AccountActivation.objects.get(pk=created['activation']['id'])
+        self.assertIsNone(activation.consumed_at)
+        self.assertEqual(activation.failed_attempts, 0)
+        payload['new_password'] = PASSWORD_A
+        self.assertEqual(self.public_client.post('/api/auth/activate/', payload, format='json').status_code, 200)
+
     def test_retry_never_recovers_link_qr_or_code(self):
         response = self.admin_client.post('/api/accounts/registro-pendiente/', self.data, format='json')
         self.assertEqual(response.status_code, 200)

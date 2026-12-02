@@ -46,6 +46,26 @@ class RecoveryFixtures:
 class RecoveryTests(RecoveryFixtures,TestCase):
     def setUp(self): self.prepare()
 
+    def test_personal_abbreviation_rejected_without_changing_password_or_session(self):
+        self.person.first_name = 'Gabriela'
+        self.person.last_name = 'Contreras'
+        self.person.save(update_fields=['first_name', 'last_name'])
+        session = AuthSession.objects.create(user=self.person, expires_at=timezone.now()+timedelta(minutes=5))
+        issued = self.issue()
+        password = '@GabrielaCon2002'
+        response = self.consume_api(issued.code, new_password=password)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('new_password', response.data)
+        self.assertNotIn(password, str(response.data))
+        self.person.refresh_from_db()
+        self.assertTrue(self.person.check_password(PASSWORD_A))
+        session.refresh_from_db()
+        self.assertIsNone(session.revoked_at)
+        recovery = PasswordRecovery.objects.get(pk=issued.id)
+        self.assertIsNone(recovery.consumed_at)
+        self.assertEqual(recovery.failed_attempts, 0)
+        self.assertEqual(self.consume_api(issued.code).status_code, 200)
+
     def test_issue_stores_only_hash_with_thirty_minutes_five_attempts_and_audit(self):
         issued=self.issue(); row=PasswordRecovery.objects.get()
         self.assertTrue(row.code_hash.startswith('argon2$argon2id$')); self.assertNotIn(issued.code,repr(issued))

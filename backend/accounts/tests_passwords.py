@@ -36,8 +36,38 @@ class PasswordPolicyTests(SimpleTestCase):
             "piedras nubes reman por el lago",
             "nubes ámbar reman sobre lagos verdes",
             "h7#Kq9!Wm3$Xp8%",
+            "Marcela piedras nubes reman por el lago",
         ):
             validate_password(password, user=self.user)
+
+    def test_rejects_name_and_abbreviated_surname_with_year(self):
+        for password in (
+            "@MarcelaVal2002", "@MarcelaRoj2002", "@ValMarcela2002",
+            "@ValdesMar2002!!", "@MARCELAVAL2002", "@MarcelaVald2002",
+        ):
+            with self.subTest(case="personal_name_abbreviation"):
+                with self.assertRaises(ValidationError) as error:
+                    validate_password(password, user=self.user)
+                self.assertIn("password_too_predictable", [item.code for item in error.exception.error_list])
+                self.assertNotIn(password, str(error.exception))
+
+    def test_joined_multiple_given_names_are_personal_inputs(self):
+        user = User(first_name="Gabriela Teresa", last_name="Contreras", username="gabriela.contreras")
+        with self.assertRaises(ValidationError):
+            validate_password("@GabrielaTeresaCon2002", user=user)
+
+    def test_registration_rejects_combined_personal_data_for_both_roles(self):
+        password = "@MarcelaVal2002"
+        for role in ("guardian", "teacher"):
+            with self.subTest(role=role):
+                serializer = AccountRegistrationSerializer(data={
+                    "request_id": str(uuid4()), "role": role,
+                    "first_name": "Marcela", "last_name": "Valdés Rojas",
+                    "password": password, "password_confirm": password,
+                })
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("password", serializer.errors)
+                self.assertNotIn(password, str(serializer.errors))
 
     def test_enforces_length_boundaries(self):
         with self.assertRaises(ValidationError):
