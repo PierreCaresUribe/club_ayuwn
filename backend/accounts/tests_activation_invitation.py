@@ -180,6 +180,32 @@ class InvitationApiTests(TestCase):
 
 
 class InvitationPageTests(TestCase):
+    def test_visibility_controls_are_explicit_non_submitting_and_hidden_by_default(self):
+        from html.parser import HTMLParser
+
+        class Controls(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.elements = {}
+
+            def handle_starttag(self, tag, attrs):
+                attributes = dict(attrs)
+                if attributes.get('id'):
+                    self.elements[attributes['id']] = (tag, attributes)
+
+        with self.assertNumQueries(0):
+            response = self.client.get('/activar/')
+        controls = Controls()
+        controls.feed(response.content.decode())
+        for field in ('password', 'confirmation'):
+            self.assertEqual(controls.elements[field][1]['type'], 'password')
+            tag, button = controls.elements['toggle-' + field]
+            self.assertEqual(tag, 'button')
+            self.assertEqual(button['type'], 'button')
+            self.assertEqual(button['aria-controls'], field)
+            self.assertEqual(button['aria-pressed'], 'false')
+            self.assertTrue(button['aria-label'].startswith('Mostrar '))
+
     def test_headers_nonce_and_no_external_resources_or_identity_queries(self):
         with self.assertNumQueries(0):
             response = self.client.get('/activar/')

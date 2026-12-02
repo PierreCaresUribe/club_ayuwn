@@ -20,6 +20,10 @@
     .help { font-size: 14px; color: #4c675f; }
     button { width: 100%; padding: 15px 18px; font: inherit; font-weight: 650; border: 0; border-radius: 12px; color: white; background: #00695c; cursor: pointer; }
     button:disabled { opacity: .65; cursor: wait; }
+    .password-field { position: relative; margin-bottom: 20px; }
+    .password-field input { margin-bottom: 0; padding-right: 100px; }
+    .password-toggle { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: auto; padding: 10px; color: #00695c; background: transparent; font-size: 14px; }
+    input::-ms-reveal { display: none; }
     #message { padding: 14px; background: #fff0ef; color: #862b25; border-radius: 12px; white-space: pre-line; }
     #success { border-left: 4px solid #00806a; padding-left: 18px; }
     [hidden] { display: none !important; }
@@ -38,9 +42,15 @@
     <input id="username" type="text" readonly autocomplete="off">
     <p class="help" id="password-help">Usa una frase difícil de adivinar de 15 a {{ password_max_length }} caracteres. No incluyas tu nombre, apellidos o usuario, aunque añadas otras palabras, símbolos o años.</p>
     <label for="password">Nueva contraseña</label>
-    <input id="password" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" aria-describedby="password-help" required>
+    <div class="password-field">
+      <input id="password" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" aria-describedby="password-help" required>
+      <button id="toggle-password" class="password-toggle" type="button" aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
+    </div>
     <label for="confirmation">Repetir nueva contraseña</label>
-    <input id="confirmation" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" required>
+    <div class="password-field">
+      <input id="confirmation" type="password" autocomplete="new-password" minlength="15" maxlength="{{ password_max_length }}" required>
+      <button id="toggle-confirmation" class="password-toggle" type="button" aria-controls="confirmation" aria-label="Mostrar confirmación de contraseña" aria-pressed="false">Mostrar</button>
+    </div>
     <button id="submit" type="submit">Activar mi cuenta</button>
   </form>
   <section id="success" role="status" hidden>
@@ -57,10 +67,27 @@
   const password = document.getElementById('password');
   const confirmation = document.getElementById('confirmation');
   const submit = document.getElementById('submit');
+  const visibilityControls = [
+    { input: password, button: document.getElementById('toggle-password'), label: 'contraseña' },
+    { input: confirmation, button: document.getElementById('toggle-confirmation'), label: 'confirmación de contraseña' },
+  ];
   let invitation = null;
   let busy = false;
   function showError(text) { message.textContent = text; message.hidden = false; }
-  function clearSecrets() { invitation = null; password.value = ''; confirmation.value = ''; }
+  function setVisibility(control, visible) {
+    const start = control.input.selectionStart;
+    const end = control.input.selectionEnd;
+    control.input.type = visible ? 'text' : 'password';
+    control.button.textContent = visible ? 'Ocultar' : 'Mostrar';
+    control.button.setAttribute('aria-label', `${visible ? 'Ocultar' : 'Mostrar'} ${control.label}`);
+    control.button.setAttribute('aria-pressed', String(visible));
+    if (start !== null && end !== null) control.input.setSelectionRange(start, end);
+  }
+  function maskPasswords() { visibilityControls.forEach(control => setVisibility(control, false)); }
+  function clearSecrets() { invitation = null; password.value = ''; confirmation.value = ''; maskPasswords(); }
+  visibilityControls.forEach(control => {
+    control.button.addEventListener('click', () => setVisibility(control, control.input.type === 'password'));
+  });
   try {
     const fragment = location.hash.slice(1);
     // Remove the bearer secret from the address/history before other actions.
@@ -92,6 +119,7 @@
     submit.disabled = true;
     submit.textContent = 'Activando…';
     message.hidden = true;
+    maskPasswords();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
@@ -124,6 +152,7 @@
     }
   });
   addEventListener('pagehide', clearSecrets);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) maskPasswords(); });
   // A second link may differ only by its fragment. Browsers can navigate
   // within this document; reload so the new invitation gets a fresh form.
   addEventListener('hashchange', () => { if (location.hash) location.reload(); });
