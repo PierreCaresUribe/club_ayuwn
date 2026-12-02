@@ -36,9 +36,25 @@ class PasswordPolicyTests(SimpleTestCase):
             "piedras nubes reman por el lago",
             "nubes ámbar reman sobre lagos verdes",
             "h7#Kq9!Wm3$Xp8%",
-            "Marcela piedras nubes reman por el lago",
         ):
             validate_password(password, user=self.user)
+
+    def test_personal_data_is_rejected_even_with_additional_words(self):
+        for password in (
+            "@MarcelaContraseña2026", "@marcela.valdesContraseña2026",
+            "@MarcelaValPassword2026", "piedras Marcela nubes reman por el lago",
+            "nubes MÁRCELÁ faros cruzan entre montañas",
+            "@M4rc3l4Contraseña2026", "@Va1desContraseña2026",
+        ):
+            with self.subTest(case="personal_data_with_extra_words"):
+                with self.assertRaises(ValidationError) as error:
+                    validate_password(password, user=self.user)
+                self.assertIn("password_too_predictable", [item.code for item in error.exception.error_list])
+                self.assertNotIn(password, str(error.exception))
+
+    def test_short_names_do_not_match_inside_unrelated_words(self):
+        user = User(first_name="Ana", last_name="Vera", username="ana.vera")
+        validate_password("manzanas caen bajo la primavera lejana", user=user)
 
     def test_rejects_name_and_abbreviated_surname_with_year(self):
         for password in (

@@ -6,9 +6,34 @@ from django.views.decorators.debug import sensitive_variables
 from zxcvbn import zxcvbn
 
 
+_LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b",
+         "@": "a", "$": "s", "!": "i"}
+
+
 def _letters(value):
     return "".join(char for char in unicodedata.normalize("NFKD", value).casefold()
                    if char.isalpha() and not unicodedata.combining(char))
+
+
+@sensitive_variables()
+def _contains_personal_data(password, personal):
+    folded = "".join(char for char in unicodedata.normalize("NFKD", password)
+                     if not unicodedata.combining(char))
+    # Preserve word and CamelCase boundaries for short names: Ana must not
+    # match the middle of manzana, or Vera the middle of primavera.
+    separated = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", folded)
+    words = {word.casefold() for word in re.findall(r"[^\W\d_]+", separated)}
+    candidates = (password, password.lstrip("!@#$%^&*()-_=+[]{};:'\",.<>/?\\|`~"))
+    forms = {_letters(value) for value in candidates}
+    for mapping in (_LEET, {**_LEET, "1": "l"}):
+        forms.update(_letters(value.translate(str.maketrans(mapping))) for value in candidates)
+    for value in personal:
+        marker = _letters(value)
+        if len(marker) >= 5 and any(marker in value for value in forms):
+            return True
+        if 3 <= len(marker) < 5 and (marker in words or any(value.startswith(marker) for value in forms)):
+            return True
+    return False
 
 
 class PasswordStrengthValidator:
@@ -34,8 +59,10 @@ class PasswordStrengthValidator:
                 if value:
                     inputs.add(value)
                     inputs.update(re.findall(r"\w+", value))
-                    personal.add(value)
-                    personal.update(re.findall(r"\w+", value))
+                    # A public email provider is not a personal identifier.
+                    personal_value = value.partition("@")[0] if field == "email" else value
+                    personal.add(personal_value)
+                    personal.update(re.findall(r"\w+", personal_value))
             # The estimator does not reliably split a name joined to a shortened
             # surname. Include those personal combinations as guessing inputs,
             # rather than treating their extra letters as unrelated randomness.
@@ -56,11 +83,15 @@ class PasswordStrengthValidator:
                     if not unicodedata.combining(char)).casefold()
             for value in list(inputs)
         )
-        # Symbols, separators and a year do not make personal data unrelated.
-        # Leave phrases with additional unrelated words to the strength estimator.
-        letters = _letters(password)
-        personal_only = len(letters) >= 3 and letters in {_letters(value) for value in personal}
-        if personal_only or zxcvbn(password, user_inputs=sorted(inputs), max_length=self.max_length)["score"] < self.min_score:
+        # The score is an estimate, not the personal-data policy. Extra words,
+        # digits or symbols must not override a recognizable personal identifier.
+        if _contains_personal_data(password, personal):
+            raise ValidationError(
+                "Esta contraseña es demasiado predecible. No incluyas tu nombre, apellidos o usuario, "
+                "aunque añadas otras palabras, símbolos o años.",
+                code="password_too_predictable",
+            )
+        if zxcvbn(password, user_inputs=sorted(inputs), max_length=self.max_length)["score"] < self.min_score:
             raise ValidationError(
                 "Esta contraseña es demasiado predecible. Usa varias palabras poco relacionadas "
                 "y evita repeticiones, secuencias o combinaciones con tus datos personales.",
@@ -69,6 +100,6 @@ class PasswordStrengthValidator:
 
     def get_help_text(self):
         return (
-            "Evita contraseñas comunes, repeticiones, secuencias y combinaciones "
-            "predecibles con tu nombre, apellidos, sus abreviaturas o usuario."
+            "No incluyas tu nombre, apellidos, sus abreviaturas o usuario. "
+            "Evita también contraseñas comunes, repeticiones y secuencias."
         )
