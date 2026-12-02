@@ -2,11 +2,23 @@
 
 ## Alcance y estado
 
-Preparación del MVP: copia lógica de las tablas del esquema `public` de la base
-`neondb`, independiente del almacenamiento de Neon y del equipo Windows.
-El código no activa por sí mismo un respaldo remoto. La programación queda
-desactivada hasta configurar GitHub, ejecutar un respaldo manual y comprobar
-la restauración de ese archivo descargado. No se modifican los informes 1/2.
+Copia lógica cifrada de las tablas del esquema `public` de `neondb`,
+independiente del almacenamiento de Neon y del equipo Windows.
+
+Desde el 02/12/2026, el workflow operativo y sus secretos están separados en
+[`PierreCaresUribe/club-ayuwn-backups`](https://github.com/PierreCaresUribe/club-ayuwn-backups),
+un repositorio **privado**. Los artefactos de un repositorio público son
+descargables por sus lectores; por eso el portafolio ya no publica respaldos,
+aunque estén cifrados. La copia pública de `backup_tool.py` sigue disponible para
+revisión académica, y el workflow público solo informa la nueva ubicación.
+
+La migración conserva las claves de recuperación y el rol lector originales.
+Las copias anteriores se preservan como archivos cifrados en una publicación
+privada y en otra copia local, verificando sus SHA-256 antes de retirarlas del
+repositorio público. No se altera PostgreSQL ni la conexión operativa de Render.
+La programación privada se habilita después de verificar un respaldo manual
+exitoso en su nueva ubicación; el ensayo de restauración sigue siendo una
+comprobación independiente. No se modifican los informes 1/2.
 
 La copia anterior de Windows usa DPAPI y depende del mismo perfil. Este formato
 portable usa una clave RSA-4096 y una frase de recuperación elegida por Pierre.
@@ -14,7 +26,8 @@ La clave privada se guarda cifrada con esa frase y nunca se entrega al workflow.
 
 ## Funcionamiento
 
-1. GitHub Actions ejecuta `.github/workflows/database-backup.yml`, solo desde
+1. GitHub Actions ejecuta `.github/workflows/database-backup.yml` del repositorio
+   privado de respaldos, solo desde
    `main`, manualmente o diariamente a las 07:47 UTC cuando se habilita.
 2. PostgreSQL 18 exporta mediante conexión directa, TLS con certificado validado
    y channel binding. Usa un rol exclusivo `club_ayuwn_backup`, sin membresías,
@@ -81,7 +94,8 @@ Antes de usarlo con Neon, revisar la prueba del mismo procedimiento en aislamien
 .\.venv\Scripts\python.exe -B .\backend\configure_backup_reader.py
 ```
 
-Guardar el contenido del portapapeles como **Actions secret** `DATABASE_BACKUP_URL`.
+Guardar el contenido del portapapeles como **Actions secret** `DATABASE_BACKUP_URL`
+**exclusivamente en el repositorio privado de respaldos**.
 Nunca usar `DATABASE_MIGRATION_URL` como secret de este workflow.
 
 La conexión del lector también se conserva cifrada con DPAPI para el usuario
@@ -101,8 +115,8 @@ de Render. Si ya había un secret en GitHub, actualizarlo con la nueva conexión
 
 ### 3. Configurar la clave pública y verificar
 
-Copiar el contenido de `publica.pem` (solo pública) a la **Actions variable**
-`DATABASE_BACKUP_PUBLIC_KEY`. Subir código/workflow a GitHub y ejecutar
+En el repositorio privado, copiar el contenido de `publica.pem` (solo pública) a la **Actions variable**
+`DATABASE_BACKUP_PUBLIC_KEY`. Actualizar allí el exportador y el workflow, y ejecutar
 «Respaldo cifrado de PostgreSQL» manualmente. No requiere deploy de Render.
 Descargar y descomprimir el artefacto. Conservar el archivo `.aybkp` y su SHA-256.
 
@@ -118,7 +132,7 @@ restaura con un usuario sin privilegios de superusuario, compara todas las tabla
 y huellas, detiene el proceso y elimina los temporales. Nunca restaura sobre Neon
 ni sobre la base de trabajo. Registrar el resultado y su tiempo real.
 
-Solo después de esa prueba, crear la **Actions variable**
+Solo después de esa prueba, crear en el repositorio privado la **Actions variable**
 `DATABASE_BACKUP_ENABLED=true`. Revisar periódicamente la última ejecución
 exitosa y repetir la restauración después de cambios importantes de esquema.
 
@@ -144,3 +158,19 @@ Fuentes: [pg_dump de PostgreSQL 18](https://www.postgresql.org/docs/18/app-pgdum
 [volcados consistentes](https://www.postgresql.org/docs/18/backup-dump.html),
 [artefactos de GitHub](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts),
 [upload-artifact](https://github.com/actions/upload-artifact).
+
+
+## Mantenimiento de la separación pública/privada
+
+- Los Secrets `DATABASE_BACKUP_URL` y la variable `DATABASE_BACKUP_PUBLIC_KEY`
+  corresponden únicamente al repositorio privado. El repositorio público conserva
+  sus otras tareas de mensualidades, conciliación Flow y notificaciones sin cambios.
+- La copia privada del exportador parte del commit público `ea803ed`. Si cambia
+  el formato de respaldo, sus dependencias o el rol lector, actualizar también
+  los dos archivos privados `backend/backup_tool.py` y
+  `backend/requirements-backup.txt`, verificar un respaldo y ensayar restauración.
+- Los siete días de retención corresponden a los artefactos de las ejecuciones
+  nuevas. La publicación privada de migración conserva las copias anteriores;
+  no contiene la clave privada de recuperación ni su frase.
+- GitHub Actions privado consume el cupo de minutos/almacenamiento de la cuenta.
+  Revisar el consumo y la última copia exitosa; no afirmar disponibilidad ilimitada.
