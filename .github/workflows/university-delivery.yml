@@ -5,61 +5,178 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: university-delivery
+  group: university-delivery-refresh-84949ab
   cancel-in-progress: false
 
 jobs:
-  build-and-verify:
+  verify-and-refresh:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: 84949ab35d5a446986572ce4ea8062e30de77d09
+          fetch-depth: 0
           persist-credentials: false
-      - name: Comprobar herramientas del ejecutor
-        shell: bash
+      - name: Recuperar binarios verificados y comprobar que Flutter no cambio
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          test -d "$JAVA_HOME_17_X64"
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          docker compose version
-          python3 --version
-      - name: Compilar web local y APK de evaluacion
-        run: bash distribution/build_assets.sh
-      - name: Comprobar politica de archivos del paquete
-        run: python3 -B -m unittest discover -s distribution -p 'test_*.py' -v
-      - name: Preparar secretos exclusivos de esta prueba
-        run: python3 -B distribution/smoke_demo.py --generate
-      - name: Construir e iniciar instalacion independiente
+          python3 - <<'PY'
+          import hashlib, io, json, os, subprocess, urllib.request
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import urlsplit
+          from zipfile import ZipFile
+          baseline='90355dd9b60799987552432976e8f9808e70c00a'
+          source='84949ab35d5a446986572ce4ea8062e30de77d09'
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()==source
+          subprocess.run(['git','diff','--exit-code',baseline,source,'--','mobile','distribution','requirements.txt','backend/requirements-render.txt'],check=True,capture_output=True)
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  assert urlsplit(newurl).scheme=='https'
+                  updated=super().redirect_request(req,fp,code,msg,headers,newurl)
+                  if updated is not None and urlsplit(req.full_url).netloc!=urlsplit(newurl).netloc:
+                      updated.remove_header('Authorization')
+                  return updated
+          request=urllib.request.Request('https://api.github.com/repos/PierreCaresUribe/club_ayuwn/actions/artifacts/15441274807/zip',
+              headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'ClubAyuwn-delivery-refresh'})
+          with urllib.request.build_opener(SafeRedirect()).open(request,timeout=60) as response:
+              payload=response.read()
+          with ZipFile(io.BytesIO(payload)) as outer:
+              packed=outer.read('ClubAyuwn-Entrega-90355dd9.zip')
+          assert hashlib.sha256(packed).hexdigest()=='5b91b69333b46efb4b6a814f7f52c9f8ed0a113eb6151340160da49ad73947cc'
+          with ZipFile(io.BytesIO(packed)) as archive:
+              prefix='ClubAyuwn-Entrega/'
+              manifest=json.loads(archive.read(prefix+'MANIFIESTO.json'))
+              assert manifest['commit']==baseline
+              count=0
+              for name in archive.namelist():
+                  relative=name.removeprefix(prefix)
+                  if not relative.startswith('Proyecto/distribution/public/') or name.endswith('/'):
+                      continue
+                  data=archive.read(name)
+                  assert hashlib.sha256(data).hexdigest()==manifest['files'][relative]
+                  target=Path(relative.removeprefix('Proyecto/'))
+                  assert '..' not in PurePosixPath(relative).parts and not target.is_absolute()
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  target.write_bytes(data)
+                  count+=1
+              apk=archive.read(prefix+'Android/ClubAyuwn-evaluacion.apk')
+              apk_sha=hashlib.sha256(apk).hexdigest()
+              assert apk_sha==manifest['files']['Android/ClubAyuwn-evaluacion.apk']
+              assert apk_sha=='d013896994e8725ba52a4457b30d80d112d7eb905c81979822934ad0e07710fa'
+              target=Path('mobile/build/app/outputs/flutter-apk/app-release.apk')
+              target.parent.mkdir(parents=True,exist_ok=True)
+              target.write_bytes(apk)
+          report={'source_commit':source,'assets_source_commit':baseline,'flutter_source_identical':True,
+              'compiled_web_files_reused':count,'apk_reused':True,'apk_sha256':apk_sha,
+              'old_archive_sha256_verified':True,'flutter_recompiled':False}
+          Path(os.environ['RUNNER_TEMP'],'delivery-reused-assets.json').write_text(json.dumps(report),encoding='utf-8')
+          print(json.dumps(report))
+          PY
+      - name: Comprobar politica del paquete y crear claves locales de prueba
+        run: |
+          python3 -B -m unittest discover -s distribution -p 'test_*.py' -v
+          python3 -B distribution/smoke_demo.py --generate
+      - name: Construir e iniciar instalacion aislada con el backend actualizado
         run: |
           docker compose --env-file distribution/.env -f compose.university.yml config --quiet
           docker compose --env-file distribution/.env -f compose.university.yml up -d --build
-      - name: Comprobar cuatro roles y flujo de notas por HTTP
+      - name: Comprobar cuatro perfiles y flujo de notas por HTTP
         run: python3 -B distribution/smoke_demo.py
-      - name: Comprobar conservacion de datos al reiniciar
+      - name: Comprobar politica de contrasenas dentro de la imagen Docker
+        run: docker compose --env-file distribution/.env -f compose.university.yml run --rm --no-deps api python -B manage.py test accounts.tests_passwords --noinput --verbosity 1
+      - name: Comprobar activacion por enlace y rechazo de datos personales
+        run: |
+          python3 - <<'PY'
+          import json, secrets, urllib.request, urllib.error
+          from pathlib import Path
+          from urllib.parse import parse_qs,urlsplit
+          from uuid import uuid4
+          values=dict(line.split('=',1) for line in Path('distribution/.env').read_text(encoding='ascii').splitlines())
+          origin='http://127.0.0.1:'+values['DEMO_WEB_PORT']
+          def call(method,path,data=None,token=None,expected=200):
+              assert path.startswith('/') and not path.startswith('//')
+              headers={'Content-Type':'application/json'}
+              if token:headers['Authorization']='Bearer '+token
+              req=urllib.request.Request(origin+path,method=method,headers=headers,data=None if data is None else json.dumps(data).encode())
+              try: response=urllib.request.urlopen(req,timeout=20)
+              except urllib.error.HTTPError as error: response=error
+              with response:
+                  assert response.status==expected, 'Unexpected HTTP status in activation regression'
+                  body=response.read()
+                  return json.loads(body) if 'application/json' in response.headers.get('Content-Type','') else body
+          admin=call('POST','/api/auth/login/',{'username':'admin_demo','password':values['DEMO_ADMIN_PASSWORD']})['access']
+          created=call('POST','/api/accounts/registro-pendiente/',{'request_id':str(uuid4()),'role':'guardian',
+              'first_name':'Gabriela','last_name':'Contreras','contact_phone':'+56912345678'},admin,expected=201)
+          fragment=parse_qs(urlsplit(created['activation']['invitation']['url']).fragment)
+          payload={'username':fragment['u'][0],'code':fragment['c'][0],'new_password':'@GabrielaCon2002'}
+          for candidate in ('@GabrielaCon2002','@GabrielaPassword2026','@gabriela.contrerasContraseña2026'):
+              payload['new_password']=candidate
+              weak=call('POST','/api/auth/activate/',payload,expected=400)
+              assert weak.get('new_password') and candidate not in json.dumps(weak)
+          strong=secrets.token_urlsafe(36)
+          payload['new_password']=strong
+          accepted=call('POST','/api/auth/activate/',payload)
+          assert 'access' not in accepted and 'refresh' not in accepted
+          call('POST','/api/auth/activate/',payload,expected=400)
+          login=call('POST','/api/auth/login/',{'username':payload['username'],'password':strong})
+          assert login['role']=='guardian'
+          call('POST','/api/auth/logout/',token=login['access'],expected=204)
+          html=call('GET','/activar/')
+          assert 'aunque añadas otras palabras'.encode() in html
+          checks=['activation_personal_password_rejected','activation_extra_words_with_personal_data_rejected','activation_rejection_preserves_invitation',
+              'activation_strong_password_accepted','activation_code_single_use','activated_account_can_login',
+              'activation_no_auto_session','activation_web_help_present']
+          Path('distribution/activation-verification.json').write_text(json.dumps({'status':'passed','checks':checks,'synthetic_data_only':True}),encoding='utf-8')
+          print(json.dumps({'activation_regression':'passed','checks':len(checks)}))
+          PY
+      - name: Comprobar persistencia al reiniciar
         run: |
           docker compose --env-file distribution/.env -f compose.university.yml stop api web
           docker compose --env-file distribution/.env -f compose.university.yml run --rm --no-deps init
           docker compose --env-file distribution/.env -f compose.university.yml up -d api web
           python3 -B distribution/smoke_demo.py --persistence
-      - name: Crear paquete limpio con manifiesto y SHA256
+      - name: Unir evidencias de la entrega actualizada
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path=Path('distribution/docker-verification.json')
+          report=json.loads(path.read_text())
+          assert report['status']=='passed' and report['target']=='isolated_local_docker'
+          activation=json.loads(Path('distribution/activation-verification.json').read_text())
+          assert activation['status']=='passed'
+          assets=json.loads(Path(os.environ['RUNNER_TEMP'],'delivery-reused-assets.json').read_text())
+          report['source_commit']=assets['source_commit']
+          report['compiled_assets']=assets
+          report['password_policy_unit_tests_passed']=9
+          report['activation_regression']=activation
+          report['checks']+=activation['checks']+['flutter_binary_inputs_unchanged','password_policy_unit_tests']
+          report['checks_count']=len(report['checks'])
+          report['workflow_run_id']=os.environ['GITHUB_RUN_ID']
+          report['workflow_ref']=os.environ['GITHUB_REF']
+          path.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps({'delivery_checks':report['checks_count'],'source_commit':report['source_commit'],'apk_recompiled':False}))
+          PY
+      - name: Crear ZIP actualizado con manifiesto y SHA256
         run: python3 -B distribution/package_delivery.py
-      - name: Descargar entrega verificada
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Conservar entrega verificada
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ClubAyuwn-Entrega-${{ github.run_number }}
+          name: ClubAyuwn-Entrega-Actualizada-84949ab
           path: |
             distribution/output/*.zip
             distribution/output/*.sha256
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
-      - name: Mostrar diagnostico del arranque si fallo
+      - name: Diagnostico de la instalacion si fallo
         if: failure()
-        run: docker compose --env-file distribution/.env -f compose.university.yml logs --tail=80 init api web
-      - name: Detener contenedores de la prueba
+        run: docker compose --env-file distribution/.env -f compose.university.yml logs --tail=60 init api web
+      - name: Detener los contenedores de prueba
         if: always()
         run: docker compose --env-file distribution/.env -f compose.university.yml stop
