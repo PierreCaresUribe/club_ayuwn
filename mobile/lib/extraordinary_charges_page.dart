@@ -424,7 +424,7 @@ class _ExtraFormState extends State<_ExtraForm> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _concept, _amount, _reason, _day;
   late String _period;
-  String _purpose = 'entry', _timing = 'immediate';
+  String _purpose = 'other', _timing = 'immediate';
   Map<String, Object?>? _body;
   Map<String, dynamic>? _suggestion;
   String? _suggestionError;
@@ -440,7 +440,7 @@ class _ExtraFormState extends State<_ExtraForm> {
     _period = data?['period'] ?? widget.current;
     _purpose = data?['purpose'] == 'demo'
         ? 'other'
-        : data?['purpose'] ?? 'entry';
+        : data?['purpose'] ?? 'other';
     _timing = data?['timing'] ?? 'immediate';
     _concept = TextEditingController(text: data?['concept'] ?? '');
     _amount = TextEditingController(text: data?['amount']?.toString() ?? '');
@@ -607,25 +607,14 @@ class _ExtraFormState extends State<_ExtraForm> {
                 children: [
                   Text(widget.target['name']),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _purpose,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Tipo de concepto',
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'entry',
-                        child: Text('Ingreso a mitad de mes'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'other',
-                        child: Text('Otro concepto autorizado'),
-                      ),
-                    ],
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Corresponde a ingreso a mitad de mes'),
+                    value: _purpose == 'entry',
                     onChanged: enabled
                         ? (value) => setState(() {
-                            _purpose = value!;
+                            _purpose = value == true ? 'entry' : 'other';
                             _clearSuggestion();
                           })
                         : null,

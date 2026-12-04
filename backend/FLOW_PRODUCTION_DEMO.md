@@ -190,3 +190,15 @@ se convierten automáticamente a producción. Una petición real ya preparada qu
 llegue tras pausar producción se rechaza; no se degrada silenciosamente a Sandbox.
 La denominación técnica `demo` persiste para aislamiento y auditoría; no supone
 que cualquier importe del prototipo tenga pagos reales habilitados.
+
+
+## Formulario único con casilla de ingreso parcial
+
+Se elimina el selector «Tipo de concepto». El formulario inicia como cobro
+general y conserva concepto, período, monto, cobro y motivo. La casilla opcional
+«Corresponde a ingreso a mitad de mes» selecciona internamente `entry`, muestra
+la orientación y conserva los controles de duplicidad del servidor. Desmarcarla
+retira la orientación sin cambiar el importe escrito. Las solicitudes pendientes
+conservan su clasificación e identificador para reintentos. Un extraordinario
+general de $351 e inmediato sigue utilizando la habilitación real ya definida,
+con aviso y confirmación; marcar ingreso parcial no lo convierte en pago real.

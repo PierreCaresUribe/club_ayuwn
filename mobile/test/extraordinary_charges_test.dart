@@ -101,9 +101,11 @@ Future<List<bool?>> _open(
   return results;
 }
 
-Future<void> _form(WidgetTester tester) async {
+Future<void> _form(WidgetTester tester, {bool entry = true}) async {
   await _tap(tester, find.text('Registrar cobro extraordinario'));
   await _tap(tester, find.text('Martina Rojas Solís').last);
+  if (entry)
+    await _tap(tester, find.text('Corresponde a ingreso a mitad de mes'));
   await tester.enterText(
     find.widgetWithText(TextFormField, 'Concepto'),
     'Ingreso parcial de noviembre',
@@ -125,6 +127,40 @@ Future<void> _confirm(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'La casilla activa la orientación y al desmarcar conserva el monto manual',
+    (tester) async {
+      Map<String, dynamic>? posted;
+      await _open(tester, (request) async {
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({
+            'charge': {..._row(), 'purpose': 'other'},
+          }, 201);
+        }
+        return _json(_list());
+      });
+      await _form(tester, entry: false);
+      expect(find.text('Ver monto orientativo'), findsNothing);
+      await _tap(tester, find.text('Corresponde a ingreso a mitad de mes'));
+      expect(find.text('Ver monto orientativo'), findsOneWidget);
+      await _tap(tester, find.text('Corresponde a ingreso a mitad de mes'));
+      expect(find.text('Ver monto orientativo'), findsNothing);
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+            )
+            .controller!
+            .text,
+        '12000',
+      );
+      await _confirm(tester);
+      expect(posted!['purpose'], 'other');
+      expect(posted!['amount'], 12000);
+    },
+  );
+
+  testWidgets(
     'Otro concepto autorizado de 351 se registra para Flow real solo tras confirmar',
     (tester) async {
       Map<String, dynamic>? posted;
@@ -138,9 +174,7 @@ void main() {
         }
         return _json({..._list(), 'real_demo_available': true});
       });
-      await _form(tester);
-      await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-      await _tap(tester, find.text('Otro concepto autorizado').last);
+      await _form(tester, entry: false);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
         '351',
@@ -168,9 +202,13 @@ void main() {
     tester,
   ) async {
     await _open(tester, (_) async => _json(_list()));
-    await _form(tester);
-    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-    expect(find.text('Verificación de pago'), findsNothing);
+    await _form(tester, entry: false);
+    expect(find.text('Tipo de concepto'), findsNothing);
+    expect(find.text('Otro concepto autorizado'), findsNothing);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isFalse,
+    );
   });
 
   testWidgets('Cancelar el registro de demostración no crea deuda', (
@@ -181,9 +219,7 @@ void main() {
       if (request.method == 'POST') posts++;
       return _json({..._list(), 'real_demo_available': true});
     });
-    await _form(tester);
-    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-    await _tap(tester, find.text('Otro concepto autorizado').last);
+    await _form(tester, entry: false);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
       '351',
@@ -207,9 +243,7 @@ void main() {
       }
       return _json(_list());
     });
-    await _form(tester);
-    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-    await _tap(tester, find.text('Otro concepto autorizado').last);
+    await _form(tester, entry: false);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
       '351',
@@ -400,7 +434,7 @@ void main() {
         return _json(_list());
       });
       await _form(tester);
-      await _tap(tester, find.byType(DropdownButtonFormField<String>).at(1));
+      await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
       await _tap(tester, find.text('Mes siguiente: Diciembre de 2026').last);
       await _confirm(tester);
       expect(posted!['timing'], 'next_month');
