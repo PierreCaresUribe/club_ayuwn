@@ -438,7 +438,9 @@ class _ExtraFormState extends State<_ExtraForm> {
     final data = widget.pending?['body'] as Map?;
     _body = data == null ? null : Map<String, Object?>.from(data);
     _period = data?['period'] ?? widget.current;
-    _purpose = data?['purpose'] ?? 'entry';
+    _purpose = data?['purpose'] == 'demo'
+        ? 'other'
+        : data?['purpose'] ?? 'entry';
     _timing = data?['timing'] ?? 'immediate';
     _concept = TextEditingController(text: data?['concept'] ?? '');
     _amount = TextEditingController(text: data?['amount']?.toString() ?? '');
@@ -511,13 +513,20 @@ class _ExtraFormState extends State<_ExtraForm> {
     }
   }
 
+  bool get _realPayment =>
+      _body?['purpose'] == 'demo' ||
+      (widget.realDemoAvailable &&
+          _purpose == 'other' &&
+          int.tryParse(_amount.text) == 351 &&
+          _timing == 'immediate');
+
   Future<void> _save() async {
     if (_busy || _blocked || !_form.currentState!.validate()) return;
     if (_body == null) {
       final body = <String, Object?>{
         'request_id': newRequestId(),
         'student_id': widget.target['id'],
-        'purpose': _purpose,
+        'purpose': _realPayment ? 'demo' : _purpose,
         'concept': _concept.text.trim(),
         'period': _period,
         'amount': int.parse(_amount.text),
@@ -533,7 +542,7 @@ class _ExtraFormState extends State<_ExtraForm> {
         builder: (context) => AlertDialog(
           title: const Text('Confirmar cobro extraordinario'),
           content: Text(
-            '${widget.target['name']}\n${body['concept']}\n${billingMonthName(_period)}\n${_money(body['amount'])}\n${_timing == 'immediate' ? 'Exigible inmediatamente' : 'Cobro en ${billingMonthName(widget.following)}'}\n\nSe conservará como concepto independiente.${_purpose == 'demo' ? '\n\nSe habilitará para pagar con dinero real. Registrar el cobro no realiza el pago.' : ''}',
+            '${widget.target['name']}\n${body['concept']}\n${billingMonthName(_period)}\n${_money(body['amount'])}\n${_timing == 'immediate' ? 'Exigible inmediatamente' : 'Cobro en ${billingMonthName(widget.following)}'}\n\nSe conservará como concepto independiente.${_realPayment ? '\n\nSe habilitará para pagar con dinero real. Registrar el cobro no realiza el pago.' : ''}',
           ),
           actions: [
             TextButton(
@@ -613,31 +622,10 @@ class _ExtraFormState extends State<_ExtraForm> {
                         value: 'other',
                         child: Text('Otro concepto autorizado'),
                       ),
-                      if (widget.realDemoAvailable || _purpose == 'demo')
-                        const DropdownMenuItem(
-                          value: 'demo',
-                          child: Text('Verificación de pago'),
-                        ),
                     ],
                     onChanged: enabled
                         ? (value) => setState(() {
                             _purpose = value!;
-                            if (_purpose == 'demo') {
-                              final now = DateTime.now();
-                              String two(int value) =>
-                                  value.toString().padLeft(2, '0');
-                              _concept.text =
-                                  'Verificación de pago · ${two(now.day)}/${two(now.month)}/${now.year} ${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
-                              _amount.text = '351';
-                              _timing = 'immediate';
-                              _period = widget.current;
-                              if (_reason.text.trim().isEmpty) {
-                                _reason.text =
-                                    'Verificación autorizada de pago.';
-                              }
-                            } else if (_amount.text == '351') {
-                              _amount.clear();
-                            }
                             _clearSuggestion();
                           })
                         : null,
@@ -653,7 +641,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                         : null,
                   ),
                   const SizedBox(height: 8),
-                  if (_purpose == 'demo')
+                  if (_realPayment)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
                       child: Text(
@@ -718,7 +706,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                   TextFormField(
                     controller: _amount,
                     enabled: enabled,
-                    readOnly: _purpose == 'demo',
+                    onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
@@ -751,7 +739,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                         ),
                       ),
                     ],
-                    onChanged: enabled && _purpose != 'demo'
+                    onChanged: enabled
                         ? (value) => setState(() => _timing = value!)
                         : null,
                   ),

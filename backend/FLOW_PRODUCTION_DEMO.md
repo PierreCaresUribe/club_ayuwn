@@ -175,3 +175,18 @@ el flujo autorizado cuando no hay pago ni operaciones pendientes, no cambiar
 arbitrariamente su importe. No se utiliza este tipo en la entrega Docker aislada
 con pagos externos deshabilitados. Desplegar API y portal una sola vez para
 incorporar esta función; la APK requiere actualización para mostrar el nuevo tipo.
+
+
+## Formulario unificado (4 de diciembre de 2026)
+
+La interfaz ya no ofrece una categoría «Verificación de pago». Administración
+selecciona «Otro concepto autorizado», escribe $351 y elige cobro inmediato.
+Si la API informa que la verificación real está habilitada, el resumen avisa
+expresamente que el cobro utilizará dinero real y, tras confirmar, envía el tipo
+interno `demo`. El servidor vuelve a validar importe, configuración y permisos,
+y conserva ese tipo para determinar el entorno sin depender de una lista de UUID.
+Otros importes, ingreso parcial, cobro diferido o configuración no habilitada no
+se convierten automáticamente a producción. Una petición real ya preparada que
+llegue tras pausar producción se rechaza; no se degrada silenciosamente a Sandbox.
+La denominación técnica `demo` persiste para aislamiento y auditoría; no supone
+que cualquier importe del prototipo tenga pagos reales habilitados.

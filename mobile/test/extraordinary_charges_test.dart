@@ -125,7 +125,7 @@ Future<void> _confirm(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'El alta de demostración fija 351 y exige confirmar sin crear una orden Flow',
+    'Otro concepto autorizado de 351 se registra para Flow real solo tras confirmar',
     (tester) async {
       Map<String, dynamic>? posted;
       await _open(tester, (request) async {
@@ -140,25 +140,12 @@ void main() {
       });
       await _form(tester);
       await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-      await _tap(tester, find.text('Verificación de pago').last);
-      final amount = tester.widget<TextFormField>(
+      await _tap(tester, find.text('Otro concepto autorizado').last);
+      await tester.enterText(
         find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+        '351',
       );
-      expect(
-        tester
-            .widget<TextField>(
-              find.descendant(
-                of: find.widgetWithText(
-                  TextFormField,
-                  'Monto autorizado en CLP',
-                ),
-                matching: find.byType(TextField),
-              ),
-            )
-            .readOnly,
-        isTrue,
-      );
-      expect(amount.controller!.text, '351');
+      await tester.pump();
       expect(posted, isNull);
       await _tap(tester, find.text('Registrar cobro'));
       expect(
@@ -177,15 +164,14 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Una demostración no se ofrece cuando el servidor no la habilita',
-    (tester) async {
-      await _open(tester, (_) async => _json(_list()));
-      await _form(tester);
-      await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-      expect(find.text('Verificación de pago'), findsNothing);
-    },
-  );
+  testWidgets('No hay una categoría adicional de verificación de pago', (
+    tester,
+  ) async {
+    await _open(tester, (_) async => _json(_list()));
+    await _form(tester);
+    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
+    expect(find.text('Verificación de pago'), findsNothing);
+  });
 
   testWidgets('Cancelar el registro de demostración no crea deuda', (
     tester,
@@ -197,12 +183,42 @@ void main() {
     });
     await _form(tester);
     await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-    await _tap(tester, find.text('Verificación de pago').last);
+    await _tap(tester, find.text('Otro concepto autorizado').last);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+      '351',
+    );
+    await tester.pump();
     await _tap(tester, find.text('Registrar cobro'));
     await _tap(tester, find.widgetWithText(TextButton, 'Cancelar'));
     expect(posts, 0);
     expect(find.text('Nuevo cobro extraordinario'), findsOneWidget);
   });
+  testWidgets('Sin habilitación real otro concepto de 351 conserva Sandbox', (
+    tester,
+  ) async {
+    Map<String, dynamic>? posted;
+    await _open(tester, (request) async {
+      if (request.method == 'POST') {
+        posted = jsonDecode(request.body);
+        return _json({
+          'charge': {..._row(), 'amount': 351, 'purpose': 'other'},
+        }, 201);
+      }
+      return _json(_list());
+    });
+    await _form(tester);
+    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
+    await _tap(tester, find.text('Otro concepto autorizado').last);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+      '351',
+    );
+    await tester.pump();
+    await _confirm(tester);
+    expect(posted!['purpose'], 'other');
+  });
+
   testWidgets(
     'Un cobro extraordinario pendiente no ofrece transferencias manuales',
     (tester) async {
