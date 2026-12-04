@@ -4,10 +4,12 @@ El perfil permite pagos reales de demostración de monto reducido, separados
 de Sandbox y de los cobros generales del club. Registrar una deuda no efectúa
 un pago: el apoderado autorizado lo completa personalmente en Flow.
 
-Las nuevas demostraciones se crean desde la app como «Verificación de pago», sin configurar UUID ni desplegar por cada cobro. Solo Administración
-puede emitirlas; el servidor exige configuración de producción habilitada,
-importe fijo de $351 y cobro inmediato. La selección queda persistida en el
-concepto y no se transforma a Sandbox al pausar nuevos pagos.
+Las nuevas demostraciones se crean en el formulario único de cobros
+extraordinarios, con la casilla de ingreso parcial desmarcada, importe $351 y
+cobro inmediato. Solo Administración puede emitirlas. Se confirma el aviso de
+dinero real y el servidor exige configuración de producción habilitada. No se
+configuran UUID ni se despliega por cada cobro. El tipo interno queda persistido
+y no se transforma a Sandbox al pausar nuevos pagos.
 
 ## Separación de entornos
 
@@ -88,8 +90,8 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
    de tarjetas habilitado en Flow. Sandbox y producción son cuentas distintas.
 2. Desplegar el código con producción desactivada. La migración `club.0026` debe
    probarse en rama aislada antes del despliegue.
-3. Desde Administración elegir el tipo «Verificación de pago» al
-   registrar un extraordinario para la alumna. No reutilizar un cobro pagado.
+3. Desde Administración registrar un extraordinario general inmediato de $351
+   para la alumna, sin marcar ingreso parcial. No reutilizar un cobro pagado.
 4. Configurar las variables privadas/públicas anteriores, manteniendo `false`.
 5. Comprobar la API real con la sesión de Súper Admin:
    `POST /api/pagos/flow/produccion/comprobar/`, cuerpo `{}`. Esta comprobación
@@ -158,8 +160,8 @@ Referencias: [ayuda de Flow](https://web.flow.cl/es-cl/ayuda/) y
 
 ## Alta automática desde la app (actualización 4 de diciembre de 2026)
 
-Administración puede elegir «Verificación de pago» al registrar un
-cobro extraordinario. El tipo persistido `purpose=demo` selecciona producción
+El formulario registra el tipo interno de demostración al confirmar un
+extraordinario general inmediato de $351 con la configuración real habilitada. El tipo persistido `purpose=demo` selecciona producción
 automáticamente: no requiere agregar su UUID a Render ni desplegar por cobro.
 El servidor exige exactamente $351, cobro inmediato, configuración real válida
 y `FLOW_PRODUCTION_ENABLED=true`. La opción se oculta si no está disponible.
@@ -179,8 +181,8 @@ incorporar esta función; la APK requiere actualización para mostrar el nuevo t
 
 ## Formulario unificado (4 de diciembre de 2026)
 
-La interfaz ya no ofrece una categoría «Verificación de pago». Administración
-selecciona «Otro concepto autorizado», escribe $351 y elige cobro inmediato.
+La interfaz no ofrece categorías adicionales. Administración registra un cobro
+general, escribe $351 y elige cobro inmediato, sin marcar ingreso parcial.
 Si la API informa que la verificación real está habilitada, el resumen avisa
 expresamente que el cobro utilizará dinero real y, tras confirmar, envía el tipo
 interno `demo`. El servidor vuelve a validar importe, configuración y permisos,
