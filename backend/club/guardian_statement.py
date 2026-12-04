@@ -36,7 +36,7 @@ def guardian_statement(request,filters):
         EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.monthly_charge_id=c.id) AS cancelled,
         EXISTS(SELECT 1 FROM club_paymentcredit p JOIN club_floworder o ON o.id=p.order_id WHERE p.monthly_charge_id=c.id AND o.environment='production') AS real,
         c.correction_of_id::text AS correction_of_id, c.correction_root_id::text AS correction_root_id,
-        (SELECT r.id::text FROM club_monthlycharge r WHERE r.correction_of_id=c.id) AS replacement_id
+        (SELECT r.id::text FROM club_monthlycharge r WHERE r.correction_of_id=c.id) AS replacement_id, false AS real_demo
       FROM club_monthlycharge c JOIN visible_students s ON s.id=c.student_id
       UNION ALL
       SELECT c.id::text,'extraordinary',s.id,s.display_name,c.period,c.collection_month,c.amount,
@@ -46,7 +46,7 @@ def guardian_statement(request,filters):
         EXISTS(SELECT 1 FROM club_chargecancellation v WHERE v.extraordinary_charge_id=c.id),
         EXISTS(SELECT 1 FROM club_paymentcredit p JOIN club_floworder o ON o.id=p.order_id WHERE p.extraordinary_charge_id=c.id AND o.environment='production'),
         c.correction_of_id::text, c.correction_root_id::text,
-        (SELECT r.id::text FROM club_extraordinarycharge r WHERE r.correction_of_id=c.id)
+        (SELECT r.id::text FROM club_extraordinarycharge r WHERE r.correction_of_id=c.id), c.purpose='demo'
       FROM club_extraordinarycharge c JOIN visible_students s ON s.id=c.student_id
     ), filtered AS (
       SELECT * FROM concepts WHERE student_name ILIKE %s
@@ -78,7 +78,7 @@ def guardian_statement(request,filters):
             'scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state]
         if state=='no_charge' and row['correction_of_id']:
             label='Sin cobro · corregido'
-        policy=checkout_policy(row['kind'],row['id'],row['amount'],correction_root_id=row['correction_root_id'])
+        policy=checkout_policy(row['kind'],row['id'],row['amount'],correction_root_id=row['correction_root_id'],real_demo=row['real_demo'])
         data={'id':row['id'],'kind':row['kind'],'student_id':row['student_id'],'student_name':row['student_name'],
             'month':row['collection_month'].strftime('%Y-%m'),'collection_month':row['collection_month'].strftime('%Y-%m'),
             'period':row['period'].strftime('%Y-%m'),'concept':row['concept'],'amount':row['amount'],

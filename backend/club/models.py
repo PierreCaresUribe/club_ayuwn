@@ -670,7 +670,7 @@ class ExtraordinaryCharge(models.Model):
     student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name='extraordinary_charges')
     concept = models.CharField(max_length=120)
     concept_key = models.CharField(max_length=360, editable=False)
-    purpose = models.CharField(max_length=5, choices=[('entry','Ingreso parcial'),('other','Otro concepto')])
+    purpose = models.CharField(max_length=5, choices=[('entry','Ingreso parcial'),('other','Otro concepto'),('demo','Demostración real $351')])
     period = models.DateField()
     amount = models.PositiveIntegerField()
     reason = models.CharField(max_length=300)
@@ -694,8 +694,9 @@ class ExtraordinaryCharge(models.Model):
             models.CheckConstraint(condition=models.Q(amount__gt=0,amount__lte=2147483647), name='club_extra_charge_amount'),
             models.CheckConstraint(condition=models.Q(period__day=1, collection_month__day=1, due_date__gte=models.F('collection_month')), name='club_extra_charge_dates'),
             models.CheckConstraint(condition=models.Q(timing__in=['immediate','next_month']), name='club_extra_charge_timing'),
-            models.CheckConstraint(condition=models.Q(purpose__in=['entry','other']), name='club_extra_charge_purpose'),
+            models.CheckConstraint(condition=models.Q(purpose__in=['entry','other','demo']), name='club_extra_charge_purpose'),
             models.CheckConstraint(condition=~models.Q(concept='') & ~models.Q(concept_key='') & ~models.Q(reason=''), name='club_extra_charge_text'),
+            models.CheckConstraint(condition=~models.Q(purpose='demo') | models.Q(amount=351,timing='immediate'), name='club_extra_demo_scope'),
         ]
 
 

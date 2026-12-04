@@ -1,10 +1,14 @@
 # Flow real — demostración acotada, desactivada inicialmente
 
-Preparación para una operación real de demostración. No habilita cobros reales
-generales del club ni convierte registros Sandbox anteriores en dinero real.
-La cuenta comercial de producción y su titular autorizado todavía deben ser
-confirmados por Pierre. No se han utilizado claves reales, creado órdenes reales
-ni efectuado pagos. No se modifican los informes académicos.
+El perfil permite pagos reales de demostración de monto reducido, separados
+de Sandbox y de los cobros generales del club. Registrar una deuda no efectúa
+un pago: el apoderado autorizado lo completa personalmente en Flow.
+
+Las nuevas demostraciones se crean desde la app como «Demostración de pago real
+($351)», sin configurar UUID ni desplegar por cada cobro. Solo Administración
+puede emitirlas; el servidor exige configuración de producción habilitada,
+importe fijo de $351 y cobro inmediato. La selección queda persistida en el
+concepto y no se transforma a Sandbox al pausar nuevos pagos.
 
 ## Separación de entornos
 
@@ -12,8 +16,9 @@ Las variables existentes `FLOW_API_KEY`, `FLOW_SECRET_KEY` y
 `FLOW_ENVIRONMENT=sandbox` permanecen para Sandbox. Sus órdenes conservan ese
 entorno y se siguen consultando con sus propias credenciales.
 
-La demostración real admite exclusivamente una lista de hasta **10 cobros
-extraordinarios** configurados por UUID en el servidor y su importe exacto.
+Las demostraciones nuevas usan el tipo explícito `demo`, sin lista ni límite
+de diez cobros. Por compatibilidad, las demostraciones antiguas pueden seguir
+seleccionadas mediante una lista de hasta **10 cobros extraordinarios** por UUID.
 Cada demostración requiere un cobro independiente: un concepto pagado no vuelve
 a cobrarse, y reconsultar el mismo intento no crea otro pago. El valor inicial es $351 CLP,
 según el mínimo entero derivado de la ayuda de Flow: importe mayor a $350.
@@ -84,15 +89,16 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
    de tarjetas habilitado en Flow. Sandbox y producción son cuentas distintas.
 2. Desplegar el código con producción desactivada. La migración `club.0026` debe
    probarse en rama aislada antes del despliegue.
-3. Registrar un extraordinario nuevo por $351, expresamente para la demostración,
-   vinculado al perfil autorizado. No reutilizar un cobro pagado en Sandbox.
+3. Desde Administración elegir el tipo «Demostración de pago real ($351)» al
+   registrar un extraordinario para la alumna. No reutilizar un cobro pagado.
 4. Configurar las variables privadas/públicas anteriores, manteniendo `false`.
 5. Comprobar la API real con la sesión de Súper Admin:
    `POST /api/pagos/flow/produccion/comprobar/`, cuerpo `{}`. Esta comprobación
    únicamente consulta `payment/getTransactions`; descarta los datos y no crea
    órdenes ni pagos. El endpoint rechaza a docentes/apoderados y parámetros extra.
-6. Verificar la versión actualizada de Flutter; habilitar únicamente los cobros
-   autorizados y realizar manualmente cada pago en la página oficial de Flow.
+6. Verificar la versión actualizada de Flutter y realizar manualmente cada pago
+   en la página oficial de Flow. El tipo `demo` queda habilitado automáticamente;
+   no requiere configurar su UUID ni otro despliegue por cada nueva demostración.
    El titular introduce sus datos y completa personalmente la autorización.
 7. Comprobar confirmación del servidor, historial, saldo y registro en Flow.
    Repetir la consulta debe conservar una sola acreditación.
@@ -149,3 +155,24 @@ local tras terminar; solo se conservan metadatos públicos y el informe.
 
 Referencias: [ayuda de Flow](https://web.flow.cl/es-cl/ayuda/) y
 [API oficial](https://developers.flow.cl/en/api).
+
+
+## Alta automática desde la app (actualización 4 de diciembre de 2026)
+
+Administración puede elegir «Demostración de pago real ($351)» al registrar un
+cobro extraordinario. El tipo persistido `purpose=demo` selecciona producción
+automáticamente: no requiere agregar su UUID a Render ni desplegar por cobro.
+El servidor exige exactamente $351, cobro inmediato, configuración real válida
+y `FLOW_PRODUCTION_ENABLED=true`. La opción se oculta si no está disponible.
+Registrar el concepto no crea una orden Flow ni realiza un pago. El apoderado
+necesita tutela vigente y facultad de pago, y confirma expresamente dinero real.
+El tipo no cambia a Sandbox si se pausa producción. Los conceptos anteriores
+con `entry` u `other`, incluso de $351, mantienen su clasificación; la lista de
+UUID sigue siendo compatible para las demostraciones antiguas, sin limitar el
+número de nuevas demostraciones explícitas. No se habilitan pagos reales
+generales ni acceso de otras alumnas. Idempotencia, bloqueo y conciliación
+continúan vigentes. Los cobros demo tienen monto fijo: se pueden anular mediante
+el flujo autorizado cuando no hay pago ni operaciones pendientes, no cambiar
+arbitrariamente su importe. No se utiliza este tipo en la entrega Docker aislada
+con pagos externos deshabilitados. Desplegar API y portal una sola vez para
+incorporar esta función; la APK requiere actualización para mostrar el nuevo tipo.

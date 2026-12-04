@@ -65,6 +65,8 @@ def prepare(user, kind, identifier, data, digest):
         raise SessionConflict('Este identificador ya se utilizó para otro cobro.')
     if row.amount != data['expected_amount']:
         raise SessionConflict('El importe consultado cambió. Actualiza antes de corregir.')
+    if kind == 'extraordinary' and row.purpose == 'demo':
+        raise ValidationError('Una demostración real tiene importe fijo de $351. Anula el cobro si corresponde y registra otra demostración.')
     if row.amount == data['amount']:
         raise ValidationError('El monto corregido debe ser distinto del original.')
     if kind == 'extraordinary' and data['amount'] == 0:

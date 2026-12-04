@@ -1,4 +1,4 @@
-"""Server-selected environment; only explicitly selected demo charges are live."""
+"""Server-selected environment; explicit $351 demo type or legacy allowlist."""
 from uuid import UUID
 from django.conf import settings
 from .flow_client import FlowError
@@ -21,7 +21,11 @@ def production_charge_ids():
         raise FlowError('production_not_configured') from None
 
 
-def creation_environment(kind, charge_id, *, correction_root_id=None):
+def creation_environment(kind, charge_id, *, correction_root_id=None, real_demo=False):
+    # The persisted purpose is set by Administration, never by a payment request.
+    # Keep its classification when payments are paused; never fall back to Sandbox.
+    if kind == 'extraordinary' and real_demo:
+        return 'production'
     targets = production_charge_ids()
     if kind != 'extraordinary' or not targets:
         return 'sandbox'
@@ -47,9 +51,9 @@ def production_merchant(amount):
     return name.strip()
 
 
-def checkout_policy(kind, charge_id, amount, *, correction_root_id=None):
+def checkout_policy(kind, charge_id, amount, *, correction_root_id=None, real_demo=False):
     try:
-        environment = creation_environment(kind, charge_id, correction_root_id=correction_root_id)
+        environment = creation_environment(kind, charge_id, correction_root_id=correction_root_id, real_demo=real_demo)
     except FlowError:
         return {'flow_environment':'sandbox','flow_merchant_name':'Flow Sandbox','flow_creation_enabled':False}
     enabled = settings.FLOW_ENABLED and settings.FLOW_ENVIRONMENT == 'sandbox'
@@ -64,3 +68,16 @@ def checkout_policy(kind, charge_id, amount, *, correction_root_id=None):
             enabled = False
     return {'flow_environment': environment, 'flow_merchant_name': merchant,
             'flow_creation_enabled': bool(enabled)}
+
+
+def automatic_demo_available():
+    """Configuration-only check; does not contact Flow or create an order."""
+    if not settings.FLOW_ENABLED or settings.FLOW_ENVIRONMENT != 'sandbox':
+        return False
+    try:
+        production_merchant(351)
+        from .flow_client import FlowProductionClient
+        FlowProductionClient.from_settings()
+    except FlowError:
+        return False
+    return True

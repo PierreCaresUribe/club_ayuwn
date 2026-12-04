@@ -72,6 +72,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
   bool _busy = false,
       _loaded = false,
       _canCreate = false,
+      _realDemoAvailable = false,
       _next = false,
       _expired = false;
   int _page = 1;
@@ -159,6 +160,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
         setState(() {
           _rows = List<Map<String, dynamic>>.from(body['results']);
           _canCreate = body['can_create'];
+          _realDemoAvailable = body['real_demo_available'] == true;
           _current = body['current_month'];
           _following = body['next_collection_month'];
           _loaded = true;
@@ -214,6 +216,7 @@ class _ExtraordinaryChargesPageState extends State<ExtraordinaryChargesPage> {
         target: target,
         current: _current!,
         following: _following!,
+        realDemoAvailable: _realDemoAvailable,
         pending: _pending,
         remember: (data) => _pending = data,
         clear: () => _pending = null,
@@ -401,6 +404,7 @@ class _ExtraForm extends StatefulWidget {
     required this.target,
     required this.current,
     required this.following,
+    this.realDemoAvailable = false,
     required this.remember,
     required this.clear,
     this.pending,
@@ -408,6 +412,7 @@ class _ExtraForm extends StatefulWidget {
   final _Call call;
   final Map<String, dynamic> target;
   final String current, following;
+  final bool realDemoAvailable;
   final Map<String, dynamic>? pending;
   final ValueChanged<Map<String, dynamic>> remember;
   final VoidCallback clear;
@@ -528,7 +533,7 @@ class _ExtraFormState extends State<_ExtraForm> {
         builder: (context) => AlertDialog(
           title: const Text('Confirmar cobro extraordinario'),
           content: Text(
-            '${widget.target['name']}\n${body['concept']}\n${billingMonthName(_period)}\n${_money(body['amount'])}\n${_timing == 'immediate' ? 'Exigible inmediatamente' : 'Cobro en ${billingMonthName(widget.following)}'}\n\nSe conservará como concepto independiente.',
+            '${widget.target['name']}\n${body['concept']}\n${billingMonthName(_period)}\n${_money(body['amount'])}\n${_timing == 'immediate' ? 'Exigible inmediatamente' : 'Cobro en ${billingMonthName(widget.following)}'}\n\nSe conservará como concepto independiente.${_purpose == 'demo' ? '\n\nSe habilitará para pagar con dinero real. Registrar el cobro no realiza el pago.' : ''}',
           ),
           actions: [
             TextButton(
@@ -599,7 +604,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                     decoration: const InputDecoration(
                       labelText: 'Tipo de concepto',
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: 'entry',
                         child: Text('Ingreso a mitad de mes'),
@@ -608,10 +613,30 @@ class _ExtraFormState extends State<_ExtraForm> {
                         value: 'other',
                         child: Text('Otro concepto autorizado'),
                       ),
+                      if (widget.realDemoAvailable || _purpose == 'demo')
+                        const DropdownMenuItem(
+                          value: 'demo',
+                          child: Text('Demostración de pago real (\$351)'),
+                        ),
                     ],
                     onChanged: enabled
                         ? (value) => setState(() {
                             _purpose = value!;
+                            if (_purpose == 'demo') {
+                              final now = DateTime.now();
+                              String two(int value) =>
+                                  value.toString().padLeft(2, '0');
+                              _concept.text =
+                                  'Demostración real · ${two(now.day)}/${two(now.month)}/${now.year} ${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+                              _amount.text = '351';
+                              _timing = 'immediate';
+                              _period = widget.current;
+                              if (_reason.text.trim().isEmpty) {
+                                _reason.text = 'Demostración autorizada de pago real de \$351.';
+                              }
+                            } else if (_amount.text == '351') {
+                              _amount.clear();
+                            }
                             _clearSuggestion();
                           })
                         : null,
@@ -627,6 +652,13 @@ class _ExtraFormState extends State<_ExtraForm> {
                         : null,
                   ),
                   const SizedBox(height: 8),
+                  if (_purpose == 'demo')
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Pago real de demostración: importe fijo de \$351. El apoderado deberá confirmar y pagar en Flow.',
+                      ),
+                    ),
                   const Text('Período al que corresponde'),
                   OutlinedButton.icon(
                     onPressed: enabled
@@ -685,6 +717,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                   TextFormField(
                     controller: _amount,
                     enabled: enabled,
+                    readOnly: _purpose == 'demo',
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
@@ -717,7 +750,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                         ),
                       ),
                     ],
-                    onChanged: enabled
+                    onChanged: enabled && _purpose != 'demo'
                         ? (value) => setState(() => _timing = value!)
                         : null,
                   ),

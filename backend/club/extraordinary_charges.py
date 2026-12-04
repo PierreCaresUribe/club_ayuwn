@@ -80,7 +80,7 @@ def extraordinary_data(row, user, *, today=None):
         'status_name':{'cancelled':'Anulada','paid':'Pagado · transferencia de prueba' if transferred else 'Pagado · Flow real' if real else 'Pagado en pruebas','scheduled':'Programado','overdue':'Vencido','pending':'Pendiente'}[state],
         'cancellation':cancellation if user.role=='super_admin' else None,
         'can_cancel':user.role=='super_admin' and not paid and not cancellation,
-        'can_correct':user.role=='super_admin' and not paid and not cancellation,
+        'can_correct':user.role=='super_admin' and row.purpose!='demo' and not paid and not cancellation,
         'correction':correction_data(row, administrative=user.role=='super_admin'),
         'payment_method':'bank_transfer' if transferred else 'flow_production' if real else 'flow_sandbox' if paid else None,
         'transfer_id':str(transfer_id) if transferred and user.role=='super_admin' else None,
@@ -98,6 +98,13 @@ def register_extraordinary(user, data):
     if prior:
         if prior.payload_digest!=digest:raise SessionConflict('El envío ya se utilizó con otros datos.')
         return prior,True
+    if data['purpose']=='demo':
+        from rest_framework.exceptions import ValidationError
+        from .flow_environment import automatic_demo_available
+        if data['amount']!=351 or data['timing']!='immediate':
+            raise ValidationError('La demostración real requiere exactamente $351 y cobro inmediato.')
+        if not automatic_demo_available():
+            raise ValidationError('Los cobros reales de demostración no están habilitados. Actualiza o consulta a Administración.')
     key=' '.join(unicodedata.normalize('NFKC',data['concept']).casefold().split())
     if data['purpose']=='entry' and (MonthlyCharge.objects.filter(student=student,month=data['period']).exists()
             or ExtraordinaryCharge.objects.filter(student=student,period=data['period'],purpose='entry').exists()):

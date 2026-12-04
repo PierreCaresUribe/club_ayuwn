@@ -18,7 +18,7 @@ class ExtraordinaryInput(StrictInputSerializer):
     request_id=serializers.UUIDField()
     student_id=serializers.IntegerField(min_value=1,max_value=2**63-1)
     concept=serializers.CharField(max_length=120)
-    purpose=serializers.ChoiceField(choices=['entry','other'])
+    purpose=serializers.ChoiceField(choices=['entry','other','demo'])
     period=MonthField()
     amount=CLPField(min_value=1,max_value=2147483647)
     reason=serializers.CharField(max_length=300)
@@ -53,7 +53,9 @@ class ExtraordinaryChargeListView(MonthlyChargeListView):
         if 'month' in data:rows=rows.filter(collection_month=data['month'])
         response=paginate(request,self,rows,lambda row:extraordinary_data(row,request.user))
         immediate,_=collection_dates('immediate',5);following,following_due=collection_dates('next_month',5)
+        from .flow_environment import automatic_demo_available
         response.data.update({'can_create':request.user.role==UserRole.SUPER_ADMIN,
+            'real_demo_available':request.user.role==UserRole.SUPER_ADMIN and automatic_demo_available(),
             'current_month':immediate.strftime('%Y-%m'),'next_collection_month':following.strftime('%Y-%m'),
             'next_due_date':following_due.isoformat()})
         return response

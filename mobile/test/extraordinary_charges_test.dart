@@ -125,6 +125,85 @@ Future<void> _confirm(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'El alta de demostración fija 351 y exige confirmar sin crear una orden Flow',
+    (tester) async {
+      Map<String, dynamic>? posted;
+      await _open(tester, (request) async {
+        expect(request.url.path.contains('orden-flow'), isFalse);
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body);
+          return _json({
+            'charge': {..._row(), 'amount': 351, 'purpose': 'demo'},
+          }, 201);
+        }
+        return _json({..._list(), 'real_demo_available': true});
+      });
+      await _form(tester);
+      await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
+      await _tap(tester, find.text('Demostración de pago real (\$351)').last);
+      final amount = tester.widget<TextFormField>(
+        find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.widgetWithText(
+                  TextFormField,
+                  'Monto autorizado en CLP',
+                ),
+                matching: find.byType(TextField),
+              ),
+            )
+            .readOnly,
+        isTrue,
+      );
+      expect(amount.controller!.text, '351');
+      expect(posted, isNull);
+      await _tap(tester, find.text('Registrar cobro'));
+      expect(
+        find.textContaining('Registrar el cobro no realiza el pago.'),
+        findsOneWidget,
+      );
+      expect(posted, isNull);
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, 'Confirmar registro'),
+      );
+      expect(posted!['purpose'], 'demo');
+      expect(posted!['amount'], 351);
+      expect(posted!['timing'], 'immediate');
+      expect(posted!.containsKey('environment'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'Una demostración no se ofrece cuando el servidor no la habilita',
+    (tester) async {
+      await _open(tester, (_) async => _json(_list()));
+      await _form(tester);
+      await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
+      expect(find.text('Demostración de pago real (\$351)'), findsNothing);
+    },
+  );
+
+  testWidgets('Cancelar el registro de demostración no crea deuda', (
+    tester,
+  ) async {
+    var posts = 0;
+    await _open(tester, (request) async {
+      if (request.method == 'POST') posts++;
+      return _json({..._list(), 'real_demo_available': true});
+    });
+    await _form(tester);
+    await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
+    await _tap(tester, find.text('Demostración de pago real (\$351)').last);
+    await _tap(tester, find.text('Registrar cobro'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Cancelar'));
+    expect(posts, 0);
+    expect(find.text('Nuevo cobro extraordinario'), findsOneWidget);
+  });
+  testWidgets(
     'Un cobro extraordinario pendiente no ofrece transferencias manuales',
     (tester) async {
       await _open(
