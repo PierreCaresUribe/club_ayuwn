@@ -616,7 +616,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                       if (widget.realDemoAvailable || _purpose == 'demo')
                         const DropdownMenuItem(
                           value: 'demo',
-                          child: Text('Demostración de pago real (\$351)'),
+                          child: Text('Verificación de pago'),
                         ),
                     ],
                     onChanged: enabled
@@ -627,12 +627,13 @@ class _ExtraFormState extends State<_ExtraForm> {
                               String two(int value) =>
                                   value.toString().padLeft(2, '0');
                               _concept.text =
-                                  'Demostración real · ${two(now.day)}/${two(now.month)}/${now.year} ${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+                                  'Verificación de pago · ${two(now.day)}/${two(now.month)}/${now.year} ${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
                               _amount.text = '351';
                               _timing = 'immediate';
                               _period = widget.current;
                               if (_reason.text.trim().isEmpty) {
-                                _reason.text = 'Demostración autorizada de pago real de \$351.';
+                                _reason.text =
+                                    'Verificación autorizada de pago.';
                               }
                             } else if (_amount.text == '351') {
                               _amount.clear();
@@ -656,7 +657,7 @@ class _ExtraFormState extends State<_ExtraForm> {
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
                       child: Text(
-                        'Pago real de demostración: importe fijo de \$351. El apoderado deberá confirmar y pagar en Flow.',
+                        'Este cobro utiliza dinero real. Revisa el importe; el apoderado deberá confirmar y pagar en Flow.',
                       ),
                     ),
                   const Text('Período al que corresponde'),

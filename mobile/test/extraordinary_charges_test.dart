@@ -140,7 +140,7 @@ void main() {
       });
       await _form(tester);
       await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-      await _tap(tester, find.text('Demostración de pago real (\$351)').last);
+      await _tap(tester, find.text('Verificación de pago').last);
       final amount = tester.widget<TextFormField>(
         find.widgetWithText(TextFormField, 'Monto autorizado en CLP'),
       );
@@ -183,7 +183,7 @@ void main() {
       await _open(tester, (_) async => _json(_list()));
       await _form(tester);
       await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-      expect(find.text('Demostración de pago real (\$351)'), findsNothing);
+      expect(find.text('Verificación de pago'), findsNothing);
     },
   );
 
@@ -197,7 +197,7 @@ void main() {
     });
     await _form(tester);
     await _tap(tester, find.byType(DropdownButtonFormField<String>).first);
-    await _tap(tester, find.text('Demostración de pago real (\$351)').last);
+    await _tap(tester, find.text('Verificación de pago').last);
     await _tap(tester, find.text('Registrar cobro'));
     await _tap(tester, find.widgetWithText(TextButton, 'Cancelar'));
     expect(posts, 0);

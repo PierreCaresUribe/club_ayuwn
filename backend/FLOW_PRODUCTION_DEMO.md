@@ -4,8 +4,7 @@ El perfil permite pagos reales de demostración de monto reducido, separados
 de Sandbox y de los cobros generales del club. Registrar una deuda no efectúa
 un pago: el apoderado autorizado lo completa personalmente en Flow.
 
-Las nuevas demostraciones se crean desde la app como «Demostración de pago real
-($351)», sin configurar UUID ni desplegar por cada cobro. Solo Administración
+Las nuevas demostraciones se crean desde la app como «Verificación de pago», sin configurar UUID ni desplegar por cada cobro. Solo Administración
 puede emitirlas; el servidor exige configuración de producción habilitada,
 importe fijo de $351 y cobro inmediato. La selección queda persistida en el
 concepto y no se transforma a Sandbox al pausar nuevos pagos.
@@ -89,7 +88,7 @@ por sí sola que la cuenta bancaria esté habilitada para recibir liquidaciones.
    de tarjetas habilitado en Flow. Sandbox y producción son cuentas distintas.
 2. Desplegar el código con producción desactivada. La migración `club.0026` debe
    probarse en rama aislada antes del despliegue.
-3. Desde Administración elegir el tipo «Demostración de pago real ($351)» al
+3. Desde Administración elegir el tipo «Verificación de pago» al
    registrar un extraordinario para la alumna. No reutilizar un cobro pagado.
 4. Configurar las variables privadas/públicas anteriores, manteniendo `false`.
 5. Comprobar la API real con la sesión de Súper Admin:
@@ -159,7 +158,7 @@ Referencias: [ayuda de Flow](https://web.flow.cl/es-cl/ayuda/) y
 
 ## Alta automática desde la app (actualización 4 de diciembre de 2026)
 
-Administración puede elegir «Demostración de pago real ($351)» al registrar un
+Administración puede elegir «Verificación de pago» al registrar un
 cobro extraordinario. El tipo persistido `purpose=demo` selecciona producción
 automáticamente: no requiere agregar su UUID a Render ni desplegar por cobro.
 El servidor exige exactamente $351, cobro inmediato, configuración real válida
