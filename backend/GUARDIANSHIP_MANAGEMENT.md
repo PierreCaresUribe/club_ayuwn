@@ -7,7 +7,7 @@ Esta implementación no constituye una aprobación institucional del club.
 
 ## Comportamiento
 
-- Administración abre **Personas → Alumnas → ficha → Gestionar tutela**.
+- Administración abre **Personas → Alumnas → ficha → Apoderados y facultades**.
   La pantalla se titula **Apoderados y facultades**.
 - Una alumna conserva un apoderado principal y puede tener otros apoderados
   autorizados. Deben existir como cuentas activas de apoderado; no se duplican
