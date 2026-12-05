@@ -1,1 +1,1 @@
-Proyecto de título para Ingeniería en Informática (INACAP). Desarrollo de plataforma web/móvil para la gestión administrativa y de pagos de un club deportivo, implementada con Flutter, Django REST Framework y PostgreSQL. Incluye autenticación con JWT, control de acceso basado en roles, registro de auditoría, respaldos cifrados y controles de seguridad basados en OWASP API Security.
+
