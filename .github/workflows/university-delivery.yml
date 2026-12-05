@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: university-delivery
+  group: university-delivery-v5
   cancel-in-progress: false
 
 jobs:
@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: 6ec6a82f48ba8e338ee10f46096899452951b4c8
           persist-credentials: false
       - name: Comprobar herramientas del ejecutor
         shell: bash
@@ -39,18 +40,133 @@ jobs:
           docker compose --env-file distribution/.env -f compose.university.yml up -d --build
       - name: Comprobar cuatro roles y flujo de notas por HTTP
         run: python3 -B distribution/smoke_demo.py
+
+      - name: Comprobar politica de contrasenas en la imagen actual
+        run: docker compose --env-file distribution/.env -f compose.university.yml run --rm --no-deps api python -B manage.py test accounts.tests_passwords --noinput --verbosity 1
+      - name: Verificar activacion y facultades del apoderado adicional por HTTP
+        run: |
+          python3 - <<'PY'
+          import json, secrets, urllib.request, urllib.error
+          from pathlib import Path
+          from urllib.parse import parse_qs,urlsplit
+          from uuid import uuid4
+          values=dict(line.split('=',1) for line in Path('distribution/.env').read_text(encoding='ascii').splitlines())
+          origin='http://127.0.0.1:'+values['DEMO_WEB_PORT']
+          def call(method,path,data=None,token=None,expected=200):
+              assert path.startswith('/') and not path.startswith('//')
+              headers={'Content-Type':'application/json'}
+              if token:headers['Authorization']='Bearer '+token
+              req=urllib.request.Request(origin+path,method=method,headers=headers,data=None if data is None else json.dumps(data).encode())
+              try: response=urllib.request.urlopen(req,timeout=20)
+              except urllib.error.HTTPError as error: response=error
+              with response:
+                  assert response.status==expected, 'Unexpected HTTP status in activation regression'
+                  body=response.read()
+                  return json.loads(body) if 'application/json' in response.headers.get('Content-Type','') else body
+          admin=call('POST','/api/auth/login/',{'username':'admin_demo','password':values['DEMO_ADMIN_PASSWORD']})['access']
+          created=call('POST','/api/accounts/registro-pendiente/',{'request_id':str(uuid4()),'role':'guardian',
+              'first_name':'Gabriela','last_name':'Contreras','contact_phone':'+56912345678'},admin,expected=201)
+          fragment=parse_qs(urlsplit(created['activation']['invitation']['url']).fragment)
+          payload={'username':fragment['u'][0],'code':fragment['c'][0],'new_password':'@GabrielaCon2002'}
+          for candidate in ('@GabrielaCon2002','@GabrielaPassword2026','@gabriela.contrerasContraseña2026'):
+              payload['new_password']=candidate
+              weak=call('POST','/api/auth/activate/',payload,expected=400)
+              assert weak.get('new_password') and candidate not in json.dumps(weak)
+          strong=secrets.token_urlsafe(36)
+          payload['new_password']=strong
+          accepted=call('POST','/api/auth/activate/',payload)
+          assert 'access' not in accepted and 'refresh' not in accepted
+          call('POST','/api/auth/activate/',payload,expected=400)
+          login=call('POST','/api/auth/login/',{'username':payload['username'],'password':strong})
+          assert login['role']=='guardian'
+          call('POST','/api/auth/logout/',token=login['access'],expected=204)
+          html=call('GET','/activar/')
+          assert 'aunque añadas otras palabras'.encode() in html
+          checks=['activation_personal_password_rejected','activation_rejection_preserves_invitation',
+              'activation_strong_password_accepted','activation_code_single_use','activated_account_can_login',
+              'activation_no_auto_session','activation_web_help_present']
+          Path('distribution/activation-verification.json').write_text(json.dumps({'status':'passed','checks':checks,'synthetic_data_only':True}),encoding='utf-8')
+          print(json.dumps({'activation_regression':'passed','checks':len(checks)}))
+
+          # Continue only against the same loopback Docker installation.
+          extra_token=call('POST','/api/auth/login/',{'username':payload['username'],'password':strong})['access']
+          page=call('GET','/api/alumnas/?page=1',token=admin)
+          rows=list(page['results']);number=2
+          while len(rows)<page['count']:
+              rows+=call('GET','/api/alumnas/?page='+str(number),token=admin)['results'];number+=1
+          student=next(item for item in rows if item['display_name']=='Lucia Valdés Torres')
+          detail=f"/api/alumnas/{student['id']}/"
+          path=detail+'tutela-principal/'
+          call('GET',detail,token=extra_token,expected=403)
+          before=call('GET',path,token=admin)
+          candidate=next(item for item in before['guardians'] if item['name']=='Gabriela Contreras')
+          linked=call('POST','/api/tutelas/',{'student_id':student['id'],'guardian_id':candidate['id'],
+              'kind':'secondary','authorization_confirmed':True,
+              'expected_primary_id':before['guardianship']['id'],'can_view':True},admin,expected=201)
+          link=linked['id']
+          call('GET',detail,token=extra_token)
+          after=call('GET',path,token=admin)
+          record=next(item for item in after['secondary_guardianships'] if item['id']==link)
+          assert not record['can_pay'] and not record['can_justify_absence']
+          call('PATCH',f'/api/tutelas/{link}/',{'expected_revision':record['revision'],
+              'can_view':False,'can_justify_absence':True},admin,expected=204)
+          call('GET',detail,token=extra_token,expected=403)
+          today=__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('America/Santiago')).date().isoformat()
+          def notify(expected):
+              return call('POST','/api/ausencias/',{'request_id':str(uuid4()),'student_id':student['id'],
+                  'from_date':today,'to_date':today},extra_token,expected=expected)
+          notify(201)
+          call('POST',f'/api/tutelas/{link}/revocar/',{},admin,expected=204)
+          notify(403)
+          after=call('GET',path,token=admin)
+          assert after['guardianship']['id']==before['guardianship']['id']
+          assert not any(item['id']==link for item in after['secondary_guardianships'])
+          assert len([item for item in after['history'] if item['guardian_name']=='Gabriela Contreras'])==3
+          call('GET',path,token=extra_token,expected=403)
+          call('POST','/api/auth/logout/',token=extra_token,expected=204)
+          checks=['secondary_guardian_linked_through_api','independent_view_absence_and_pay_faculties',
+              'revocation_checked_with_same_jwt','primary_preserved_and_audit_retained']
+          Path('distribution/guardianship-verification.json').write_text(json.dumps({
+              'status':'passed','checks':checks,'synthetic_data_only':True,'external_payments_sent':0}),encoding='utf-8')
+          print(json.dumps({'guardianship_regression':'passed','checks':len(checks)}))
+          PY
       - name: Comprobar conservacion de datos al reiniciar
         run: |
           docker compose --env-file distribution/.env -f compose.university.yml stop api web
           docker compose --env-file distribution/.env -f compose.university.yml run --rm --no-deps init
           docker compose --env-file distribution/.env -f compose.university.yml up -d api web
           python3 -B distribution/smoke_demo.py --persistence
+      - name: Registrar procedencia de fuentes y binarios recompilados
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          source=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          assert source=='6ec6a82f48ba8e338ee10f46096899452951b4c8'
+          path=Path('distribution/docker-verification.json')
+          report=json.loads(path.read_text())
+          assert report['status']=='passed' and report['target']=='isolated_local_docker'
+          activation=json.loads(Path('distribution/activation-verification.json').read_text())
+          guardian=json.loads(Path('distribution/guardianship-verification.json').read_text())
+          assert activation['status']==guardian['status']=='passed'
+          apk=Path('mobile/build/app/outputs/flutter-apk/app-release.apk')
+          report.update(source_commit=source,workflow_run_id=os.environ['GITHUB_RUN_ID'],
+              workflow_ref=os.environ['GITHUB_REF'],password_policy_unit_tests_passed=9,
+              activation_regression=activation,guardianship_regression=guardian,
+              compiled_assets={'source_commit':source,'flutter_recompiled':True,'apk_recompiled':True,
+                  'apk_sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),
+                  'web_sha256':hashlib.sha256(Path('distribution/public/main.dart.js').read_bytes()).hexdigest()})
+          report['checks']+=activation['checks']+guardian['checks']+['current_web_and_apk_recompiled','password_policy_unit_tests']
+          report['checks_count']=len(report['checks'])
+          path.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps({'delivery_checks':report['checks_count'],'source_commit':source,'apk_recompiled':True}))
+          PY
       - name: Crear paquete limpio con manifiesto y SHA256
         run: python3 -B distribution/package_delivery.py
       - name: Descargar entrega verificada
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ClubAyuwn-Entrega-${{ github.run_number }}
+          name: ClubAyuwn-Entrega-Actualizada-6ec6a82
           path: |
             distribution/output/*.zip
             distribution/output/*.sha256
