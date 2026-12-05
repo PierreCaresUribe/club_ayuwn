@@ -104,6 +104,16 @@ class NotificationDeviceController {
     _notify();
   }
 
+  /// Expired API access does not withdraw the existing 30-day push consent.
+  /// Server-side role, guardianship, account and session revocations still gate
+  /// every delivery. Explicit logout/disable and account changes still unregister.
+  void expireSession() {
+    if (_disposed) return;
+    _invalidate();
+    _token = null;
+    _notify();
+  }
+
   Future<void> endSession({bool revokeRemoteSession = false}) async {
     if (_disposed) return;
     final token = _token;

@@ -336,7 +336,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
     if (!mounted || _accessToken != token || _sessionGeneration != generation) {
       return;
     }
-    unawaited(_notifications.endSession(revokeRemoteSession: true));
+    _notifications.expireSession();
     _inbox.detach(keepOpening: true);
     _username.clear();
     _password.clear();

@@ -206,7 +206,7 @@ class DeviceRegistrationTests(TransactionTestCase):
             User.objects.filter(pk=self.person.pk).update(role=role)
             row, nonce = self.start(fid='c'+str(UserRole.values.index(role))*21)
             self.assertTrue(self.confirm(row, nonce))
-        self.assertEqual(eligible_devices().count(), 3)
+        self.assertEqual(eligible_devices().count(), len(UserRole.values))
 
     def test_expired_access_does_not_authorize_registration_or_resource_reads(self):
         from django.conf import settings
