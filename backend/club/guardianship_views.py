@@ -10,6 +10,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.time_display import format_club_datetime
 from accounts.models import User, UserRole
 from accounts.views import IsClubSuperAdmin
 
@@ -31,8 +32,23 @@ class CreateGuardianshipSerializer(FacultiesSerializer):
     student_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     guardian_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     kind = serializers.ChoiceField(
-        choices=[GuardianshipKind.PRIMARY], default=GuardianshipKind.PRIMARY
+        choices=GuardianshipKind.choices, default=GuardianshipKind.PRIMARY
     )
+
+    authorization_confirmed = serializers.BooleanField(default=False)
+    expected_primary_id = serializers.IntegerField(min_value=1, required=False)
+
+    def validate(self, data):
+        if data['kind'] == GuardianshipKind.SECONDARY:
+            if not data['authorization_confirmed']:
+                raise ValidationError({'authorization_confirmed': 'Confirma la autorización del vínculo.'})
+            if 'expected_primary_id' not in data:
+                raise ValidationError({'expected_primary_id': 'Actualiza la tutela principal.'})
+        return data
+
+
+class UpdateFacultiesSerializer(FacultiesSerializer):
+    expected_revision = serializers.IntegerField(min_value=0, required=False)
 
 
 class GuardianshipAdminView(APIView):
@@ -42,12 +58,12 @@ class GuardianshipAdminView(APIView):
 
 
 
-def record_guardianship_creation(actor, link):
+def record_guardianship_creation(actor, link, *, authorization_confirmed=False):
     GuardianshipChange.objects.create(
         actor=actor,
         guardianship=link,
         action=GuardianshipChange.Action.CREATED,
-        changes=FacultiesSerializer(link).data,
+        changes={**FacultiesSerializer(link).data, **({"authorization_confirmed": True} if authorization_confirmed else {})},
     )
 
 
@@ -100,21 +116,32 @@ class CreateGuardianshipView(GuardianshipAdminView):
 
         now = timezone.now()
         overlapping = pending_guardianships(student, now)
-        if overlapping.filter(
-            Q(kind=GuardianshipKind.PRIMARY) | Q(guardian_id=data["guardian_id"])
+        authorized = data.pop("authorization_confirmed")
+        expected_primary = data.pop("expected_primary_id", None)
+        if overlapping.filter(guardian_id=data["guardian_id"]).exists():
+            raise GuardianshipConflict("Este apoderado ya tiene un vínculo vigente o programado.")
+        if data["kind"] == GuardianshipKind.PRIMARY:
+            if overlapping.filter(kind=GuardianshipKind.PRIMARY).exists():
+                raise GuardianshipConflict("Ya existe una tutela principal para esta alumna.")
+        elif not overlapping.filter(
+            pk=expected_primary, kind=GuardianshipKind.PRIMARY, starts_at__lte=now,
+            guardian__is_active=True,
         ).exists():
-            raise GuardianshipConflict("Ya existe una tutela incompatible para esta alumna.")
+            raise GuardianshipConflict("La tutela principal cambió o no está disponible. Actualiza la ficha.")
 
         link = Guardianship.objects.create(starts_at=now, **data)
-        record_guardianship_creation(request.user, link)
+        record_guardianship_creation(request.user, link, authorization_confirmed=authorized)
         return Response({"id": link.pk}, status=status.HTTP_201_CREATED)
 
 
 class UpdateGuardianshipView(GuardianshipAdminView):
     @transaction.atomic
     def patch(self, request, guardianship_id):
-        serializer = FacultiesSerializer(data=request.data)
+        serializer = UpdateFacultiesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Same lock order as withdrawal, reentry and primary replacement.
+        student_id = get_object_or_404(Guardianship, pk=guardianship_id).student_id
+        student = get_object_or_404(Student.objects.select_for_update(), pk=student_id)
         link = get_object_or_404(Guardianship.objects.select_for_update(), pk=guardianship_id)
         now = timezone.now()
         if (
@@ -124,6 +151,11 @@ class UpdateGuardianshipView(GuardianshipAdminView):
         ):
             raise GuardianshipConflict("Solo puedes modificar una tutela vigente.")
 
+        require_current_enrollment(student)
+        expected = serializer.validated_data.pop("expected_revision", None)
+        if (link.kind == GuardianshipKind.SECONDARY and expected is None
+                or expected is not None and expected != link_revision(link)):
+            raise GuardianshipConflict("Las facultades cambiaron. Actualiza antes de guardar.")
         changes = {}
         for field, value in serializer.validated_data.items():
             previous = getattr(link, field)
@@ -145,12 +177,27 @@ class UpdateGuardianshipView(GuardianshipAdminView):
 class RevokeGuardianshipView(GuardianshipAdminView):
     @transaction.atomic
     def post(self, request, guardianship_id):
+        # Same lock order as withdrawal, reentry and primary replacement.
+        student_id = get_object_or_404(Guardianship, pk=guardianship_id).student_id
+        get_object_or_404(Student.objects.select_for_update(), pk=student_id)
         link = get_object_or_404(Guardianship.objects.select_for_update(), pk=guardianship_id)
         if link.revoked_at is None:
             if link.kind == GuardianshipKind.PRIMARY:
                 raise GuardianshipConflict("Selecciona un reemplazo para la tutela principal.")
             revoke_guardianship(request.user, link, timezone.now())
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def link_revision(link):
+    return (GuardianshipChange.objects.filter(guardianship=link)
+            .order_by("-pk").values_list("pk", flat=True).first() or 0)
+
+
+def describe_link(link):
+    return {"id": link.pk,
+            "guardian_name": link.guardian.get_full_name() or link.guardian.username,
+            "guardian_active": link.guardian.is_active,
+            "revision": link_revision(link), **FacultiesSerializer(link).data}
 
 
 class PrimaryGuardianshipView(GuardianshipAdminView):
@@ -173,18 +220,29 @@ class PrimaryGuardianshipView(GuardianshipAdminView):
         candidates = User.objects.filter(role=UserRole.GUARDIAN, is_active=True).exclude(
             pk__in=pending_guardianships(student, now).values("guardian_id")
         )
-        if link is None:
-            guardianship = None
-        else:
-            guardianship = {
-                "id": link.pk,
-                "guardian_name": link.guardian.get_full_name() or link.guardian.username,
-                **FacultiesSerializer(link).data,
-            }
+        guardianship = describe_link(link) if link else None
+        secondary = Guardianship.objects.select_related("guardian").filter(
+            Q(ends_at__isnull=True) | Q(ends_at__gt=now),
+            student=student, kind=GuardianshipKind.SECONDARY,
+            starts_at__lte=now, revoked_at__isnull=True,
+        ).order_by("guardian__first_name", "guardian__last_name", "pk")
+        history = GuardianshipChange.objects.select_related("guardianship__guardian").filter(
+            guardianship__student=student,
+        ).order_by("-created_at", "-pk")[:50]
 
         return Response(
             {
                 "guardianship": guardianship,
+                "secondary_guardianships": [describe_link(item) for item in secondary],
+                "history": [
+                    {"id": event.pk, "action": event.action,
+                     "action_name": event.get_action_display(),
+                     "guardian_name": event.guardianship.guardian.get_full_name() or event.guardianship.guardian.username,
+                     "kind": event.guardianship.kind,
+                     "created_at_display": format_club_datetime(event.created_at),
+                     "actor_name": "Administración", "changes": event.changes}
+                    for event in history
+                ],
                 "guardians": [
                     {"id": user.pk, "name": user.get_full_name() or user.username}
                     for user in candidates.order_by("first_name", "last_name", "pk")

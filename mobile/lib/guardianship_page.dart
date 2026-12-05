@@ -41,6 +41,10 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
   bool _loaded = false;
   String? _error;
   int? _linkId;
+  int? _revision;
+  int _loadSerial = 0;
+  List<Map<String, dynamic>> _secondary = [];
+  List<Map<String, dynamic>> _history = [];
   String? _guardianName;
   int? _selectedGuardian;
   List<({int id, String name})> _guardians = [];
@@ -141,6 +145,27 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
         throw const FormatException();
       }
       final record = link as Map<String, dynamic>?;
+      final additional = body['secondary_guardianships'] ?? [];
+      final history = body['history'] ?? [];
+      if (additional is! List ||
+          history is! List ||
+          additional.any(
+            (item) =>
+                item is! Map<String, dynamic> ||
+                item['id'] is! int ||
+                item['guardian_name'] is! String ||
+                item['revision'] is! int ||
+                _labels.keys.any((key) => item[key] is! bool),
+          ) ||
+          history.any(
+            (item) =>
+                item is! Map<String, dynamic> ||
+                item['action_name'] is! String ||
+                item['guardian_name'] is! String ||
+                item['created_at_display'] is! String,
+          )) {
+        throw const FormatException();
+      }
       final id = record?['id'];
       final name = record?['guardian_name'];
       if (record != null &&
@@ -152,10 +177,14 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
       if (!mounted) return;
       setState(() {
         _linkId = id as int?;
+        _revision = record?['revision'] as int?;
+        _secondary = additional.cast<Map<String, dynamic>>();
+        _history = history.cast<Map<String, dynamic>>();
         _guardianName = name as String?;
         _selectedGuardian = null;
         _guardians = guardians;
         _grants = {for (final key in _labels.keys) key: record?[key] == true};
+        _loadSerial++;
         _loaded = true;
       });
       return;
@@ -179,7 +208,14 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
           },
         );
       } else {
-        await _request('PATCH', '/api/tutelas/$link/', body: _grants);
+        await _request(
+          'PATCH',
+          '/api/tutelas/$link/',
+          body: {
+            ..._grants,
+            if (_revision != null) 'expected_revision': _revision!,
+          },
+        );
       }
       await _refreshAfterSave(
         link == null ? 'Tutela asignada.' : 'Facultades guardadas.',
@@ -231,6 +267,157 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
     await _load();
   }
 
+  String _historyDetails(Map<String, dynamic> event) {
+    final changes = event['changes'];
+    if (changes is! Map) return '';
+    final lines = <String>[];
+    for (final field in _labels.entries) {
+      final value = changes[field.key];
+      if (value is bool) lines.add('${field.value}: ${value ? "Sí" : "No"}');
+      if (value is Map && value['before'] is bool && value['after'] is bool) {
+        lines.add(
+          '${field.value}: ${value["before"] == true ? "Sí" : "No"} → ${value["after"] == true ? "Sí" : "No"}',
+        );
+      }
+    }
+    return lines.isEmpty ? '' : '\n${lines.join("\n")}';
+  }
+
+  Future<void> _editAdditional(Map<String, dynamic>? link) async {
+    int? selected;
+    var verified = false;
+    final grants = {for (final key in _labels.keys) key: link?[key] == true};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(
+            link == null
+                ? 'Vincular otro apoderado'
+                : 'Facultades del apoderado',
+          ),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (link == null)
+                    DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Apoderado adicional',
+                      ),
+                      items: [
+                        for (final person in _guardians)
+                          DropdownMenuItem(
+                            value: person.id,
+                            child: Text(person.name),
+                          ),
+                      ],
+                      onChanged: (value) => update(() => selected = value),
+                    )
+                  else
+                    Text(link['guardian_name'] as String),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Habilita solo las facultades autorizadas para esta alumna.',
+                  ),
+                  for (final field in _labels.entries)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(field.value),
+                      value: grants[field.key]!,
+                      onChanged: (value) =>
+                          update(() => grants[field.key] = value),
+                    ),
+                  if (link == null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Verifiqué la identidad y la autorización para este vínculo.',
+                      ),
+                      value: verified,
+                      onChanged: (value) =>
+                          update(() => verified = value == true),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: link == null && (selected == null || !verified)
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(
+                link == null ? 'Vincular apoderado' : 'Guardar facultades',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _run(() async {
+      if (link == null) {
+        await _request(
+          'POST',
+          '/api/tutelas/',
+          body: {
+            'student_id': widget.studentId,
+            'guardian_id': selected!,
+            'kind': 'secondary',
+            'expected_primary_id': _linkId!,
+            'authorization_confirmed': true,
+            ...grants,
+          },
+        );
+      } else {
+        await _request(
+          'PATCH',
+          '/api/tutelas/${link["id"]}/',
+          body: {...grants, 'expected_revision': link['revision'] as int},
+        );
+      }
+      await _refreshAfterSave(
+        link == null ? 'Apoderado vinculado.' : 'Facultades guardadas.',
+      );
+    });
+  }
+
+  Future<void> _revokeAdditional(Map<String, dynamic> link) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Revocar vínculo?'),
+        content: Text(
+          '${link["guardian_name"]} perderá sus facultades sobre esta alumna. Su cuenta y el historial se conservarán.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Revocar vínculo'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _run(() async {
+      await _request('POST', '/api/tutelas/${link["id"]}/revocar/', body: {});
+      await _refreshAfterSave('Vínculo revocado.');
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -239,7 +426,7 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: AppBar(title: const Text('Tutela principal')),
+      appBar: AppBar(title: const Text('Apoderados y facultades')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -280,9 +467,10 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
                       if (_loaded) ...[
                         const SizedBox(height: 16),
                         if (hasLink)
-                          Text('Apoderado: $_guardianName')
+                          Text('Apoderado principal: $_guardianName')
                         else if (canAssign)
                           DropdownButtonFormField<int>(
+                            key: ValueKey('primary-$_loadSerial'),
                             isExpanded: true,
                             initialValue: _selectedGuardian,
                             decoration: const InputDecoration(
@@ -331,7 +519,7 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
                         if (hasLink && canAssign) ...[
                           const SizedBox(height: 24),
                           DropdownButtonFormField<int>(
-                            key: ValueKey(_linkId),
+                            key: ValueKey('replacement-$_loadSerial'),
                             isExpanded: true,
                             initialValue: _selectedGuardian,
                             decoration: const InputDecoration(
@@ -355,6 +543,99 @@ class _GuardianshipPageState extends State<GuardianshipPage> {
                                 ? null
                                 : _replaceGuardian,
                             child: const Text('Cambiar apoderado'),
+                          ),
+                        ],
+                        if (hasLink) ...[
+                          const SizedBox(height: 28),
+                          const Divider(),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Apoderados adicionales',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Cada vínculo tiene sus propias facultades. No se comparten contraseñas ni permisos.',
+                          ),
+                          if (_secondary.isEmpty) ...[
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No hay apoderados adicionales vinculados.',
+                            ),
+                          ],
+                          for (final link in _secondary) ...[
+                            const SizedBox(height: 16),
+                            Card.outlined(
+                              margin: EdgeInsets.zero,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      link['guardian_name'] as String,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    if (link['guardian_active'] == false)
+                                      const Text(
+                                        'Cuenta desactivada: sin acceso.',
+                                      ),
+                                    const SizedBox(height: 8),
+                                    for (final field in _labels.entries)
+                                      Text(
+                                        '${field.value}: ${link[field.key] == true ? "Sí" : "No"}',
+                                      ),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _editAdditional(link),
+                                      child: const Text('Modificar facultades'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _revokeAdditional(link),
+                                      icon: const Icon(Icons.link_off),
+                                      label: const Text('Revocar vínculo'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: _busy || !canAssign
+                                ? null
+                                : () => _editAdditional(null),
+                            icon: const Icon(Icons.person_add_outlined),
+                            label: const Text('Vincular otro apoderado'),
+                          ),
+                          if (!canAssign)
+                            const Text(
+                              'No hay otras cuentas activas disponibles. Puedes crear un apoderado desde Personas.',
+                            ),
+                        ],
+                        if (_history.isNotEmpty) ...[
+                          const SizedBox(height: 24),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Historial de tutelas'),
+                            subtitle: const Text('Últimos 50 movimientos'),
+                            children: [
+                              for (final event in _history)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    '${event["action_name"]} · ${event["guardian_name"]}',
+                                  ),
+                                  subtitle: Text(
+                                    '${event["created_at_display"]} · Administración${_historyDetails(event)}',
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],
